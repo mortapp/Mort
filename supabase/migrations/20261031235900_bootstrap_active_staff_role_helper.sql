@@ -46,6 +46,12 @@ as $function$
   );
 $function$;
 
+revoke all on function private.is_active_user() from public, anon;
+revoke all on function private.has_staff_role(public.mort_role[]) from public, anon;
+grant usage on schema private to authenticated, service_role;
+grant execute on function private.is_active_user() to authenticated;
+grant execute on function private.has_staff_role(public.mort_role[]) to authenticated;
+
 comment on function private.has_staff_role(public.mort_role[]) is
   'Returns whether the authenticated caller holds one of the operator-managed staff roles. No client-supplied subject ID is accepted.';
 
