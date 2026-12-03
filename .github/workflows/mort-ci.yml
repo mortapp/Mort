@@ -245,7 +245,7 @@ jobs:
         run: python -m unittest scripts/qa/test_ios_release_policy.py
 
   ios-unsigned-build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
