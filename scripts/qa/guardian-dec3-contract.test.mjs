@@ -66,3 +66,20 @@ test('account-deletion policy consolidation tolerates older production-replica s
     'account-deletion policy DDL must not also appear unguarded',
   );
 });
+
+
+test('trusted-contact FK index is conditional on the table and column existing', () => {
+  const block = probes.match(
+    /do \$migration\$[\s\S]*?teen_trusted_contacts_contact_user_id_idx[\s\S]*?\$migration\$;/,
+  );
+  assert.ok(block, 'trusted-contact index must be guarded for older replica baselines');
+  assert.match(block[0], /to_regclass\('private\.teen_trusted_contacts'\) is not null/);
+  assert.match(block[0], /information_schema\.columns/);
+  assert.match(block[0], /column_name = 'contact_user_id'/);
+  assert.match(block[0], /execute 'create index if not exists teen_trusted_contacts_contact_user_id_idx/);
+  assert.doesNotMatch(
+    probes.slice(probes.indexOf('create index if not exists teen_trusted_contacts_contact_user_id_idx') + 1),
+    /on private\.teen_trusted_contacts/,
+    'no unconditional trusted-contact index may remain',
+  );
+});
