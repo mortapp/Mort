@@ -45,8 +45,9 @@ void main() {
       expect(source, isNot(contains('p_user_id')));
       expect(source, contains('saveProfileSetup({'));
       expect(source, contains('saveTransportationPreferences({'));
-      expect(source, contains('throw _profileUpdateUnavailable'));
-      expect(source, contains('throw _legacyOnboardingUnavailable'));
+      expect(source, contains("client.rpc(\n      'update_my_profile'"));
+      expect(source, contains('if (result[\'ok\'] != true)'));
+      expect(source, contains('MortCodedError(code, _profileErrorMessage(code))'));
       expect(source, isNot(contains(".from('profiles').update")));
       expect(source, isNot(contains(".from('profiles').upsert")));
       expect(source, contains("result['ok'] != true"));
