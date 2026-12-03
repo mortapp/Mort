@@ -7,9 +7,8 @@ import '../errors/mort_error.dart';
 /// Every password MORT sets (sign-up, recovery, change) goes through this
 /// function. It enforces the password policy and the HaveIBeenPwned
 /// leaked-password check on the server and fails closed when the check is
-/// unavailable. The database rejects password writes that did not pass
-/// through it, so there is no client-side fallback: calling
-/// `auth.signUp` / `auth.updateUser(password:)` directly will fail.
+/// unavailable. The client has no fallback to direct Auth password writes;
+/// the database also rejects direct writes once enforcement is enabled.
 class PasswordGuard {
   const PasswordGuard(this._client);
 
@@ -32,11 +31,15 @@ class PasswordGuard {
         'MORT could not check this password against known breaches right now. Try again in a few minutes.',
     'password_guard_unconfigured':
         'Account security checks are unavailable right now. Try again later.',
+    'password_guard_maintenance':
+        'Account security is being updated. Try again in a few minutes.',
     'email_invalid': 'Enter a valid email.',
     'dob_invalid': 'Enter your full date of birth.',
     'dob_under_minimum_age':
         'An account cannot be created for someone under 13.',
     'rate_limited': 'Too many attempts. Wait a minute and try again.',
+    'rate_limiter_unavailable':
+        'Account security checks are unavailable right now. Try again later.',
     'authentication_required':
         'Your session expired. Request a new link and try again.',
     'over_email_send_rate_limit':
@@ -51,7 +54,7 @@ class PasswordGuard {
     final message =
         messages[code] ??
         (status != null && status >= 500
-            ? 'MORT could not complete this request. Check your date of birth and try again.'
+            ? 'MORT could not complete this request. Try again later.'
             : 'MORT could not complete this request. Try again.');
     return MortCodedError(code, message);
   }
