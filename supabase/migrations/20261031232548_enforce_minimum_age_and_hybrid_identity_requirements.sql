@@ -31,10 +31,10 @@ begin
      and new.date_of_birth is distinct from old.date_of_birth then
     raise exception using errcode = 'check_violation', message = 'MORT_DOB_IMMUTABLE';
   end if;
-  if v_age between 13 and 17 and new.role not in ('pending'::public.mort_role, 'teen'::public.mort_role) then
+  if v_age between 13 and 17 and new.role::text not in ('pending', 'teen') then
     raise exception using errcode = 'check_violation', message = 'MORT_MINOR_ROLE_REQUIRED';
   end if;
-  if v_age >= 18 and new.role = 'teen'::public.mort_role then
+  if v_age >= 18 and new.role::text = 'teen' then
     raise exception using errcode = 'check_violation', message = 'MORT_ADULT_ROLE_REQUIRED';
   end if;
   return new;
@@ -44,7 +44,7 @@ $function$;
 revoke all on function private.enforce_profile_minimum_age() from public, anon, authenticated;
 drop trigger if exists mort_enforce_profile_minimum_age on public.profiles;
 create trigger mort_enforce_profile_minimum_age
-before insert or update of date_of_birth, role on public.profiles
+before insert or update of dob, date_of_birth, role on public.profiles
 for each row execute function private.enforce_profile_minimum_age();
 
 -- A supplied DOB is checked in the same transaction as Auth user creation.
@@ -75,7 +75,7 @@ begin
   values (
     new.id,
     nullif(left(coalesce(new.raw_user_meta_data ->> 'display_name', ''), 80), ''),
-    'pending'::public.mort_role,
+    (jsonb_populate_record(null::public.profiles, jsonb_build_object('role', 'pending'))).role,
     'pending',
     v_dob
   )
