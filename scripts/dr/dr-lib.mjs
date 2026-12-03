@@ -3,6 +3,8 @@
 // (dr-full-restore.mjs). Prints only table names, counts and hashes.
 import { createHash } from "node:crypto";
 
+import { createSupabasePoolerClientConfig } from "../supabase-remote-tls.mjs";
+
 export const PRODUCTION_REF = "jxbnrkasktbhtiujkhay";
 // Deleted project. Never read from or write to it.
 export const FORBIDDEN_REFS = new Set([PRODUCTION_REF, "rakjydmgwwgtdislanbt"]);
@@ -117,6 +119,33 @@ export async function orphanedForeignKeys(client) {
 }
 
 export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+
+export function createHostedRestoreClientConfig({ targetRef, password }) {
+  if (typeof targetRef !== "string" || !/^[a-z]{20}$/.test(targetRef)) {
+    throw new Error("dr_target_ref_invalid");
+  }
+  if (FORBIDDEN_REFS.has(targetRef)) {
+    throw new Error(`dr_target_forbidden:${targetRef}`);
+  }
+
+  // Never accept an operator-supplied host or username here. With the shared
+  // Supabase pooler, postgres.<project-ref> is the routing identity; allowing
+  // those fields to be overridden could send a supposedly isolated restore
+  // to a different project while its REST Storage URL still names targetRef.
+  const config = createSupabasePoolerClientConfig({
+    projectRef: targetRef,
+    password,
+    database: "postgres",
+  });
+  if (
+    config.user !== `postgres.${targetRef}` ||
+    config.database !== "postgres" ||
+    config.port !== 5432
+  ) {
+    throw new Error("dr_target_pooler_configuration_invalid");
+  }
+  return config;
+}
 
 export function assertSafeTarget({ targetRef, host }) {
   if (targetRef && FORBIDDEN_REFS.has(targetRef)) throw new Error(`dr_target_forbidden:${targetRef}`);
