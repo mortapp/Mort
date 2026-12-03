@@ -213,7 +213,7 @@ export function safeError(error: unknown, traceId = crypto.randomUUID()) {
       ok: false,
       code: "stripe_operation_failed",
       provider_code: providerCode,
-    }, 400, traceId);
+    }, stripeProviderErrorHttpStatus(error.constructor.name, error.statusCode), traceId);
   }
   structuredLog("error", "stripe.function_failed", traceId, {
     kind: safeErrorKind(error),
@@ -237,6 +237,28 @@ export function assertUuid(value: unknown, field: string) {
 export async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+
+export function stripeProviderErrorHttpStatus(kind: string, providerStatus?: number) {
+  const transientKinds = new Set([
+    "StripeConnectionError",
+    "StripeAPIError",
+    "StripeRateLimitError",
+    "StripeAuthenticationError",
+    "StripePermissionError",
+    "StripeIdempotencyError",
+  ]);
+  if (transientKinds.has(kind) || providerStatus === 429 ||
+      (typeof providerStatus === "number" && providerStatus >= 500)) {
+    return 503;
+  }
+  if (kind === "StripeCardError") return 402;
+  if (typeof providerStatus === "number" && providerStatus >= 400 && providerStatus < 500) {
+    return providerStatus;
+  }
+  // Unknown provider failures are retryable service failures, not client errors.
+  return 503;
 }
 
 function safeProviderCode(code?: string) {
