@@ -23,9 +23,8 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import pg from "pg";
 
 import { decryptBackupEnvelope } from "../backup-envelope.mjs";
-import { supabaseVerifiedSsl } from "../supabase-remote-tls.mjs";
 import {
-  FORBIDDEN_REFS, assertSafeTarget, encodeObjectPath, orphanedForeignKeys, qualified, quoteIdent,
+  FORBIDDEN_REFS, assertSafeTarget, createHostedRestoreClientConfig, encodeObjectPath, orphanedForeignKeys, qualified, quoteIdent,
   scopeSequences, scopeTables, sha256, tableColumns, tableHash,
 } from "./dr-lib.mjs";
 
@@ -47,10 +46,10 @@ if (target === "local") {
   targetRef = need("DR_TARGET_REF");
   if (process.env.DR_CONFIRM_TARGET !== targetRef) throw new Error("dr_confirm_target_mismatch");
   if (!/^[a-z]{20}$/.test(targetRef)) throw new Error("dr_target_ref_invalid");
-  const host = process.env.DR_TARGET_DB_HOST ?? `db.${targetRef}.supabase.co`;
-  assertSafeTarget({ targetRef, host });
-  clientConfig = { host, port: 5432, database: "postgres", user: process.env.DR_TARGET_DB_USER ?? "postgres",
-    password: need("DR_TARGET_DB_PASSWORD"), ssl: supabaseVerifiedSsl() };
+  clientConfig = createHostedRestoreClientConfig({
+    targetRef,
+    password: need("DR_TARGET_DB_PASSWORD"),
+  });
   apiUrl = `https://${targetRef}.supabase.co`;
 } else {
   throw new Error("DR_TARGET must be local or hosted");
