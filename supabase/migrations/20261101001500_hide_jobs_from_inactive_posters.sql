@@ -27,7 +27,7 @@ begin
     return jsonb_build_object('ok', false, 'code', 'authentication_required');
   end if;
   select * into v_profile from public.profiles where id = auth.uid();
-  if not found or v_profile.role <> 'teen'::public.mort_role or v_profile.account_status <> 'active' then
+  if not found or v_profile.role::text <> 'teen' or v_profile.account_status <> 'active' then
     return jsonb_build_object('ok', false, 'code', 'active_teen_account_required');
   end if;
   select * into v_release from public.mort_release_control where is_primary;
@@ -66,7 +66,7 @@ begin
       case when exists (
         select 1 from public.verification_cases vc
         where vc.user_id = p.id and vc.verification_type = 'identity'
-          and vc.status = 'verified'::public.mort_verification_status
+          and vc.status::text = 'verified'
           and (vc.expires_at is null or vc.expires_at > now())
       ) then 'approved' else 'pending' end as poster_verification_status,
       coalesce(j.published_at, j.created_at) as feed_published_at,
@@ -74,7 +74,7 @@ begin
     from public.jobs j
     join public.profiles p on p.id = j.poster_id
     where p.account_status = 'active'
-      and j.status = 'open'::public.mort_job_status
+      and j.status::text = 'open'
       and j.safety_review_status = 'approved'
       and j.applications_open
       and (j.expires_at is null or j.expires_at > now())
@@ -94,7 +94,7 @@ begin
         or (p_verification_requirement = 'required' and exists (
           select 1 from public.verification_cases vc
           where vc.user_id = p.id and vc.verification_type = 'identity'
-            and vc.status = 'verified'::public.mort_verification_status
+            and vc.status::text = 'verified'
             and (vc.expires_at is null or vc.expires_at > now())
         )))
       and (p_cursor_id is null or p_cursor_value is null
@@ -237,13 +237,13 @@ begin
     where gl.teen_user_id = auth.uid() and gl.status = 'active'
       and gl.teen_consent_at is not null and gl.guardian_consent_at is not null
   ) into v_guardian_linked;
-  if not v_profile_found or v_profile.role <> 'teen'::public.mort_role or v_profile.account_status <> 'active' then
+  if not v_profile_found or v_profile.role::text <> 'teen' or v_profile.account_status <> 'active' then
     v_code := 'active_teen_account_required'; v_message := 'An active teen account is required.';
   elsif not v_release_found or v_release.maintenance_mode then
     v_code := 'maintenance_mode_active'; v_message := 'The marketplace is temporarily unavailable.';
   elsif not v_release.public_marketplace_enabled then
     v_code := 'public_marketplace_disabled'; v_message := 'The marketplace is not accepting public applications yet.';
-  elsif not v_job_found or v_job.status <> 'open'::public.mort_job_status or v_job.safety_review_status <> 'approved' or not v_job.applications_open or (v_job.expires_at is not null and v_job.expires_at <= now()) then
+  elsif not v_job_found or v_job.status::text <> 'open' or v_job.safety_review_status <> 'approved' or not v_job.applications_open or (v_job.expires_at is not null and v_job.expires_at <= now()) then
     v_code := 'job_not_available'; v_message := 'This job is not accepting applications.';
   elsif not exists (
     select 1 from public.profiles poster
@@ -259,7 +259,7 @@ begin
     elsif not exists (
       select 1 from public.verification_cases vc
       where vc.user_id = auth.uid() and vc.verification_type = 'age'
-        and vc.status = 'verified'::public.mort_verification_status
+        and vc.status::text = 'verified'
         and (vc.expires_at is null or vc.expires_at > now())
     ) then
       v_code := 'age_verification_required'; v_message := 'Complete age verification before applying.';
@@ -290,7 +290,7 @@ USING (
   poster_id = (SELECT auth.uid())
   OR private.has_staff_role(ARRAY['admin'::public.mort_role, 'moderator'::public.mort_role])
   OR (
-    status = 'open'::public.mort_job_status
+    status::text = 'open'
     AND safety_review_status = 'approved'
     AND private.is_active_user()
     AND EXISTS (
