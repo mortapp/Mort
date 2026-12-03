@@ -1,55 +1,16 @@
-# Enable Leaked-Password Protection
+# MORT Leaked-Password Protection
 
-> **Superseded 2026-11-16.** The project below (`rakjydmgwwgtdislanbt`) was deleted. Production is `jxbnrkasktbhtiujkhay` (Free plan). Server-enforced protection is now implemented by `password-guard` + database attestation triggers; see `docs/security/PASSWORD_PROTECTION_2026-11-16.md`. Native protection still requires Pro.
+**2026-11-21 status:** MORT's custom password guard is the release candidate; no paid-plan change is required to evaluate it. It is implemented in [PR #109](https://github.com/mortapp/Mort/pull/109), available in hosted QA, and not deployed as an enforced guard in production. The built-in [Supabase password control](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) is a separate setting, not evidence for or against MORT's implementation.
 
-## Current classification
+## Current contracts
 
-**DEFERRED — PLAN-LIMITED SECURITY ENHANCEMENT**
+- **Production `jxbnrkasktbhtiujkhay`:** `leaked-password-check` v3 is deployed. It requires a real authenticated caller, expects `sha1Prefix`, and returns `suffixes` and `degraded`. Flutter on `main` still sends `password`, expects `leaked` and `check_unavailable`, and interprets errors as not leaked. Do not count that integration as working protection. Production has neither `password-guard` nor the password-attestation triggers.
+- **QA `ckcxakhxqlkhppsxxjhv`:** `password-guard` v1, the service-role-only quota RPC, and Auth password-attestation triggers are present. This is catalog evidence, not proof that the current Flutter build successfully signs up and recovers an account using them.
+- **Flutter candidate:** The code in #109 uses the custom guard for signup and password recovery, checks for breached passwords server-side, shares only a hash prefix with the breach corpus, and refuses a password write if the check cannot complete. This replaces the legacy incompatible preflight rather than restoring it as an enforcement mechanism.
 
-Production project: `jxbnrkasktbhtiujkhay`
+## Before authorizing any production rollout
 
-Isolated QA project: `ckcxakhxqlkhppsxxjhv`
-
-Verified on 2026-07-14: the Supabase dashboard would not enable HaveIBeenPwned leaked-password protection because the project was on the Free plan. Supabase documents this control as available on Pro and above. The retired project `rakjydmgwwgtdislanbt` must never be used.
-
-This advisor finding is a defense-in-depth enhancement blocked by the current plan, not an unresolved MORT application-code security bug. Do not upgrade the plan or spend money solely to complete this task without separate authorization.
-
-## Current mitigations
-
-- strong password minimum length
-- required password complexity
-- Auth rate limiting
-- email verification
-- RLS
-- account restriction logic
-- secure password reset flow
-
-These controls reduce password guessing, automated abuse, unauthorized data access, and account-recovery risk. They do not duplicate the HaveIBeenPwned corpus check, so the plan-limited enhancement remains worth enabling after a future authorized upgrade.
-
-## Future upgrade task
-
-> When Supabase is upgraded to Pro, enable leaked-password protection immediately and rerun Auth security advisors.
-
-## Exact authorized configuration change
-
-This change is **prepared but not authorized or applied in this session**. A project owner must separately approve the plan upgrade, the production Auth setting change, and the post-change verification window. No application migration or secret change is required.
-
-First apply and verify the setting in isolated QA using the QA project's Auth dashboard or the currently supported Supabase management interface. Use only dedicated synthetic QA accounts and confirm that a password known to be present in the HIBP corpus is rejected while a non-breached policy-compliant password follows the normal signup/reset path. Do not use synthetic JWT claims, real credentials, or real identity data.
-
-After QA evidence is reviewed, an authorized owner may make the same setting change in the production project's Auth password-security controls:
-
-1. Confirm the production dashboard is project `jxbnrkasktbhtiujkhay` and the plan is Pro or above.
-2. Open Auth settings and the password-security controls.
-3. Enable leaked-password protection and save the configuration.
-4. Verify the setting is enabled in the production dashboard without attempting a real-user signup or reset.
-5. Run the approved synthetic QA signup and password-reset checks against QA, not production.
-6. Rerun the Supabase Auth/Security Advisor for production and record the finding count, timestamp, project ref, and dashboard evidence.
-7. Update `docs/SUPABASE_FINAL_ADVISOR_AUDIT.md` and the consolidated production-readiness report with the verified result and date.
-
-## Rollback and failure handling
-
-The setting is a defense-in-depth control and must not be disabled merely to bypass a test failure. If a provider or Auth regression is confirmed, the owner may disable the setting through the same production dashboard only after recording the incident, impact, approver, and reason; then rerun the Auth advisor and restore the existing password-policy and rate-limit controls. Any rollback must be followed by a new QA reproduction and a provider/support review before re-enablement.
-
-No plan upgrade, dashboard change, production configuration change, or advisor rerun was performed in this session.
-
-Official reference: [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+1. Verify the exact Flutter candidate on QA with fresh accounts and controlled inboxes. Cover breached and acceptable passwords, email confirmation, reset-link/deep-link handling, recovery with a new password, existing sign-in, and Apple/Google OAuth. Keep provider outages and policy failures covered by isolated tests.
+2. Review the Flutter-only integration on the current base. Do not merge #109 or #114 as part of this verification. The production client is Flutter; [PR #115](https://github.com/mortapp/Mort/pull/115) is separate Swift-reference work and does not satisfy this gate.
+3. Follow the [phased Flutter rollout](security/PASSWORD_PROTECTION_2026-11-16.md). Stage the signup quota separately from Auth triggers. Do not deploy a guard-dependent Flutter build before its endpoint works, or activate enforcement while supported clients still depend on direct password writes.
+4. After separate production approvals, verify the deployed Edge bundle, exact triggers and grants, and successful supported-client signup and recovery. Document rollback for both the triggers and app compatibility. Keep the production gate open until live evidence exists.
