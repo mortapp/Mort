@@ -92,3 +92,24 @@ test('guardian pause cleanup is conditional on the complete optional pause schem
     'do not leave unguarded profile column references in the migration',
   );
 });
+
+
+test('guardian-required application acceptance supports legacy and current identity columns', () => {
+  const match = guardian.match(
+    /create or replace function public\.mort_accept_job_application\(p_application_id uuid\)[\s\S]*?\$fn\$;/,
+  );
+  assert.ok(match, 'mort_accept_job_application must exist in the Guardian migration');
+  for (const token of [
+    "to_jsonb(p)->>'date_of_birth'",
+    "to_jsonb(p)->>'dob'",
+    "to_jsonb(gl)->>'guardian_user_id'",
+    "to_jsonb(gl)->>'guardian_id'",
+    "to_jsonb(gl)->>'teen_user_id'",
+    "to_jsonb(gl)->>'teen_id'",
+    "teen_consent_at",
+    "guardian_consent_at",
+    "to_jsonb(guardian_profile)->>'date_of_birth'",
+    "to_jsonb(guardian_profile)->>'dob'",
+  ]) assert.ok(match[0].includes(token), "missing Guardian/age compatibility check: " + token);
+  assert.doesNotMatch(match[0], /(?:p|guardian_profile)\.date_of_birth|gl\.(?:guardian_user_id|teen_user_id|teen_consent_at|guardian_consent_at)\b/);
+});
