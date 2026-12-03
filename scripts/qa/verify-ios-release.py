@@ -40,6 +40,13 @@ def evaluate(info, signed, profile, team, mode, require_push, domains, now):
     require(callback, "approved native OAuth URL scheme missing")
     require(info.get("FirebaseMessagingAutoInitEnabled") is False, "FCM auto-init not disabled")
     require(info.get("GADDelayAppMeasurementInit") is True, "ads measurement delay missing")
+    ad_app_id = info.get("GADApplicationIdentifier")
+    require(
+        isinstance(ad_app_id, str)
+        and re.fullmatch(r"ca-app-pub-[0-9]{16}~[0-9]{10}", ad_app_id)
+        and ad_app_id != "ca-app-pub-3940256099942544~1458002511",
+        "Google sample AdMob App ID is not permitted in a release artifact; configure the registered MORT iOS App ID",
+    )
 
     expiration = profile.get("ExpirationDate")
     require(isinstance(expiration, datetime), "profile expiry is missing")
