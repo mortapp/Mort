@@ -39,7 +39,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: node scripts/backup-feature-data.mjs
       - name: Package backup archive
-        run: tar -czf "$RUNNER_TEMP/mort-backup.tar.gz" backups/ supabase/migrations/ supabase/functions/ supabase/config.toml supabase/production-baseline-recovery/
+        run: tar -czf "$RUNNER_TEMP/mort-backup.tar.gz" backups/ supabase/migrations/ supabase/production-baseline-migrations/ supabase/functions/ supabase/config.toml supabase/production-baseline-recovery/
       - name: Encrypt backup with authenticated AES-256-GCM envelope
         env:
           MORT_BACKUP_ENCRYPTION_KEY: ${{ secrets.MORT_BACKUP_ENCRYPTION_KEY }}
@@ -58,4 +58,4 @@ jobs:
         if: always()
         run: |
           rm -rf backups/
-          rm -f "$RUNNER_TEMP/mort-backup.tar.gz"
+          rm -f "$RUNNER_TEMP/mort-backup.tar.gz" "$RUNNER_TEMP/mort-backup.tar.gz.enc" "$RUNNER_TEMP/mort-backup.tar.gz.enc.sha256"
