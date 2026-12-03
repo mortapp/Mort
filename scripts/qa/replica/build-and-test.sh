@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a LOCAL replica of the MORT production database (catalog parity with
-# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, apply production-
-# baseline migrations awaiting approval, and run fresh-user journeys plus
+# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, replay later applied
+# production migrations, optionally apply pending approvals, and run fresh-user journeys plus
 # adversarial authorization tests through the public Supabase APIs.
 #
 # Never points at a hosted project. Requires Docker + Supabase CLI >= 2.122.
