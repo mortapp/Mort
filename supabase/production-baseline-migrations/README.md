@@ -56,3 +56,23 @@ Pending explicit production approval (listed in `PENDING_PRODUCTION_APPROVAL.txt
 - `20261116130000_server_enforced_password_attestation.sql`
 
 Pending explicit production approval. Requires the Vault secret `mort_password_attestation_secret` and the `password-guard` Edge Function (same secret in `MORT_PASSWORD_ATTESTATION_SECRET`) to be deployed first, otherwise every password signup/change fails closed. Full design, evidence, deployment order, key rotation, residual risk and rollback: `docs/security/PASSWORD_PROTECTION_2026-11-16.md`.
+
+## 2026-12-03 guardian and staff migrations
+
+The following production-only migrations are deliberately stored here, not in
+`supabase/migrations/`, because they depend on the recovered production
+baseline schema (including `public.guardian_links` and private staff helpers):
+
+- `20261203142405_guardian_optionality_unlink_legacy_consent.sql` — already
+  applied to production.
+- `20261203143819_fk_indexes_and_guardian_probe_grants.sql` — already applied
+  to production.
+- `20261203150000_harden_staff_role_active_status.sql` — pending production
+  approval; the replica applies it to test the active-profile staff gate.
+
+`APPLIED_PRODUCTION_MIGRATIONS.txt` records the first two. The replica runner
+applies those after catalog parity, then applies the optional pending list when
+`PRE_FIX` is not set. This reproduces the current production state before
+testing proposed changes. The guardian eligibility helper already exists in
+the pinned production baseline; do not add a duplicate helper migration to the
+generic local chain.
