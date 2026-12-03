@@ -91,7 +91,7 @@ export function safeCliDiagnostics(output) {
     .replace(/\b(?:sk|pk)_(?:test|live)_[A-Za-z0-9]+\b/g, "[redacted-stripe-key]")
     .replace(/\bwhsec_[A-Za-z0-9]+\b/g, "[redacted-webhook-secret]")
     .replace(/\b(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
-    .replace(/\b(password|secret|token|api[_-]?key|service[_-]?role[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]")
+    .replace(/\b(password|secret|token|key|api[_-]?key|service[_-]?role[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]");
   const lines = String(output ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const relevant = lines.filter((line) =>
