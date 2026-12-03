@@ -332,6 +332,7 @@ jobs:
       - run: node --test scripts/qa/proof-uploads-assignment-compatibility.test.mjs
       - run: node --test scripts/qa/mort-release-control-compatibility.test.mjs
       - run: node --test scripts/qa/verification-cases-metadata-compatibility.test.mjs
+      - run: node --test scripts/qa/marketplace-visibility-compatibility.test.mjs
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: git diff --check
       - run: |
