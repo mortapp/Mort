@@ -60,3 +60,35 @@ test('safety-ping visibility supports both legacy and production Guardian schema
     'direct references to version-specific columns break clean migration replay',
   );
 });
+
+
+test('guardian unlink supports legacy and production link columns', () => {
+  const match = guardian.match(
+    /create or replace function public\.unlink_guardian\(p_link_id uuid\)[\s\S]*?\$fn\$;/,
+  );
+  assert.ok(match, 'unlink_guardian function must exist in the Guardian migration');
+  for (const token of [
+    "to_jsonb(gl)->>'guardian_user_id'",
+    "to_jsonb(gl)->>'guardian_id'",
+    "to_jsonb(gl)->>'teen_user_id'",
+    "to_jsonb(gl)->>'teen_id'",
+  ]) assert.ok(match[0].includes(token), "missing legacy-compatible link lookup: " + token);
+  assert.doesNotMatch(match[0], /gl\.(?:guardian_user_id|guardian_id|teen_user_id|teen_id)\b/);
+});
+
+test('guardian pause cleanup is conditional on the complete optional pause schema', () => {
+  const match = guardian.match(/do \$migration\$[\s\S]*?\$migration\$;/);
+  assert.ok(match, 'migration-time cleanup must use a guarded DO block');
+  assert.match(match[0], /information_schema\.columns/);
+  assert.match(match[0], /count\(\*\) = 3/);
+  assert.match(match[0], /guardian_paused/);
+  assert.match(match[0], /guardian_paused_at/);
+  assert.match(match[0], /guardian_paused_by/);
+  assert.match(match[0], /execute \$sql\$/);
+  assert.match(match[0], /not private\.is_eligible_guardian_of/);
+  assert.doesNotMatch(
+    guardian.slice(guardian.indexOf('do $migration$') + match[0].length),
+    /update public\.profiles teen[\s\S]{0,120}guardian_paused/,
+    'do not leave unguarded profile column references in the migration',
+  );
+});
