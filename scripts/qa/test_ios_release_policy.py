@@ -24,6 +24,7 @@ class IOSReleasePolicyTest(unittest.TestCase):
             "CFBundleURLTypes": [{"CFBundleURLSchemes": ["com.mortapp.mobile"]}],
             "FirebaseMessagingAutoInitEnabled": False,
             "GADDelayAppMeasurementInit": True,
+            "GADApplicationIdentifier": "ca-app-pub-1234567890123456~1234567890",
         }
         self.signed = {
             "application-identifier": f"{self.team}.com.mortapp.mobile",
@@ -127,3 +128,9 @@ class IOSReleasePolicyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_google_sample_admob_app_id_is_not_release_eligible(self):
+        self.info["GADApplicationIdentifier"] = "ca-app-pub-3940256099942544~1458002511"
+        with self.assertRaisesRegex(policy.VerificationError, "sample AdMob App ID"):
+            self.evaluate()
+
