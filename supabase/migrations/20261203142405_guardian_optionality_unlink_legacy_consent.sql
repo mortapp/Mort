@@ -1,3 +1,27 @@
+-- Type-neutral staff-role predicate for clean resets where the legacy
+-- user_role enum is still present. Production's canonical has_staff_role
+-- function remains unchanged; this overload preserves the same active-role
+-- semantics across both enum generations.
+create or replace function private.has_staff_role_text(required_roles text[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from private.user_roles ur
+    join public.profiles p on p.id = ur.user_id
+    where ur.user_id = (select auth.uid())
+      and ur.role::text = any(required_roles)
+      and p.account_status = 'active'
+  );
+$function$;
+
+revoke all on function private.has_staff_role_text(text[]) from public, anon;
+grant execute on function private.has_staff_role_text(text[]) to authenticated;
+
 -- ENG-01: guardian re-consent must not block ordinary marketplace activity.
 -- ENG-02: legacy consent RPC cannot manufacture a link outside the invite contract.
 -- ENG-03: unlinking ends only a pause imposed by that guardian, never a staff restriction.
@@ -35,7 +59,43 @@ set search_path to ''
 as $fn$
   select p_recipient is not null
      and private.try_uuid(p_data->>'teen_id') is not null
-     and private.is_eligible_guardian_of(p_recipient, private.try_uuid(p_data->>'teen_id'));
+     and exists (
+       select 1
+       from public.guardian_links gl
+       join public.profiles guardian_profile
+         on guardian_profile.id = coalesce(
+           private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+           private.try_uuid(to_jsonb(gl)->>'guardian_id')
+         )
+       join auth.users guardian_auth
+         on guardian_auth.id = guardian_profile.id
+       where coalesce(
+               private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'guardian_id')
+             ) = p_recipient
+         and coalesce(
+               private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'teen_id')
+             ) = private.try_uuid(p_data->>'teen_id')
+         and to_jsonb(gl)->>'status' = 'active'
+         -- Missing consent fields in a legacy schema must fail closed.
+         and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+         and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
+         and to_jsonb(guardian_profile)->>'role' = 'guardian'
+         and to_jsonb(guardian_profile)->>'account_status' = 'active'
+         and coalesce(
+               nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+               nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+             ) is not null
+         and extract(year from age(
+               current_date,
+               coalesce(
+                 nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+                 nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+               )
+             )) >= 18
+         and guardian_auth.email_confirmed_at is not null
+     );
 $fn$;
 
 revoke all on function private.safety_ping_still_visible(uuid, jsonb) from public, anon;
@@ -70,7 +130,7 @@ declare
 begin
   if v_user_id is null then raise exception 'Authentication required'; end if;
   if not private.is_active_user()
-     or private.current_role() is distinct from 'teen'::public.mort_role then
+     or private.current_role()::text is distinct from 'teen' then
     raise exception 'An active teen account is required';
   end if;
   if private.is_guardian_paused(v_user_id) then
@@ -116,7 +176,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if not private.is_active_user()
-     or private.current_role() <> 'adult'::public.mort_role then
+     or private.current_role()::text <> 'adult' then
     raise exception 'An active adult account is required';
   end if;
 
@@ -158,11 +218,14 @@ begin
     raise exception 'Adult identity verification must be completed';
   end if;
 
-  select p.date_of_birth into v_date_of_birth
+  select coalesce(
+           nullif(to_jsonb(p)->>'date_of_birth', '')::date,
+           nullif(to_jsonb(p)->>'dob', '')::date
+         ) into v_date_of_birth
   from public.profiles p
   where p.id = v_app.applicant_id
-    and p.role = 'teen'::public.mort_role
-    and p.account_status = 'active';
+    and p.role::text = 'teen'
+    and p.account_status::text = 'active';
   if not found or v_date_of_birth is null then
     raise exception 'Teen age verification must be current';
   end if;
@@ -186,17 +249,40 @@ begin
        or not exists (
          select 1
          from public.guardian_links gl
-         join public.profiles guardian_profile on guardian_profile.id = gl.guardian_user_id
-         join auth.users guardian_auth on guardian_auth.id = gl.guardian_user_id
-         where gl.teen_user_id = v_app.applicant_id
-           and gl.status = 'active'
-           and gl.teen_consent_at is not null
-           and gl.guardian_consent_at is not null
-           and (v_app.guardian_id is null or gl.guardian_user_id = v_app.guardian_id)
-           and guardian_profile.role = 'guardian'::public.mort_role
-           and guardian_profile.account_status = 'active'
-           and guardian_profile.date_of_birth is not null
-           and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+         join public.profiles guardian_profile
+           on guardian_profile.id = coalesce(
+             private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+             private.try_uuid(to_jsonb(gl)->>'guardian_id')
+           )
+         join auth.users guardian_auth on guardian_auth.id = guardian_profile.id
+         where coalesce(
+                 private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+                 private.try_uuid(to_jsonb(gl)->>'teen_id')
+               ) = v_app.applicant_id
+           and to_jsonb(gl)->>'status' = 'active'
+           -- Old schemas without explicit mutual-consent timestamps fail closed.
+           and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+           and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
+           and (
+             v_app.guardian_id is null
+             or coalesce(
+               private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'guardian_id')
+             ) = v_app.guardian_id
+           )
+           and to_jsonb(guardian_profile)->>'role' = 'guardian'
+           and to_jsonb(guardian_profile)->>'account_status' = 'active'
+           and coalesce(
+             nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+             nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+           ) is not null
+           and extract(year from age(
+             current_date,
+             coalesce(
+               nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+               nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+             )
+           )) >= 18
            and guardian_auth.email_confirmed_at is not null
        )
      ) then
@@ -257,12 +343,32 @@ begin
     return jsonb_build_object('ok', false, 'code', 'guardian_link_id_required');
   end if;
 
-  update public.guardian_links
+  -- guardian_links is a legacy view in migration replay and a newer table in
+  -- production. Read both column generations without static column binding.
+  update public.guardian_links gl
   set status = 'revoked', updated_at = now()
-  where id = p_link_id
-    and status = 'active'
-    and (teen_user_id = user_id or guardian_user_id = user_id)
-  returning teen_user_id, guardian_user_id into teen_id, guardian_id;
+  where gl.id = p_link_id
+    and to_jsonb(gl)->>'status' = 'active'
+    and (
+      coalesce(
+        private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+        private.try_uuid(to_jsonb(gl)->>'teen_id')
+      ) = user_id
+      or coalesce(
+        private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+        private.try_uuid(to_jsonb(gl)->>'guardian_id')
+      ) = user_id
+    )
+  returning
+    coalesce(
+      private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+      private.try_uuid(to_jsonb(gl)->>'teen_id')
+    ),
+    coalesce(
+      private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+      private.try_uuid(to_jsonb(gl)->>'guardian_id')
+    )
+  into teen_id, guardian_id;
   get diagnostics affected = row_count;
   if affected <> 1 then
     return jsonb_build_object('ok', false, 'code', 'active_guardian_link_not_found');
@@ -270,27 +376,42 @@ begin
 
   update public.profiles
   set guardian_setup_status = 'not_started', updated_at = now()
-  where id = teen_id and role = 'teen'::public.mort_role;
+  where id = teen_id and role::text = 'teen';
 
   if guardian_id is not null then
-    update public.profiles
-    set guardian_paused = false,
-        guardian_paused_at = null,
-        guardian_paused_by = null,
-        updated_at = now()
-    where id = teen_id
-      and role = 'teen'::public.mort_role
-      and guardian_paused
-      and guardian_paused_by = guardian_id
-      and not exists (
-        select 1
-        from private.user_roles ur
-        join public.profiles staff on staff.id = ur.user_id
-        where ur.user_id = guardian_id
-          and ur.role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role])
-          and staff.account_status = 'active'
-      );
-    pause_cleared := found;
+    -- The optional pause metadata exists in the production baseline but not
+    -- in the oldest repo schema. Keep staff-imposed restrictions untouched.
+    if (
+      select count(*) = 3
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'profiles'
+        and column_name = any (array[
+          'guardian_paused', 'guardian_paused_at', 'guardian_paused_by'
+        ]::text[])
+    ) then
+      execute $sql$
+        update public.profiles
+        set guardian_paused = false,
+            guardian_paused_at = null,
+            guardian_paused_by = null,
+            updated_at = now()
+        where id = $1
+          and role::text = 'teen'
+          and guardian_paused
+          and guardian_paused_by = $2
+          and not exists (
+            select 1
+            from private.user_roles ur
+            join public.profiles staff on staff.id = ur.user_id
+            where ur.user_id = $2
+              and ur.role::text = any (array['admin', 'moderator']::text[])
+              and staff.account_status = 'active'
+          )
+      $sql$ using teen_id, guardian_id;
+      get diagnostics affected = row_count;
+      pause_cleared := affected = 1;
+    end if;
 
     if pause_cleared then
       insert into public.admin_audit_log (actor_id, action, target_type, target_id, reason, metadata)
@@ -304,13 +425,27 @@ begin
       );
     end if;
 
-    update public.notifications
-    set title = 'Safety Ping unavailable',
-        body = 'This Safety Ping is no longer available because the guardian link ended.',
-        data = jsonb_build_object('redacted', true, 'reason', 'guardian_unlinked')
-    where user_id = guardian_id
-      and notification_type = 'safety_ping'
-      and private.try_uuid(data->>'teen_id') = teen_id;
+    -- The legacy notifications table has recipient_id and no notification
+    -- type discriminator. Redact Safety Pings only on the production shape.
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'notifications'
+        and column_name = 'user_id'
+    ) and exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'notifications'
+        and column_name = 'notification_type'
+    ) then
+      execute $sql$
+        update public.notifications
+        set title = 'Safety Ping unavailable',
+            body = 'This Safety Ping is no longer available because the guardian link ended.',
+            data = jsonb_build_object('redacted', true, 'reason', 'guardian_unlinked')
+        where user_id = $1
+          and notification_type = 'safety_ping'
+          and private.try_uuid(data->>'teen_id') = $2
+      $sql$ using guardian_id, teen_id;
+    end if;
   end if;
 
   return jsonb_build_object(
@@ -322,64 +457,124 @@ begin
 end;
 $fn$;
 
-update public.profiles teen
-set guardian_paused = false,
-    guardian_paused_at = null,
-    guardian_paused_by = null,
-    updated_at = now()
-where teen.role = 'teen'::public.mort_role
-  and teen.guardian_paused
-  and teen.guardian_paused_by is not null
-  and not private.is_eligible_guardian_of(teen.guardian_paused_by, teen.id)
-  and not exists (
-    select 1
-    from private.user_roles ur
-    join public.profiles staff on staff.id = ur.user_id
-    where ur.user_id = teen.guardian_paused_by
-      and ur.role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role])
-      and staff.account_status = 'active'
-  );
+do $migration$
+declare
+  has_guardian_pause_fields boolean;
+begin
+  select count(*) = 3 into has_guardian_pause_fields
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and column_name = any (array[
+      'guardian_paused', 'guardian_paused_at', 'guardian_paused_by'
+    ]::text[]);
 
-update public.notifications n
-set title = 'Safety Ping unavailable',
-    body = 'This Safety Ping is no longer available because the guardian link ended.',
-    data = jsonb_build_object('redacted', true, 'reason', 'guardian_link_inactive')
-where n.notification_type = 'safety_ping'
-  and private.try_uuid(n.data->>'teen_id') is not null
-  and not private.is_eligible_guardian_of(n.user_id, private.try_uuid(n.data->>'teen_id'));
+  if has_guardian_pause_fields then
+    execute $sql$
+      update public.profiles teen
+      set guardian_paused = false,
+          guardian_paused_at = null,
+          guardian_paused_by = null,
+          updated_at = now()
+      where teen.role::text = 'teen'
+        and teen.guardian_paused
+        and teen.guardian_paused_by is not null
+        and not private.is_eligible_guardian_of(teen.guardian_paused_by, teen.id)
+        and not exists (
+          select 1
+          from private.user_roles ur
+          join public.profiles staff on staff.id = ur.user_id
+          where ur.user_id = teen.guardian_paused_by
+            and ur.role::text = any (array['admin', 'moderator']::text[])
+            and staff.account_status = 'active'
+        )
+    $sql$;
+  end if;
+end
+$migration$;
 
-drop policy if exists notifications_select_self on public.notifications;
-create policy notifications_select_self
-on public.notifications
-for select
-to authenticated
-using (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-);
+do $migration$
+begin
+  -- Only the production notifications shape stores a dedicated Safety Ping
+  -- discriminator and recipient user_id. Older installs cannot contain these
+  -- typed rows, so their legacy notifications remain unchanged.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'user_id'
+  ) and exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'notification_type'
+  ) then
+    execute $sql$
+      update public.notifications n
+      set title = 'Safety Ping unavailable',
+          body = 'This Safety Ping is no longer available because the guardian link ended.',
+          data = jsonb_build_object('redacted', true, 'reason', 'guardian_link_inactive')
+      where n.notification_type = 'safety_ping'
+        and private.try_uuid(n.data->>'teen_id') is not null
+        and not private.is_eligible_guardian_of(
+          n.user_id, private.try_uuid(n.data->>'teen_id')
+        )
+    $sql$;
+  end if;
+end
+$migration$;
 
-drop policy if exists notifications_update_self on public.notifications;
-create policy notifications_update_self
-on public.notifications
-for update
-to authenticated
-using (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-)
-with check (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-);
+do $migration$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'user_id'
+  ) and exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'notification_type'
+  ) then
+    execute $policy$
+      drop policy if exists notifications_select_self on public.notifications
+    $policy$;
+    execute $policy$
+      create policy notifications_select_self
+      on public.notifications
+      for select
+      to authenticated
+      using (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+    $policy$;
+    execute $policy$
+      drop policy if exists notifications_update_self on public.notifications
+    $policy$;
+    execute $policy$
+      create policy notifications_update_self
+      on public.notifications
+      for update
+      to authenticated
+      using (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+      with check (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+    $policy$;
+  end if;
+end
+$migration$;
 
 drop policy if exists account_deletion_select_self on public.account_deletion_requests;
 drop policy if exists account_deletion_select_staff on public.account_deletion_requests;
@@ -389,5 +584,5 @@ for select
 to authenticated
 using (
   (select auth.uid()) = user_id
-  or (select private.has_staff_role(array['admin'::public.mort_role, 'moderator'::public.mort_role]))
+  or (select private.has_staff_role_text(array['admin', 'moderator']::text[]))
 );

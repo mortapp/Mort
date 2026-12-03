@@ -26,6 +26,7 @@ DB="supabase_db_mort-production-replica"
 psqlf() { docker cp "$1" "$DB:/tmp/in.sql" && docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -q ${2:-} -f /tmp/in.sql >>"$OUT/build.log" 2>&1 || { echo "FAILED applying $1"; tail -20 "$OUT/build.log"; exit 1; }; }
 
 echo "== baseline schema (2026-11-12 pg_dump)"; psqlf "$REC/production-baseline-2026-11-12.sql"
+echo "== private guardian eligibility helper (tracked source)"; psqlf "$REC/guardian-eligibility-helper.sql"
 echo "== storage buckets + policies";          psqlf "$REC/storage-policies-2026-11-12.sql"
 echo "== production ledger 2026-11-13..15 (exact statements)"
 for f in $(ls "$REC/ledger-2026-11-13-to-2026-11-15" | sort); do psqlf "$REC/ledger-2026-11-13-to-2026-11-15/$f" -1; done
@@ -47,6 +48,18 @@ if [ "${PRE_FIX:-0}" != "1" ]; then
     echo "== pending production-baseline migration: $m"
     psqlf "$ROOT/supabase/production-baseline-migrations/$m"
   done <"$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
+fi
+
+if [ "${BUILD_ONLY:-0}" = "1" ]; then
+  # Fresh, empty replica for disaster-recovery restore drills. Vault secrets
+  # are not portable between projects, so the runbook re-creates them from the
+  # key manager; the drill simulates that step here.
+  if grep -q server_enforced_password_attestation "$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"; then
+    docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -qAt -c \
+      "select vault.create_secret('${MORT_PASSWORD_ATTESTATION_SECRET:-$(openssl rand -hex 32)}', 'mort_password_attestation_secret', 'replica test secret')" >>"$OUT/build.log"
+  fi
+  echo "replica built (BUILD_ONLY): no tests run"
+  exit 0
 fi
 
 GUARD_PID=""

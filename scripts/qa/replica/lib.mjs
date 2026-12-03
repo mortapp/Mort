@@ -57,7 +57,7 @@ export const PASSWORD_GUARD_URL = process.env.PASSWORD_GUARD_URL;
 export async function guardCall(body, accessToken) {
   const res = await fetch(PASSWORD_GUARD_URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': process.env.MORT_QA_CLIENT_IP ?? '198.51.100.10', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
     body: JSON.stringify(body),
   });
   let json = {};

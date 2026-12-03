@@ -200,6 +200,10 @@ async function validateRegressionManifest() {
     path.join(root, ".github", "workflows", "mort-ci.yml"),
     "utf8",
   );
+  const localRunner = await readFile(
+    path.join(root, "scripts", "stripe-local-ci.mjs"),
+    "utf8",
+  );
   const featureQaHelpers = await readFile(
     path.join(root, "scripts", "feature-qa-helpers.mjs"),
     "utf8",
@@ -236,6 +240,10 @@ async function validateRegressionManifest() {
     "timestamp",
     "result",
     "environment",
+    "LocalAuthOnly",
+    "NOT_RUN_LEGACY_CLAIM_INJECTION",
+    "RUN_IN_SEPARATE_CI_JOB",
+    "local_auth_only",
   ];
   for (const token of requiredRunnerTokens) {
     assert(runner.includes(token), `regression runner missing ${token}`);
@@ -307,7 +315,8 @@ async function validateRegressionManifest() {
     "stripe-hosted-regression:",
     "stripe-provider-e2e:",
     "workflow_dispatch",
-    "run-mort-stripe-regression.ps1",
+    "stripe-local-ci.mjs",
+    "stripe-local-ci.test.mjs",
     "stripe-sandbox-e2e.ps1",
   ]) {
     assert(workflow.includes(token), `CI workflow missing ${token}`);
@@ -315,8 +324,16 @@ async function validateRegressionManifest() {
   const localRegressionJob =
     workflow.split("  stripe-local-regression:")[1]?.split("\n  expo-reference:")[0] ?? "";
   assert(
-    localRegressionJob.includes("run-mort-stripe-regression.ps1"),
-    "ordinary PR CI must execute the unified non-provider Stripe regression",
+    localRegressionJob.includes("stripe-local-ci.test.mjs") &&
+      localRegressionJob.includes("stripe-local-ci.mjs"),
+    "ordinary PR CI must execute the isolated local Auth-only Stripe regression",
+  );
+  assert(
+    localRunner.includes("scripts/run-mort-stripe-regression.ps1") &&
+      localRunner.includes("-LocalAuthOnly") &&
+      localRunner.includes("-SkipLocalReset") &&
+      localRunner.includes("-SkipFlutter"),
+    "isolated local runner must invoke the real local Auth-only regression safely",
   );
   assert(
     !localRegressionJob.includes("stripe-sandbox-e2e.ps1"),
