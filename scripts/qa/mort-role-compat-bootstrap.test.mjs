@@ -22,6 +22,18 @@ const teamHustle = readFileSync(
   new URL("../../supabase/migrations/20261115001000_harden_team_hustle_gate_and_capacity.sql", import.meta.url),
   "utf8",
 );
+const guardianAccess = readFileSync(
+  new URL("../../supabase/migrations/20261101004500_require_active_guardian_for_teen_access.sql", import.meta.url),
+  "utf8",
+);
+const guardianApproval = readFileSync(
+  new URL("../../supabase/migrations/20261101013000_require_active_guardian_for_job_approval.sql", import.meta.url),
+  "utf8",
+);
+const teamReview = readFileSync(
+  new URL("../../supabase/migrations/20261115004000_add_team_hustle_staff_review.sql", import.meta.url),
+  "utf8",
+);
 
 test("production role enum is bootstrapped before identity migrations without altering profiles.role", () => {
   assert.match(bootstrap, /to_regtype\('public\.mort_role'\) is null/i);
@@ -53,4 +65,15 @@ test("onboarding safety and team-hustle mutations bridge the legacy profile enum
   assert.match(safety, /profile\.role::text = 'teen'/i);
   assert.doesNotMatch(safety, /public\.mort_role/);
   assert.match(teamHustle, /p\.role::text::public\.mort_role/);
+});
+
+
+test("guardian migrations compare profile enums through text and keep typed staff helper calls", () => {
+  assert.match(guardianAccess, /guardian_profile\.role::text = 'guardian'/i);
+  assert.match(guardianAccess, /guardian_profile\.role::text <> 'guardian'/i);
+  assert.match(guardianApproval, /guardian_profile\.role::text = 'guardian'/i);
+  assert.match(guardianApproval, /v_profile\.role::text <> 'teen'/i);
+  assert.match(guardianApproval, /p\.role::text = 'teen'/i);
+  assert.match(guardianApproval, /private\.current_role\(\) <> 'adult'::public\.mort_role/i);
+  assert.match(teamReview, /p\.role::text::public\.mort_role, p\.date_of_birth into v_role, v_dob/i);
 });
