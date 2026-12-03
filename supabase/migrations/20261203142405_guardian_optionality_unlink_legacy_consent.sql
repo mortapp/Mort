@@ -63,18 +63,36 @@ as $fn$
        select 1
        from public.guardian_links gl
        join public.profiles guardian_profile
-         on guardian_profile.id = gl.guardian_user_id
+         on guardian_profile.id = coalesce(
+           private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+           private.try_uuid(to_jsonb(gl)->>'guardian_id')
+         )
        join auth.users guardian_auth
-         on guardian_auth.id = gl.guardian_user_id
-       where gl.guardian_user_id = p_recipient
-         and gl.teen_user_id = private.try_uuid(p_data->>'teen_id')
-         and gl.status::text = 'active'
-         and gl.teen_consent_at is not null
-         and gl.guardian_consent_at is not null
-         and guardian_profile.role::text = 'guardian'
-         and guardian_profile.account_status = 'active'
-         and guardian_profile.date_of_birth is not null
-         and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+         on guardian_auth.id = guardian_profile.id
+       where coalesce(
+               private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'guardian_id')
+             ) = p_recipient
+         and coalesce(
+               private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'teen_id')
+             ) = private.try_uuid(p_data->>'teen_id')
+         and to_jsonb(gl)->>'status' = 'active'
+         and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+         and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
+         and to_jsonb(guardian_profile)->>'role' = 'guardian'
+         and to_jsonb(guardian_profile)->>'account_status' = 'active'
+         and coalesce(
+               nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+               nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+             ) is not null
+         and extract(year from age(
+               current_date,
+               coalesce(
+                 nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+                 nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+               )
+             )) >= 18
          and guardian_auth.email_confirmed_at is not null
      );
 $fn$;
