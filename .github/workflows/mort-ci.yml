@@ -408,6 +408,7 @@ jobs:
             ${{ runner.temp }}/replica-out/authz.json
             ${{ runner.temp }}/replica-out/*.log
             ${{ runner.temp }}/replica-out/replica-fingerprint.txt
+            ${{ runner.temp }}/replica-out/function-manifest.txt
           if-no-files-found: warn
 
   disaster-recovery-drill:
