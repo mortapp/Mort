@@ -61,7 +61,7 @@ test("decryption CLI verifies the encrypted checksum and writes only authenticat
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(readFileSync(outputPath), plaintext);
 
-    writeFileSync(`${encryptedPath}.sha256`, `0`.repeat(64) + "  backup.tar.gz.enc\\n");
+    writeFileSync(`${encryptedPath}.sha256`, `0`.repeat(64) + "  backup.tar.gz.enc\n");
     const rejectedOutput = join(dir, "must-not-exist.tar.gz");
     const rejected = spawnSync(process.execPath, [cli], {
       encoding: "utf8",
