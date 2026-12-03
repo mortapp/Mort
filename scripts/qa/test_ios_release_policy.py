@@ -125,12 +125,11 @@ class IOSReleasePolicyTest(unittest.TestCase):
                     policy.unpack_ipa(ipa, root / "extracted")
                 self.assertFalse((root / "extracted").exists())
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_google_sample_admob_app_id_is_not_release_eligible(self):
         self.info["GADApplicationIdentifier"] = "ca-app-pub-3940256099942544~1458002511"
         with self.assertRaisesRegex(policy.VerificationError, "sample AdMob App ID"):
             self.evaluate()
 
+
+if __name__ == "__main__":
+    unittest.main()
