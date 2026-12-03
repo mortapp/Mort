@@ -30,7 +30,7 @@ begin
   if p_expected_revision is not null and profile.updated_at is distinct from p_expected_revision::timestamptz then
     return jsonb_build_object('ok', false, 'code', 'onboarding_revision_conflict', 'revision', profile.updated_at);
   end if;
-  if profile.role = 'teen'::public.mort_role then
+  if profile.role::text = 'teen' then
     if guardian_choice = 'skip' then
       perform public.set_guardian_setup_skipped();
     elsif guardian_choice = 'existing' and profile.guardian_setup_status not in ('invite_pending','linked') then
