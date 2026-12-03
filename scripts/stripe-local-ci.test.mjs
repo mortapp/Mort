@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { allocatePorts, close, isolatedConfig, listen, localEnvironment, portCount } from "./stripe-local-ci.mjs";
+import { allocatePorts, close, isolatedConfig, listen, localEnvironment, portCount, safeCliDiagnostics } from "./stripe-local-ci.mjs";
 
 const id = "mort-stripe-ci-abcdef123456";
 const ports = Array.from({ length: portCount }, (_, i) => 41234 + i);
@@ -47,4 +47,20 @@ test("status accepts only exact local endpoints and both local keys", () => {
   assert.throws(() => localEnvironment(status.replace(api, "https://example.test"), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace(db, db.replace("41235", "54322")), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace("local-service", ""), ports), /endpoints and keys/);
+});
+
+
+test("startup diagnostics retain actionable failures while redacting secrets and PII", () => {
+  const safe = safeCliDiagnostics([
+    "container api exited with code 1",
+    "ERROR: postgres://postgres:secret-password@db.internal:5432/postgres",
+    "failed secret=sk_test_123456 and key=eyJabc123.def456.ghi789",
+    "user michael@example.com denied access",
+  ].join("\n"));
+  assert.match(safe, /container api exited/);
+  assert.match(safe, /ERROR:/);
+  assert.match(safe, /failed/);
+  assert.match(safe, /denied/);
+  assert.doesNotMatch(safe, /secret-password|sk_test_123456|michael@example\.com|eyJabc123/);
+  assert.match(safe, /\[redacted/);
 });
