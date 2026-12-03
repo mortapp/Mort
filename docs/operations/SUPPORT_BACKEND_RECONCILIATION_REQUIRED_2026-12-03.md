@@ -26,11 +26,13 @@ The repository already has a mature support implementation in the historical mig
 
 The canonical support schema is not a new minimal ticket pair. Do not create a competing `support_tickets`/`support_ticket_messages` model with a different set of columns/statuses, and do not enable the website's old form against an invented schema.
 
-## Fail-closed protection
+## Deployment drift and fail-closed protection
 
-The shared support Edge Function runtime includes the server-only `SUPPORT_SCHEMA_READY` gate. It defaults closed unless explicitly set to `true`, and returns a controlled `503 support_temporarily_unavailable` response with the public support email. Keep the setting unset/false until the canonical schema and RPCs have been restored and verified.
+The **integration source** now includes a server-only `SUPPORT_SCHEMA_READY` gate. It defaults closed unless explicitly set to `true`, and returns a controlled `503 support_temporarily_unavailable` response with the public support email. It is covered by Deno tests.
 
-Internal operations additionally require `support_internal_authorize()`. The pending baseline source `20261122154000_support_internal_auth_probe.sql` is only an admission probe; it does not create the missing support tables or restore the support service.
+However, read-only inspection of the **currently deployed production Edge Function source** shows that this gate is not deployed yet. The deployed shared runtime for `support-create-ticket`, `support-chat`, `support-escalate`, `support-admin-copilot`, `support-upload-authorize`, and `support-retention-cleanup` contains no `SUPPORT_SCHEMA_READY` check and still attempts its old support RPC workflow. It also calls `public.support_internal_authorize()`, which is absent from the live database. Therefore do not describe the deployed support endpoints as fail-closed or operational. Treat them as unavailable until the canonical schema is restored and a reviewed Edge Function deployment adds the guard.
+
+The pending baseline source `20261122154000_support_internal_auth_probe.sql` only adds a narrow service-role admission probe; it does not create the missing support tables, restore RPCs, or fix deployed Edge Function drift.
 
 ## Required recovery sequence
 
@@ -47,4 +49,4 @@ Internal operations additionally require `support_internal_authorize()`. The pen
 
 The website integration PR was changed to show `support@mortapp.org` and Safety Center guidance, with no support-table queries or mutations. The unsafe parallel ticket migration was removed from the consolidated mobile PR and is no longer queued for production approval.
 
-No production support schema, Edge Function, secret, ticket, or user data was changed by this remediation.
+No production support schema, Edge Function, secret, ticket, or user data was changed by this remediation. The current deployed Edge Functions remain on their prior source and are not protected by the new repository guard.
