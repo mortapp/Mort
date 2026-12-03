@@ -8,7 +8,11 @@ const guardian = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261203142405_guardian_optionality_unlink_legacy_consent.sql'),
   'utf8',
 );
-const eligibleGuardian = fs.readFileSync(\n  path.join(root, 'supabase/migrations/20261203142300_restore_guardian_eligibility_helper_source_parity.sql'),\n  'utf8',\n);\nconst probes = fs.readFileSync(
+const eligibleGuardian = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261203142300_restore_guardian_eligibility_helper_source_parity.sql'),
+  'utf8',
+);
+const probes = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261203143819_fk_indexes_and_guardian_probe_grants.sql'),
   'utf8',
 );
@@ -29,15 +33,15 @@ test('guardian probe helpers are not granted to public, anon, or authenticated',
   assert.match(probes, /revoke all on function private\.is_fully_consented_guardian\(uuid\) from public, anon, authenticated/);
 });
 
-test('staff helper source requires active profile and unexpired block', () => {
+test('staff helper source requires active profile without referencing an absent blocked_until column', () => {
   assert.match(staff, /profile\.account_status = 'active'/);
-  assert.match(staff, /profile\.blocked_until is null or profile\.blocked_until < now\(\)/);
+  assert.doesNotMatch(staff, /profile\.blocked_until/);
   assert.match(staff, /set search_path = ''/);
 });
 
-test('guardian eligibility helper is defined before its first use and remains internal-only', () => {
-  assert.match(eligibleGuardian, /create or replace function private\\.is_eligible_guardian_of\\(p_guardian uuid, p_teen uuid\\)/);
+test('guardian eligibility helper is defined in the source migration chain and remains internal-only', () => {
+  assert.match(eligibleGuardian, /create or replace function private\.is_eligible_guardian_of\(p_guardian uuid, p_teen uuid\)/);
   assert.match(eligibleGuardian, /set search_path to ''/);
-  assert.match(eligibleGuardian, /revoke all on function private\\.is_eligible_guardian_of\\(uuid, uuid\\)\\s+from public, anon, authenticated, service_role/);
-  assert.ok(guardian.indexOf('private.is_eligible_guardian_of') > -1);
+  assert.match(eligibleGuardian, /revoke all on function private\.is_eligible_guardian_of\(uuid, uuid\)\s+from public, anon, authenticated, service_role/);
+  assert.ok(guardian.includes('private.is_eligible_guardian_of'));
 });
