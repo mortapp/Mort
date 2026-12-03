@@ -51,7 +51,12 @@ test('safety-ping visibility supports both legacy and production Guardian schema
     "to_jsonb(guardian_profile)->>'dob'",
     "teen_consent_at",
     "guardian_consent_at",
-  ]) assert.ok(match[0].includes(token), \`missing compatibility/fail-closed guard: \${token}\`);
-  assert.doesNotMatch(match[0], /gl\.(?:guardian_user_id|guardian_id|teen_user_id|teen_id|teen_consent_at|guardian_consent_at)\b/,
-    'direct references to version-specific columns break clean migration replay');
+  ]) {
+    assert.ok(match[0].includes(token), "missing compatibility/fail-closed guard: " + token);
+  }
+  assert.doesNotMatch(
+    match[0],
+    /gl\.(?:guardian_user_id|guardian_id|teen_user_id|teen_id|teen_consent_at|guardian_consent_at)\b/,
+    'direct references to version-specific columns break clean migration replay',
+  );
 });
