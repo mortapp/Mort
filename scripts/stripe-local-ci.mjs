@@ -166,8 +166,16 @@ async function main() {
         const start = stack("start");
         if (start.status !== 0) {
           const output = `${start.stdout}\n${start.stderr}`;
-          if (attempt < 3 && /(?:failed to bind|address already in use|port is already allocated)/i.test(output)) {
-            console.log("[stripe-local-ci] Bind collision during Docker startup; retrying in a new project on new ports.");
+          const bindCollision = /(?:failed to bind|address already in use|port is already allocated)/i.test(output);
+          const registryRateLimit = /429\s+Too Many Requests|too many requests|rate limit exceeded|toomanyrequests/i.test(output);
+          if (attempt < 3 && (bindCollision || registryRateLimit)) {
+            if (registryRateLimit) {
+              const delayMs = attempt * 30000;
+              console.log(`[stripe-local-ci] Container registry rate-limited the image pull; waiting ${delayMs / 1000}s before retrying.`);
+              await new Promise((resolve) => setTimeout(resolve, delayMs));
+            } else {
+              console.log("[stripe-local-ci] Bind collision during Docker startup; retrying in a new project on new ports.");
+            }
             continue;
           }
           // Preserve actionable CLI context only after strict credential/PII redaction.
