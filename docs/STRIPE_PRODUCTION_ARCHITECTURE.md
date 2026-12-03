@@ -216,3 +216,78 @@ Live read-only inspection on 2026-11-17 found:
 - Stripe webhook signature verification: https://docs.stripe.com/webhooks/signature
 - Stripe API keys: https://docs.stripe.com/keys
 - Stripe pricing: https://stripe.com/pricing
+
+
+---
+
+## 15. Live status update — 2026-12-03
+
+### Stripe platform account status
+
+A read-only check of the live MORT Stripe platform account on 2026-12-03 found:
+
+- Platform account details are submitted.
+- Platform-level charges and payouts are enabled.
+- The platform's Transfers capability is active.
+- No currently-due, past-due, or pending-verification requirements were returned.
+- Stripe currently classifies the platform account as `business_type=individual`.
+
+This confirms that the **platform account itself** is active. It does not constitute approval for MORT's under-18 connected-account recipients. An adult authorized representative must confirm that the account's legal owner, business structure, and Stripe representative arrangement are correct before MORT enters contractual or live-payout operations.
+
+### Production remains fail-closed
+
+The current production `private.stripe_runtime_controls` row remains:
+
+- `mode=disabled`
+- `payments_enabled=false`
+- `connected_onboarding_enabled=false`
+- `job_funding_enabled=false`
+- `transfers_enabled=false`
+- `refunds_enabled=false`
+- `live_mode_enabled=false`
+- `live_owner_approved=false`
+- `connected_accounts_approved=false`
+- `payouts_approved=false`
+
+Production currently has zero connected-account records, zero PaymentIntents, and zero Stripe webhook-event records. The configured `service_fee_cents=297` is a stored value only; it is not evidence that the $2.97 fee has been legally or commercially approved.
+
+No live payment or payout was created during this review.
+
+### Candidate MORT money flow
+
+The current candidate economics are a fixed $2.97 MORT service fee per funded gig:
+
+1. The adult pays the teen's approved base compensation plus the MORT service fee through a platform-owned PaymentIntent.
+2. MORT waits for the provider-confirmed payment state and the authoritative completion/safety/dispute checks.
+3. MORT creates a separate transfer for the teen's approved base compensation only.
+4. MORT retains the configured service fee in the platform balance.
+
+This remains a **separate charges and transfers** model. Do not add `application_fee_amount` to this flow. Do not describe the platform balance as escrow or imply that Stripe approval, legal review, or safeguarding obligations are bypassed.
+
+Under the proposed Express + platform-responsibility configuration, MORT must be prepared to operate the financial-support, negative-balance, dispute, refund, transfer-reversal, reconciliation, and tax-reporting processes described above.
+
+### Provider decision still required
+
+The exact minor-recipient configuration remains unapproved. The Stripe written request must obtain specific answers to all of the following:
+
+- Can a U.S. recipient aged 13–17 hold the proposed Accounts v2 Recipient account and receive transfers?
+- Can Stripe's required legal-guardian/representative onboarding and acceptance flow be completed for that exact v2 configuration?
+- Who is the legal connected-account holder: the teen or an adult representative?
+- Which person accepts Stripe's service agreement and assumes the relevant account responsibilities?
+- Does the proposed recipient configuration support the required guardian acceptance and payout capability, or does Stripe require a different Connect account configuration?
+- What are the applicable tax-reporting and recipient-documentation responsibilities for the teen and adult representative?
+
+Do not infer the Stripe legal-guardian process from MORT's optional Guardian Mode. They are separate consent and eligibility systems. Do not route teen earnings to a parent's personal account as a workaround without explicit Stripe, legal, tax, and product approval.
+
+Stripe's Accounts v2 configuration documentation also makes dashboard/responsibility choices consequential: Express dashboard access requires the platform to collect fees and own losses, and the KYC requirements collector is derived from the configuration. Confirm these responsibilities against the exact final configuration before account creation.
+
+### Code and deployment status
+
+- Production still has the legacy connected-account creation and webhook contract; the newer Accounts v2/recipient implementation remains candidate code, not a live production integration.
+- The current candidate onboarding implementation uses a hosted account-link flow. Embedded Connect components remain the preferred UX candidate, but the choice must be checked against Stripe's written approval and the minor onboarding flow.
+- The provider sandbox matrix still needs a real signed Connect account/capability event, teen-recipient onboarding, successful and failed transfers, refunds, reversals, dispute outcomes, and reconciliation.
+- Production Stripe controls remain disabled until the database/RPC/Edge Function source is aligned, the sandbox matrix passes, and the required adult, Stripe, legal, tax, and Trust & Safety approvals are recorded.
+
+### Updated launch decision
+
+**HOLD — do not enable live payments, connected onboarding, transfers, refunds, or payouts yet.** The platform Stripe account is active, but the teen recipient architecture and operating responsibilities are not approved. The next external milestone is Stripe's written decision on the exact minor-recipient and guardian configuration, followed by adult-owner and legal/accounting confirmation.
