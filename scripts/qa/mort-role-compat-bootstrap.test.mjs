@@ -86,9 +86,12 @@ test("guardian migrations compare profile enums through text and keep typed staf
 test("active staff helper exists before the first November policy and is idempotent later", () => {
   assert.match(earlyStaffHelper, /create table if not exists private\.user_roles/i);
   assert.match(earlyStaffHelper, /create or replace function private\.has_staff_role\(required_roles public\.mort_role\[\]\)/i);
+  assert.match(earlyStaffHelper, /create or replace function private\.is_active_user\(\)/i);
+  assert.match(earlyStaffHelper, /p\.account_status = 'active'[\s\S]*?p\.role::text in \('teen', 'adult', 'admin', 'moderator'\)/i);
   assert.match(earlyStaffHelper, /security definer\s+set search_path = ''/i);
   assert.match(earlyStaffHelper, /where ur\.user_id = \(select auth\.uid\(\)\)/i);
   assert.doesNotMatch(earlyStaffHelper, /insert into private\.user_roles/i);
   assert.match(laterHelper, /create table if not exists private\.user_roles/i);
   assert.match(laterHelper, /create or replace function private\.has_staff_role/i);
+  assert.match(laterHelper, /create or replace function private\.is_active_user/i);
 });
