@@ -16,6 +16,7 @@ const staff = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261203150000_harden_staff_role_active_status.sql'),
   'utf8',
 );
+const staffSql = staff.replace(/^--.*$/gm, '');
 
 test('legacy guardian consent cannot be executed by client or service role', () => {
   assert.match(
@@ -31,7 +32,7 @@ test('guardian probe helpers are not granted to public, anon, or authenticated',
 
 test('staff helper requires active profile and uses only deployed profile fields', () => {
   assert.match(staff, /profile\.account_status = 'active'/);
-  assert.doesNotMatch(staff, /blocked_until/);
+  assert.doesNotMatch(staffSql, /blocked_until/);
   assert.match(staff, /set search_path = ''/);
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
 });
