@@ -93,6 +93,19 @@ function run(tool, args, env, inherit = false) {
   return result;
 }
 
+// Keep enough CLI context to diagnose local startup failures, but never print
+// database URLs, bearer tokens, API keys, JWTs, or personal email addresses.
+export function safeCliDiagnostics(value) {
+  return String(value ?? "").slice(0, 20000).split(/\r?\n/).map((line) => line
+    .replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, "[redacted database URL]")
+    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted token]")
+    .replace(/\b(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+\b/g, "[redacted Stripe key]")
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted JWT]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted email]")
+    .replace(/\b(secret|password|token|key|apikey|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted credential]"))
+    .join("\n");
+}
+
 export function localEnvironment(status, ports) {
   const vars = Object.fromEntries(status.split(/\r?\n/).flatMap((line) => {
     const fields = line.match(/^([A-Z0-9_]+)="([^"\r\n]*)"$/);
