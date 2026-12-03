@@ -77,7 +77,7 @@ as $$
   where p.id = (select auth.uid());
 $$;
 
-create function private.is_active_user() returns boolean
+create or replace function private.is_active_user() returns boolean
   language sql
   stable
   security definer
