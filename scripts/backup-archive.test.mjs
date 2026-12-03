@@ -28,7 +28,7 @@ test("backup archive is authenticated, target-bound, and checksum-addressed", ()
       plaintext,
     );
     assert.equal(result.inputBytes, plaintext.length);
-    assert.match(readFileSync(`${outputPath}.sha256`, "utf8"), /^[a-f0-9]{64}  backup\\.tar\\.gz\\.enc\\n$/);
+    assert.match(readFileSync(\`\${outputPath}.sha256\`, "utf8"), /^[a-f0-9]{64}  backup\.tar\.gz\.enc\n$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -67,12 +67,12 @@ test("backup workflow keeps scheduled runs metadata-only and uses AES-GCM", () =
     new URL("../.github/workflows/mort-backup-metadata.yml", import.meta.url),
     "utf8",
   );
-  assert.match(workflow, /include_feature_data:[\\s\\S]*default: false/);
+  assert.match(workflow, /include_feature_data:[\s\S]*default: false/);
   assert.match(
     workflow,
-    /github\\.event_name == 'workflow_dispatch' && inputs\\.include_feature_data == true/,
+    /github\.event_name == 'workflow_dispatch' && inputs\.include_feature_data == true/,
   );
   assert.match(workflow, /MORT_BACKUP_ENCRYPTION_KEY/);
-  assert.match(workflow, /node scripts\\/encrypt-backup-archive\\.mjs/);
+  assert.match(workflow, /node scripts\/encrypt-backup-archive\.mjs/);
   assert.doesNotMatch(workflow, /openssl enc -aes-256-cbc/);
 });
