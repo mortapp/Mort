@@ -59,7 +59,10 @@ void main() {
       expect(repository, contains("'save_my_profile_setup_v2'"));
       expect(repository, contains("'p_client_request_id': clientRequestId"));
       expect(repository, isNot(contains('p_user_id')));
-      expect(repository, contains("client.rpc(\n      'save_my_profile_setup_v2'"));
+      expect(
+        repository,
+        contains("client.rpc(\n      'save_my_profile_setup_v2'"),
+      );
       expect(repository, contains("'p_payload': {"));
       expect(repository, contains("'p_client_request_id': clientRequestId"));
       expect(repository, contains('if (result[\'ok\'] != true)'));
