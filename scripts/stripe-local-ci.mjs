@@ -134,7 +134,7 @@ async function main() {
       const dest = join(workdir, "supabase");
       const stack = (command, ...args) =>
         run("supabase", [command, ...args, "--workdir", workdir], env);
-      let attemptedStart = false;
+      let started = false;
       try {
         // Copy only CLI inputs. Never copy local link metadata or recovery archives.
         for (const name of ["config.toml", "functions", "migrations", "seed.sql"]) {
@@ -148,7 +148,6 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
-        attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start");
         if (start.status !== 0) {
@@ -160,6 +159,7 @@ async function main() {
           // Do not echo CLI output, which can contain connection credentials.
           throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.`);
         }
+        started = true;
         const reset = stack("db", "reset", "--local");
         if (reset.status !== 0) throw new Error(`Isolated local DB reset failed (${reset.status ?? reset.signal}).`);
         const migrations = stack("migration", "list", "--local");
@@ -177,7 +177,7 @@ async function main() {
         return;
       } finally {
         try {
-          if (attemptedStart) {
+          if (started) {
             const stop = stack("stop", "--no-backup");
             if (stop.status !== 0) throw new Error(`Could not stop isolated Supabase project ${id}; aborting.`);
             console.log(`[stripe-local-ci] Stopped isolated project ${id}.`);
