@@ -87,6 +87,10 @@ test("active staff helper exists before the first November policy and is idempot
   assert.match(earlyStaffHelper, /create table if not exists private\.user_roles/i);
   assert.match(earlyStaffHelper, /create or replace function private\.has_staff_role\(required_roles public\.mort_role\[\]\)/i);
   assert.match(earlyStaffHelper, /create or replace function private\.is_active_user\(\)/i);
+  assert.match(earlyStaffHelper, /grant usage on schema private to authenticated, service_role/i);
+  assert.match(earlyStaffHelper, /grant execute on function private\.is_active_user\(\) to authenticated/i);
+  assert.match(earlyStaffHelper, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/i);
+  assert.match(earlyStaffHelper, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon/i);
   assert.match(earlyStaffHelper, /p\.account_status = 'active'[\s\S]*?p\.role::text in \('teen', 'adult', 'admin', 'moderator'\)/i);
   assert.match(earlyStaffHelper, /security definer\s+set search_path = ''/i);
   assert.match(earlyStaffHelper, /where ur\.user_id = \(select auth\.uid\(\)\)/i);
