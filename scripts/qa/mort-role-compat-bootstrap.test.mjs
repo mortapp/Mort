@@ -26,7 +26,7 @@ const teamHustle = readFileSync(
 test("production role enum is bootstrapped before identity migrations without altering profiles.role", () => {
   assert.match(bootstrap, /to_regtype\('public\.mort_role'\) is null/i);
   for (const role of ["pending", "teen", "adult", "admin", "moderator", "guardian"]) {
-    assert.match(bootstrap, new RegExp(`'\u005c\${role}'`));
+    assert.ok(bootstrap.includes(`'${role}'`));
   }
   assert.doesNotMatch(bootstrap, /alter table public\.profiles/i);
   assert.ok(
