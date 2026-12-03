@@ -18,7 +18,7 @@ declare
   dob date;
   age_years integer;
   selected_role text;
-  chosen_role public.mort_role;
+  chosen_role public.user_role;
   display_name_value text;
   username_value text;
   city_value text;
@@ -62,9 +62,9 @@ begin
 
   selected_role := lower(btrim(coalesce(p_payload->>'role', '')));
   if age_years < 18 then
-    chosen_role := 'teen'::public.mort_role;
+    chosen_role := 'teen'::public.user_role;
   elsif selected_role in ('adult','guardian') then
-    chosen_role := selected_role::public.mort_role;
+    chosen_role := selected_role::public.user_role;
   else
     return jsonb_build_object('ok', false, 'code', 'adult_role_required', 'field', 'role');
   end if;
@@ -80,7 +80,7 @@ begin
   end if;
 
   mode_value := coalesce(p_payload->>'location_setup_mode', 'city_state');
-  if chosen_role = 'teen'::public.mort_role then
+  if chosen_role = 'teen'::public.user_role then
     mode_value := 'location_deferred';
     area_value := nullif(btrim(p_payload->>'approximate_area'), '');
     if area_value is null or char_length(area_value) > 80 then
@@ -107,7 +107,7 @@ begin
   if profile.date_of_birth is not null and profile.date_of_birth <> dob then
     return jsonb_build_object('ok', false, 'code', 'dob_immutable', 'field', 'dob');
   end if;
-  if profile.role <> 'pending'::public.mort_role
+  if profile.role <> 'pending'::public.user_role
     and profile.role is distinct from chosen_role then
     return jsonb_build_object('ok', false, 'code', 'role_immutable', 'field', 'role');
   end if;
