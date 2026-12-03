@@ -49,3 +49,20 @@ test('staff helper uses active account status and is pending approval', () => {
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
   assert.match(pending, /20261203150000_harden_staff_role_active_status\.sql/);
 });
+
+
+test('account-deletion policy consolidation tolerates older production-replica snapshots', () => {
+  const block = guardian.match(
+    /do \$migration\$[\s\S]*?create policy account_deletion_select_self_or_staff[\s\S]*?\$migration\$;/,
+  );
+  assert.ok(block, 'account-deletion policy changes must be guarded in a DO block');
+  assert.match(block[0], /to_regclass\('public\.account_deletion_requests'\) is not null/);
+  assert.match(block[0], /information_schema\.columns/);
+  assert.match(block[0], /column_name = 'user_id'/);
+  assert.match(block[0], /execute \$policy\$/);
+  assert.doesNotMatch(
+    guardian.slice(guardian.indexOf('drop policy if exists account_deletion_select_self')),
+    /create policy account_deletion_select_self_or_staff/,
+    'account-deletion policy DDL must not also appear unguarded',
+  );
+});
