@@ -113,3 +113,21 @@ test('guardian-required application acceptance supports legacy and current ident
   ]) assert.ok(match[0].includes(token), "missing Guardian/age compatibility check: " + token);
   assert.doesNotMatch(match[0], /(?:p|guardian_profile)\.date_of_birth|gl\.(?:guardian_user_id|teen_user_id|teen_consent_at|guardian_consent_at)\b/);
 });
+
+
+test('Safety Ping notification cleanup and policies tolerate legacy notification schema', () => {
+  const unlink = guardian.match(
+    /create or replace function public\.unlink_guardian\(p_link_id uuid\)[\s\S]*?\$fn\$;/,
+  );
+  assert.ok(unlink);
+  assert.match(unlink[0], /information_schema\.columns/);
+  assert.match(unlink[0], /column_name = 'notification_type'/);
+  assert.match(unlink[0], /execute \$sql\$/);
+  const cleanup = guardian.match(/do \$migration\$[\s\S]*?guardian_link_inactive[\s\S]*?\$migration\$;/);
+  assert.ok(cleanup, 'bulk notification redaction must be schema-guarded');
+  assert.match(cleanup[0], /column_name = 'user_id'/);
+  assert.match(cleanup[0], /column_name = 'notification_type'/);
+  const policies = guardian.match(/do \$migration\$[\s\S]*?create policy notifications_update_self[\s\S]*?\$migration\$;/);
+  assert.ok(policies, 'typed Safety Ping RLS policies must be created conditionally');
+  assert.match(policies[0], /notification_type is distinct from 'safety_ping'/);
+});
