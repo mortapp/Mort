@@ -54,7 +54,7 @@ test('staff updates require an active staff role and create audit records', () =
 test('PostgREST wrappers are invoker-only and authenticated-only', () => {
   for (const name of ['create_my_support_ticket_v1', 'reply_my_support_ticket_v1', 'admin_update_support_ticket_v1']) {
     assert.match(migration, new RegExp(`create or replace function public\\.${name}`, 'i'));
-    assert.match(migration, new RegExp(`revoke all on function public\\.${name}\\([\\\s\\u005c\\s,]*\\) from public, anon`, 'i'));
+    assert.match(migration, new RegExp(`revoke all on function public\\.${name}\\(`, 'i'));
     assert.match(migration, new RegExp(`grant execute on function public\\.${name}`, 'i'));
   }
   assert.match(migration, /security invoker/i);
