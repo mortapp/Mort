@@ -1,4 +1,4 @@
--- Require an active, unblocked profile before any staff role can authorize a protected operation.
+-- Require an active profile before any staff role can authorize a protected operation.
 -- This is intentionally forward-only; it does not modify role assignments.
 -- Pending production approval; tested after the already-applied 2026-12-03 migrations.
 create or replace function private.has_staff_role(required_roles public.mort_role[]) returns boolean
