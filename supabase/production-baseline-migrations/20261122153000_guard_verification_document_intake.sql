@@ -3,6 +3,43 @@
 -- cleanup. Guard both intake paths; a UI flag is not an authorization decision.
 begin;
 
+-- The legacy release flag has been true in production before the verification
+-- workflow was approved. Require a second, independent approval bit. Existing
+-- rows receive FALSE, so this migration closes intake until a separate
+-- documented approval explicitly enables it.
+alter table public.mort_release_control
+  add column if not exists verification_intake_approved boolean not null default false;
+
+-- Public status reports effective intake readiness, not the legacy flag.
+create or replace function public.get_release_mode_status()
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $function$
+  select coalesce(
+    (
+      select jsonb_build_object(
+        'release_mode', control.release_mode,
+        'maintenance_mode', control.maintenance_mode,
+        'public_marketplace_enabled', control.public_marketplace_enabled,
+        'real_document_collection',
+          (control.real_document_collection and control.verification_intake_approved),
+        'verification_intake_approved', control.verification_intake_approved
+      )
+      from public.mort_release_control control
+      where control.is_primary
+    ),
+    jsonb_build_object(
+      'release_mode', 'unconfigured',
+      'maintenance_mode', true,
+      'public_marketplace_enabled', false,
+      'real_document_collection', false,
+      'verification_intake_approved', false
+    )
+  );
+$function$;
+
 create function private.can_collect_my_verification_evidence()
 returns boolean
 language sql stable security definer set search_path = ''
@@ -18,6 +55,7 @@ as $$
       and p.date_of_birth is not null
       and private.mort_age_years(p.date_of_birth) >= 13
       and c.real_document_collection
+      and c.verification_intake_approved
       and not c.maintenance_mode
   )
 $$;
