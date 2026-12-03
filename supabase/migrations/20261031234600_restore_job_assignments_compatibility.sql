@@ -108,7 +108,7 @@ create index if not exists idx_assignments_teen
 alter table public.job_assignments enable row level security;
 alter table public.job_assignments force row level security;
 
-revoke all on table public.job_assignments from anon, authenticated;
+revoke all on table public.job_assignments from public, anon, authenticated, service_role;
 grant select on table public.job_assignments to authenticated;
 grant all on table public.job_assignments to service_role;
 
