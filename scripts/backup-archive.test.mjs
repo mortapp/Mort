@@ -28,7 +28,7 @@ test("backup archive is authenticated, target-bound, and checksum-addressed", ()
       plaintext,
     );
     assert.equal(result.inputBytes, plaintext.length);
-    assert.match(readFileSync(\`\${outputPath}.sha256\`, "utf8"), /^[a-f0-9]{64}  backup\.tar\.gz\.enc\n$/);
+    assert.match(readFileSync(`${outputPath}.sha256`, "utf8"), /^[a-f0-9]{64}  backup\.tar\.gz\.enc\n$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
