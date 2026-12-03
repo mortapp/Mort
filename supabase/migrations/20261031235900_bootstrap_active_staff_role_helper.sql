@@ -31,6 +31,8 @@ as $function$
   );
 $function$;
 
+revoke all on table private.user_roles from public, anon, authenticated, service_role;
+
 create or replace function private.has_staff_role(required_roles public.mort_role[])
 returns boolean
 language sql
@@ -46,8 +48,9 @@ as $function$
   );
 $function$;
 
-revoke all on function private.is_active_user() from public, anon;
-revoke all on function private.has_staff_role(public.mort_role[]) from public, anon;
+revoke all on schema private from public, anon, authenticated, service_role;
+revoke all on function private.is_active_user() from public, anon, authenticated, service_role;
+revoke all on function private.has_staff_role(public.mort_role[]) from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated, service_role;
 grant execute on function private.is_active_user() to authenticated;
 grant execute on function private.has_staff_role(public.mort_role[]) to authenticated;
