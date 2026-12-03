@@ -304,13 +304,13 @@ begin
       );
     end if;
 
-    update public.notifications
+    update public.notifications as notification
     set title = 'Safety Ping unavailable',
         body = 'This Safety Ping is no longer available because the guardian link ended.',
         data = jsonb_build_object('redacted', true, 'reason', 'guardian_unlinked')
-    where user_id = guardian_id
-      and notification_type = 'safety_ping'
-      and private.try_uuid(data->>'teen_id') = teen_id;
+    where notification.user_id = guardian_id
+      and notification.notification_type = 'safety_ping'
+      and private.try_uuid(notification.data->>'teen_id') = teen_id;
   end if;
 
   return jsonb_build_object(
