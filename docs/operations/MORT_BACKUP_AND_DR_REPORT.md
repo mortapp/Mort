@@ -31,7 +31,12 @@ protected `backend-operations` GitHub environment.
   bytes of the six private Storage buckets and is therefore not a complete
   application-data backup.
 - Archives are encrypted with the repository's authenticated AES-256-GCM
-  envelope helper using `MORT_BACKUP_ENCRYPTION_KEY`.
+  envelope helper using `MORT_BACKUP_ENCRYPTION_KEY`. The archive helper has a
+  512 MiB plaintext size ceiling and fails closed above that limit.
+- `scripts/decrypt-backup-archive.mjs` verifies the encrypted checksum and GCM
+  authentication, binds decryption to the production project/kind, and writes
+  the plaintext archive with owner-only permissions. Run it only on an isolated
+  operator-controlled host; it does not restore into any Supabase project.
 - The workflow requires `SUPABASE_DB_PASSWORD` and
   `MORT_BACKUP_ENCRYPTION_KEY` in the protected environment, plus at least one
   required environment reviewer.
