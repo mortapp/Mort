@@ -63,7 +63,7 @@ create table public.team_hustle_members (
   joined_at timestamptz default now() not null
 );
 
-create function private.current_role() returns public.mort_role
+create or replace function private.current_role() returns public.mort_role
   language sql
   stable
   security definer
@@ -127,7 +127,7 @@ as $$
   );
 $$;
 
-create function private.mort_age_years(p_date_of_birth date) returns integer
+create or replace function private.mort_age_years(p_date_of_birth date) returns integer
   language sql
   stable
   set search_path = ''
