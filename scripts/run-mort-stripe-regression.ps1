@@ -16,6 +16,7 @@ if (-not $EvidencePath) {
 $script:regressionCommit = ''
 $script:evidenceMatrix = @()
 $environmentName = 'sandbox_contract_and_local_non_provider'
+# RUN_IN_SEPARATE_CI_JOB: provider E2E remains in its manually approved sandbox workflow and is never invoked by this regression runner.
 
 function Invoke-Step {
   param(
