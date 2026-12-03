@@ -64,3 +64,11 @@ test("startup diagnostics retain actionable failures while redacting secrets and
   assert.doesNotMatch(safe, /secret-password|sk_test_123456|michael@example\.com|eyJabc123/);
   assert.match(safe, /\[redacted/);
 });
+
+
+test("startup diagnostics retain the failure at the end of long CLI output", () => {
+  const output = `noise ${"x".repeat(25000)}\nERROR: migration failed at final step`
+  const safe = safeCliDiagnostics(output)
+  assert.ok(safe.endsWith("ERROR: migration failed at final step"))
+  assert.ok(safe.length <= 20000)
+})
