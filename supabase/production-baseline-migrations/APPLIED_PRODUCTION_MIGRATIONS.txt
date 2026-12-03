@@ -1,3 +1,9 @@
+# INCOMPLETE REPLAY LIST — DO NOT TREAT AS A FULL PRODUCTION BASELINE.
+# The production ledger contains 21 applied migrations from 2026-11-24 through
+# 2026-11-29 that are absent from the pinned 2026-11-12 baseline source/replay.
+# The current replica fails because public.account_deletion_requests is missing.
+# Refresh the schema baseline from live production or recover the exact SQL
+# sources before using this list for release certification.
 20261203142300_restore_guardian_eligibility_helper_source_parity.sql
 20261203142405_guardian_optionality_unlink_legacy_consent.sql
 20261203143819_fk_indexes_and_guardian_probe_grants.sql
