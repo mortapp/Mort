@@ -70,9 +70,12 @@ baseline schema (including `public.guardian_links` and private staff helpers):
 - `20261203150000_harden_staff_role_active_status.sql` — pending production
   approval; the replica applies it to test the active-profile staff gate.
 
-`APPLIED_PRODUCTION_MIGRATIONS.txt` records the first two. The replica runner
-applies those after catalog parity, then applies the optional pending list when
-`PRE_FIX` is not set. This reproduces the current production state before
-testing proposed changes. The guardian eligibility helper already exists in
-the pinned production baseline; do not add a duplicate helper migration to the
-generic local chain.
+`APPLIED_PRODUCTION_MIGRATIONS.txt` is the ordered production-state replay list.
+It includes the helper reconstruction (present in live production/QA but absent
+from the baseline dump) followed by the two Dec 3 migrations already applied to
+production. The replica runner applies this list after catalog parity, then
+applies the optional pending list when `PRE_FIX` is not set. This reproduces the
+current production state before testing proposed changes. The guardian eligibility helper exists in live production and QA but was missing
+from the 2026-11-12 baseline dump. It is reconstructed by
+`20261203142300_restore_guardian_eligibility_helper_source_parity.sql` in this
+production-baseline chain. Do not add it to the generic local chain.
