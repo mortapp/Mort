@@ -121,6 +121,13 @@ jobs:
         with:
           version: v2.stable
       - run: pnpm install --frozen-lockfile
+      - name: Verify migration source before local replay
+        run: |
+          echo "checkout=$(git rev-parse HEAD)"
+          sha256sum supabase/migrations/20261031224305_fix_onboarding_account_user_id_ambiguity.sql
+          grep -n "chosen_role public" supabase/migrations/20261031224305_fix_onboarding_account_user_id_ambiguity.sql
+          find supabase -type f -name '*20261031224305*' -print
+          grep -R -n "public.mort_role\|save_my_onboarding_account_v2" supabase || true
       - name: Start local Supabase with the full migration chain
         run: supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor,edge-runtime,postgres-meta
       - name: Seed disposable local QA data
@@ -188,8 +195,6 @@ jobs:
           flutter-version: 3.47.2
           cache: true
       - run: flutter pub get
-      - name: Print exact Dart formatter output for the transportation test
-        run: dart format --output=show test/transportation_preferences_test.dart
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub test/features/payment_os_integration_test.dart
