@@ -16,6 +16,8 @@ const probes = fs.readFileSync(path.join(baseline, probesFile), 'utf8');
 const staff = fs.readFileSync(path.join(baseline, staffFile), 'utf8');
 const applied = fs.readFileSync(path.join(baseline, 'APPLIED_PRODUCTION_MIGRATIONS.txt'), 'utf8');
 const pending = fs.readFileSync(path.join(baseline, 'PENDING_PRODUCTION_APPROVAL.txt'), 'utf8');
+const guardianPolicy = fs.readFileSync(path.join(root, 'docs/architecture/GUARDIAN_MODE_REQUIRED_DECISION_2026-12-03.md'), 'utf8');
+const jobApproval = fs.readFileSync(path.join(generic, '20261101013000_require_active_guardian_for_job_approval.sql'), 'utf8');
 
 test('production-only guardian and staff migrations stay out of the generic local chain', () => {
   for (const file of [helperFile, guardianFile, probesFile, staffFile]) {
@@ -139,4 +141,14 @@ test('production Guardian profile access is limited to the scoped RPC', () => {
   assert.match(projection[0], /'guardian_paused'/);
   assert.doesNotMatch(projection[0], /'date_of_birth'|'email'|'phone'|'school_id'/);
   assert.match(guardian, /grant execute on function public\.get_linked_teen_profile_v1\(uuid\) to authenticated, service_role/);
+});
+
+test('Guardian Mode stays optional; approval is scoped to individual jobs', () => {
+  assert.match(guardianPolicy, /Status: NOT APPROVED/);
+  assert.match(guardianPolicy, /Guardian Mode is optional by default/);
+  assert.match(guardianPolicy, /not a requirement for ordinary teen marketplace access/);
+  assert.match(guardianPolicy, /Per-job guardian approval is a separate, job-specific requirement/);
+  assert.match(jobApproval, /elsif v_job\.requires_guardian_approval and not v_guardian_linked then/);
+  assert.match(jobApproval, /if v_job\.requires_guardian_approval and not exists/);
+  assert.match(guardian, /create or replace function public\.unlink_guardian\(p_link_id uuid\)/);
 });
