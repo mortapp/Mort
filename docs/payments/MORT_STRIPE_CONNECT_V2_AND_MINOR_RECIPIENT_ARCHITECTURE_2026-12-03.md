@@ -48,7 +48,7 @@ Proposed v2 intent (final field names/API version must be pinned and validated a
 
 - Create an Account with `configuration.recipient`.
 - Request `configuration.recipient.capabilities.stripe_balance.stripe_transfers`.
-- Set the Dashboard value deliberately (Express if supported for the selected v2 configuration).
+- Set the required `dashboard` configuration explicitly when requesting `stripe_transfers`; Stripe documents `express` and `full` as supported values. Select only after confirming the recipient's appropriate experience and legal structure.
 - Configure `defaults.responsibilities.losses_collector = application` and `defaults.responsibilities.fees_collector = application` where required by the chosen dashboard/configuration. This reflects the marketplace funds flow: MORT controls transfers, platform pricing, and negative-balance risk.
 - Do not request the `configuration.merchant` or `card_payments` capability for a recipient that only receives transfers.
 - Use Stripe-hosted/embedded Connect onboarding and embedded components so Stripe can collect and maintain KYC requirements. Do not build a custom identity document or bank-account collection form.
@@ -68,7 +68,9 @@ References:
 
 MORT's own Guardian Mode consent is separate from Stripe's legal-guardian verification requirements.
 
-Stripe's current US Connected Accounts requirements page says that when an account representative's date of birth indicates the person is a minor, an account requirement is triggered to add a `legal_guardian` through the Persons API; it also documents `additional_tos_acceptances` for the legal guardian's acceptance of Stripe's Terms of Service.
+Stripe's published US connected-account requirements page documents the `legal_guardian` Person relationship and `additional_tos_acceptances` for a minor account representative **in the context of accounts requesting the `card_payments` capability**. It says a minor representative must add a legal guardian before activation. MORT's intended design is a recipient-only Accounts v2 configuration requesting `stripe_transfers`, not `card_payments`. Do not assume that the published card-payments requirement automatically proves the complete requirements—or the approval status—for a recipient-only teen account. Obtain a written Stripe answer for the exact Accounts v2 configuration and MORT's business model. Where Stripe confirms a legal-guardian Person or acceptance requirement, implement that exact documented sequence and retain auditable completion state.
+
+**Stripe Identity is not the teen age-verification solution.** Stripe Identity's current unsupported-use-case list prohibits verifying anyone considered a minor or under 16. That is separate from connected-account KYC/verification. MORT must use a separate age/school/identity review path for teens and confirm with Stripe which KYC requirements apply to the legal recipient and connected account; do not route teen verification documents through Stripe Identity or a custom Connect document form unless Stripe explicitly confirms the supported product and collection path.
 
 This does **not** establish that every MORT teen can or should receive payouts through a Stripe connected account. Before enabling teen recipient onboarding, obtain written Stripe confirmation and legal advice addressing:
 
