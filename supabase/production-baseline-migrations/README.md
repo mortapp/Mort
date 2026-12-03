@@ -79,3 +79,19 @@ current production state before testing proposed changes. The guardian eligibili
 from the 2026-11-12 baseline dump. It is reconstructed by
 `20261203142300_restore_guardian_eligibility_helper_source_parity.sql` in this
 production-baseline chain. Do not add it to the generic local chain.
+
+## Blocking baseline drift discovered on 2026-12-03
+
+The replay list is currently **incomplete**. The pinned 2026-11-12 dump plus the
+2026-11-13–15 ledger does not include 21 production migrations applied between
+2026-11-24 and 2026-11-29. Examples include the account-deletion request state
+machine (which creates `public.account_deletion_requests`) and the guardian
+eligibility worker. The production-replica CI currently fails at the missing
+`public.account_deletion_requests` relation.
+
+Do not use this partial replay list as release certification and do not merge
+changes that depend on a green production-replica result until this is resolved.
+The exact SQL for those 21 migrations is not present in the current GitHub
+repository. The safe fix is to refresh the production schema baseline from the
+authoritative live project using a protected, schema-only export, or restore the
+exact original migration SQL. Do not invent replacement SQL from table names.
