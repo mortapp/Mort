@@ -37,7 +37,7 @@ test("assignment table restores production RLS, uniqueness, participant reads, a
   assert.match(migration, /unique index if not exists job_assignments_job_id_key/i);
   assert.match(migration, /alter table public\.job_assignments enable row level security/i);
   assert.match(migration, /alter table public\.job_assignments force row level security/i);
-  assert.match(migration, /revoke all on table public\.job_assignments from anon, authenticated/i);
+  assert.match(migration, /revoke all on table public\.job_assignments from public, anon, authenticated, service_role/i);
   assert.match(migration, /grant select on table public\.job_assignments to authenticated/i);
   assert.match(migration, /grant all on table public\.job_assignments to service_role/i);
   assert.match(migration, /teen_user_id = \(select auth\.uid\(\)\)[\s\S]*?adult_user_id = \(select auth\.uid\(\)\)/i);
