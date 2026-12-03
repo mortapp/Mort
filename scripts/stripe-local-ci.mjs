@@ -170,8 +170,9 @@ async function main() {
             console.log("[stripe-local-ci] Bind collision during Docker startup; retrying in a new project on new ports.");
             continue;
           }
-          // Do not echo CLI output, which can contain connection credentials.
-          throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.`);
+          // Preserve actionable CLI context only after strict credential/PII redaction.
+          const diagnostics = safeCliDiagnostics(output).split("\n").slice(-20).join("\n");
+          throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.\n${diagnostics}`);
         }
         const reset = stack("db", "reset", "--local");
         if (reset.status !== 0) throw new Error(`Isolated local DB reset failed (${reset.status ?? reset.signal}).`);
