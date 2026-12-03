@@ -163,7 +163,7 @@ async function main() {
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
         attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
-        const start = stack("start");
+        const start = stack("start", "--debug");
         if (start.status !== 0) {
           const output = `${start.stdout}\n${start.stderr}`;
           const bindCollision = /(?:failed to bind|address already in use|port is already allocated)/i.test(output);
