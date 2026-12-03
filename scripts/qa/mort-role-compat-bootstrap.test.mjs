@@ -87,6 +87,9 @@ test("active staff helper exists before the first November policy and is idempot
   assert.match(earlyStaffHelper, /create table if not exists private\.user_roles/i);
   assert.match(earlyStaffHelper, /create or replace function private\.has_staff_role\(required_roles public\.mort_role\[\]\)/i);
   assert.match(earlyStaffHelper, /create or replace function private\.is_active_user\(\)/i);
+  assert.match(earlyStaffHelper, /create or replace function private\.current_role\(\)/i);
+  assert.match(earlyStaffHelper, /select p\.role::text::public\.mort_role[\s\S]*?where p\.id = \(select auth\.uid\(\)\)/i);
+  assert.match(earlyStaffHelper, /revoke all on function private\.current_role\(\) from public, anon, authenticated, service_role/i);
   assert.match(earlyStaffHelper, /revoke all on schema private from public, anon, authenticated, service_role/i);
   assert.match(earlyStaffHelper, /revoke all on table private\.user_roles from public, anon, authenticated, service_role/i);
   assert.match(earlyStaffHelper, /revoke all on function private\.is_active_user\(\) from public, anon, authenticated, service_role/i);
@@ -102,6 +105,8 @@ test("active staff helper exists before the first November policy and is idempot
   assert.match(laterHelper, /create table if not exists private\.user_roles/i);
   assert.match(laterHelper, /create or replace function private\.has_staff_role/i);
   assert.match(laterHelper, /create or replace function private\.is_active_user/i);
+  assert.match(laterHelper, /create or replace function private\.current_role\(\)/i);
+  assert.match(laterHelper, /create or replace function private\.mort_age_years\(p_date_of_birth date\)/i);
 });
 
 test("production marketplace, verification, and application enums bootstrap with exact labels", () => {
