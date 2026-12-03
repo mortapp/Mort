@@ -6,9 +6,11 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '../..');
 const baseline = path.join(root, 'supabase/production-baseline-migrations');
 const generic = path.join(root, 'supabase/migrations');
+const helperFile = '20261203142300_restore_guardian_eligibility_helper_source_parity.sql';
 const guardianFile = '20261203142405_guardian_optionality_unlink_legacy_consent.sql';
 const probesFile = '20261203143819_fk_indexes_and_guardian_probe_grants.sql';
 const staffFile = '20261203150000_harden_staff_role_active_status.sql';
+const helper = fs.readFileSync(path.join(baseline, helperFile), 'utf8');
 const guardian = fs.readFileSync(path.join(baseline, guardianFile), 'utf8');
 const probes = fs.readFileSync(path.join(baseline, probesFile), 'utf8');
 const staff = fs.readFileSync(path.join(baseline, staffFile), 'utf8');
@@ -16,12 +18,13 @@ const applied = fs.readFileSync(path.join(baseline, 'APPLIED_PRODUCTION_MIGRATIO
 const pending = fs.readFileSync(path.join(baseline, 'PENDING_PRODUCTION_APPROVAL.txt'), 'utf8');
 
 test('production-only guardian and staff migrations stay out of the generic local chain', () => {
-  for (const file of [guardianFile, probesFile, staffFile]) {
+  for (const file of [helperFile, guardianFile, probesFile, staffFile]) {
     assert.equal(fs.existsSync(path.join(generic, file)), false, file + ' must stay in production-baseline chain');
   }
 });
 
 test('applied production guardian migrations are replayed in the production replica', () => {
+  assert.match(applied, /20261203142300_restore_guardian_eligibility_helper_source_parity\.sql/);
   assert.match(applied, /20261203142405_guardian_optionality_unlink_legacy_consent\.sql/);
   assert.match(applied, /20261203143819_fk_indexes_and_guardian_probe_grants\.sql/);
 });
@@ -33,6 +36,9 @@ test('legacy guardian consent and private probe helpers remain client-inaccessib
   );
   assert.match(probes, /revoke all on function private\.is_guardian_paused\(uuid\) from public, anon, authenticated/);
   assert.match(probes, /revoke all on function private\.is_fully_consented_guardian\(uuid\) from public, anon, authenticated/);
+  assert.match(helper, /create or replace function private\.is_eligible_guardian_of\(p_guardian uuid, p_teen uuid\)/);
+  assert.match(helper, /set search_path to ''/);
+  assert.match(helper, /revoke all on function private\.is_eligible_guardian_of\(uuid, uuid\)\s+from public, anon, authenticated, service_role/);
   assert.match(guardian, /private\.is_eligible_guardian_of/);
 });
 
