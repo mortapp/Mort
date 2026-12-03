@@ -317,12 +317,32 @@ begin
     return jsonb_build_object('ok', false, 'code', 'guardian_link_id_required');
   end if;
 
-  update public.guardian_links
+  -- guardian_links is a legacy view in migration replay and a newer table in
+  -- production. Read both column generations without static column binding.
+  update public.guardian_links gl
   set status = 'revoked', updated_at = now()
-  where id = p_link_id
-    and status = 'active'
-    and (teen_user_id = user_id or guardian_user_id = user_id)
-  returning teen_user_id, guardian_user_id into teen_id, guardian_id;
+  where gl.id = p_link_id
+    and to_jsonb(gl)->>'status' = 'active'
+    and (
+      coalesce(
+        private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+        private.try_uuid(to_jsonb(gl)->>'teen_id')
+      ) = user_id
+      or coalesce(
+        private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+        private.try_uuid(to_jsonb(gl)->>'guardian_id')
+      ) = user_id
+    )
+  returning
+    coalesce(
+      private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+      private.try_uuid(to_jsonb(gl)->>'teen_id')
+    ),
+    coalesce(
+      private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+      private.try_uuid(to_jsonb(gl)->>'guardian_id')
+    )
+  into teen_id, guardian_id;
   get diagnostics affected = row_count;
   if affected <> 1 then
     return jsonb_build_object('ok', false, 'code', 'active_guardian_link_not_found');
@@ -333,24 +353,39 @@ begin
   where id = teen_id and role::text = 'teen';
 
   if guardian_id is not null then
-    update public.profiles
-    set guardian_paused = false,
-        guardian_paused_at = null,
-        guardian_paused_by = null,
-        updated_at = now()
-    where id = teen_id
-      and role::text = 'teen'
-      and guardian_paused
-      and guardian_paused_by = guardian_id
-      and not exists (
-        select 1
-        from private.user_roles ur
-        join public.profiles staff on staff.id = ur.user_id
-        where ur.user_id = guardian_id
-          and ur.role::text = any (array['admin', 'moderator']::text[])
-          and staff.account_status = 'active'
-      );
-    pause_cleared := found;
+    -- The optional pause metadata exists in the production baseline but not
+    -- in the oldest repo schema. Keep staff-imposed restrictions untouched.
+    if (
+      select count(*) = 3
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'profiles'
+        and column_name = any (array[
+          'guardian_paused', 'guardian_paused_at', 'guardian_paused_by'
+        ]::text[])
+    ) then
+      execute $sql$
+        update public.profiles
+        set guardian_paused = false,
+            guardian_paused_at = null,
+            guardian_paused_by = null,
+            updated_at = now()
+        where id = $1
+          and role::text = 'teen'
+          and guardian_paused
+          and guardian_paused_by = $2
+          and not exists (
+            select 1
+            from private.user_roles ur
+            join public.profiles staff on staff.id = ur.user_id
+            where ur.user_id = $2
+              and ur.role::text = any (array['admin', 'moderator']::text[])
+              and staff.account_status = 'active'
+          )
+      $sql$ using teen_id, guardian_id;
+      get diagnostics affected = row_count;
+      pause_cleared := affected = 1;
+    end if;
 
     if pause_cleared then
       insert into public.admin_audit_log (actor_id, action, target_type, target_id, reason, metadata)
@@ -382,23 +417,41 @@ begin
 end;
 $fn$;
 
-update public.profiles teen
-set guardian_paused = false,
-    guardian_paused_at = null,
-    guardian_paused_by = null,
-    updated_at = now()
-where teen.role::text = 'teen'
-  and teen.guardian_paused
-  and teen.guardian_paused_by is not null
-  and not private.is_eligible_guardian_of(teen.guardian_paused_by, teen.id)
-  and not exists (
-    select 1
-    from private.user_roles ur
-    join public.profiles staff on staff.id = ur.user_id
-    where ur.user_id = teen.guardian_paused_by
-      and ur.role::text = any (array['admin', 'moderator']::text[])
-      and staff.account_status = 'active'
-  );
+do $migration$
+declare
+  has_guardian_pause_fields boolean;
+begin
+  select count(*) = 3 into has_guardian_pause_fields
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and column_name = any (array[
+      'guardian_paused', 'guardian_paused_at', 'guardian_paused_by'
+    ]::text[]);
+
+  if has_guardian_pause_fields then
+    execute $sql$
+      update public.profiles teen
+      set guardian_paused = false,
+          guardian_paused_at = null,
+          guardian_paused_by = null,
+          updated_at = now()
+      where teen.role::text = 'teen'
+        and teen.guardian_paused
+        and teen.guardian_paused_by is not null
+        and not private.is_eligible_guardian_of(teen.guardian_paused_by, teen.id)
+        and not exists (
+          select 1
+          from private.user_roles ur
+          join public.profiles staff on staff.id = ur.user_id
+          where ur.user_id = teen.guardian_paused_by
+            and ur.role::text = any (array['admin', 'moderator']::text[])
+            and staff.account_status = 'active'
+        )
+    $sql$;
+  end if;
+end
+$migration$;
 
 update public.notifications n
 set title = 'Safety Ping unavailable',
