@@ -215,6 +215,19 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
+
+ // The helper is called directly by authenticated-user RLS policies. Keep
+ // EXECUTE for authenticated callers; the function itself only answers for
+ // auth.uid() and must remain unavailable to anon.
+ {
+   const { rows: [acl] } = await db.query(`
+     select
+       has_function_privilege('anon', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as authenticated_execute
+   `);
+   record('P5-staff', 'staff helper grants preserve authenticated RLS execution and deny anon', acl.anon_execute === false && acl.authenticated_execute === true, acl);
+ }
+
 // Moderator vs admin.
 {
   const m = A.moderator.client;
