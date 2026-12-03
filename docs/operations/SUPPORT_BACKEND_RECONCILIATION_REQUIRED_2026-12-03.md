@@ -1,0 +1,50 @@
+# Support backend reconciliation required — 2026-12-03
+
+## Live production finding
+
+Read-only inspection of project `jxbnrkasktbhtiujkhay` found no public/private base tables whose names contain `support`. In particular, the following required tables are absent:
+
+- `support_conversations`
+- `support_messages`
+- `support_tickets`
+- `support_ticket_messages`
+- `support_user_preferences`
+- `support_kb_documents`
+
+The production function catalog also has no `public.support_internal_authorize()` RPC.
+
+The support Edge Function runtime expects this canonical backend. Without it, user requests cannot create/read conversations or open human handoff tickets, and internal operations cannot pass the service-role authorization probe.
+
+## Canonical source exists; do not replace it with a parallel schema
+
+The repository already has a mature support implementation in the historical migration chain, including:
+
+- `support_tickets`, `support_ticket_messages`, assignments, ticket audit events, evidence attachments, and evidence access events
+- `support_conversations`, `support_messages`, ticket events, KB documents/chunks, AI feedback/incidents/evaluations, action audit, rate limits, escalation rules, macros, retention jobs, and user preferences
+- human operations including staff claim/assignment/release, internal notes, appeals, staff reply/status changes, backlog aging, and operations dashboard
+- caller-bound RPCs, active support-role helpers, owner/staff RLS, guarded Storage access, and Edge Function routes for chatbot, triage, KB, ticket creation, escalation, attachments, feedback, and retention
+
+The canonical support schema is not a new minimal ticket pair. Do not create a competing `support_tickets`/`support_ticket_messages` model with a different set of columns/statuses, and do not enable the website's old form against an invented schema.
+
+## Fail-closed protection
+
+The shared support Edge Function runtime includes the server-only `SUPPORT_SCHEMA_READY` gate. It defaults closed unless explicitly set to `true`, and returns a controlled `503 support_temporarily_unavailable` response with the public support email. Keep the setting unset/false until the canonical schema and RPCs have been restored and verified.
+
+Internal operations additionally require `support_internal_authorize()`. The pending baseline source `20261122154000_support_internal_auth_probe.sql` is only an admission probe; it does not create the missing support tables or restore the support service.
+
+## Required recovery sequence
+
+1. Recover the complete canonical support migration history from protected Git history or backup. Preserve original file contents and migration ordering.
+2. Reconcile all dependencies against the current production architecture, including current `profiles`, jobs/applications, disputes, role types, account-deletion state, and service-role authorization. Do not assume the July schema is drop-in compatible with the October/December production schema.
+3. Build a reviewed, additive port of the canonical support model into an isolated production-shaped Supabase branch. Preserve existing MORT support contracts and avoid duplicate tables.
+4. Restore ticket ownership and participant RLS, moderator/staff assignments, internal-note privacy, audit/access events, evidence upload/download authorization, rate limits, KB publication review, retention, and human escalation.
+5. Validate the chatbot deterministic safety classifier and disabled-provider mode before any external provider is considered.
+6. Test cross-user ticket reads, guardian non-access to teen conversations, staff authorization, attachment rejection, ticket idempotency, and account-deletion interactions.
+7. Apply the reviewed migration set using the standard production release process; verify catalog fingerprints and all RPC grants.
+8. Only then set the protected Edge Function secret `SUPPORT_SCHEMA_READY=true` and redeploy the affected support Edge Functions. Run synthetic smoke tests and verify a user can obtain a human-support fallback.
+
+## Current product behavior
+
+The website integration PR was changed to show `support@mortapp.org` and Safety Center guidance, with no support-table queries or mutations. The unsafe parallel ticket migration was removed from the consolidated mobile PR and is no longer queued for production approval.
+
+No production support schema, Edge Function, secret, ticket, or user data was changed by this remediation.
