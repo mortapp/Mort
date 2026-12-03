@@ -123,3 +123,20 @@ test('production replica restores the private Guardian re-consent state table wi
   assert.match(helper, /create policy mort_private_deny_all[\s\S]*?using \(false\)[\s\S]*?with check \(false\)/);
   assert.match(helper, /create or replace function private\.teen_blocked_pending_guardian\(p_teen uuid\)/);
 });
+
+
+test('production Guardian profile access is limited to the scoped RPC', () => {
+  assert.match(guardian, /drop policy %I on public\.profiles/);
+  assert.match(guardian, /is_fully_consented_guardian/);
+  assert.match(guardian, /is_guardian_paused/);
+  const projection = guardian.match(
+    /create or replace function public\.get_linked_teen_profile_v1\(p_teen_user_id uuid\)[\s\S]*?\$function\$;/,
+  );
+  assert.ok(projection, 'scoped Guardian profile projection must be defined');
+  assert.match(projection[0], /private\.is_eligible_guardian_of\(v_user, p_teen_user_id\)/);
+  assert.match(projection[0], /'age_band'/);
+  assert.match(projection[0], /'approximate_area'/);
+  assert.match(projection[0], /'guardian_paused'/);
+  assert.doesNotMatch(projection[0], /'date_of_birth'|'email'|'phone'|'school_id'/);
+  assert.match(guardian, /grant execute on function public\.get_linked_teen_profile_v1\(uuid\) to authenticated, service_role/);
+});
