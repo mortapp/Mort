@@ -36,7 +36,7 @@ export function encryptBackupArchive({
   const sha256 = createHash("sha256").update(envelope).digest("hex");
   writeFileSync(
     `${outputPath}.sha256`,
-    `${sha256}  ${basename(outputPath)}\\n`,
+    `${sha256}  ${basename(outputPath)}\n`,
     { encoding: "utf8", mode: 0o600 },
   );
   return { inputBytes: size, encryptedBytes: envelope.length, sha256 };
