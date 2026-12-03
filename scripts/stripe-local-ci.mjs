@@ -171,7 +171,9 @@ async function main() {
             continue;
           }
           // Preserve actionable CLI context only after strict credential/PII redaction.
-          const diagnostics = safeCliDiagnostics(output).split("\n").slice(-20).join("\n");
+          const safeLines = safeCliDiagnostics(output).split("\n");
+          const actionable = safeLines.filter((line) => /error|fail|does not exist|SQLSTATE|exception|fatal/i.test(line));
+          const diagnostics = (actionable.length ? actionable.slice(-12) : safeLines.slice(-12)).join("\n");
           throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.\n${diagnostics}`);
         }
         const reset = stack("db", "reset", "--local");
