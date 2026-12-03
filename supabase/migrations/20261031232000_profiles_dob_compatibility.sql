@@ -51,8 +51,8 @@ $function$;
 revoke all on function private.sync_profile_dob_compatibility()
   from public, anon, authenticated;
 
-drop trigger if exists profiles_sync_dob_compatibility on public.profiles;
-create trigger profiles_sync_dob_compatibility
+drop trigger if exists a_profiles_sync_dob_compatibility on public.profiles;
+create trigger a_profiles_sync_dob_compatibility
 before insert or update of dob, date_of_birth
 on public.profiles
 for each row
