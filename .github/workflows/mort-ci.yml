@@ -329,6 +329,7 @@ jobs:
       - run: node --test scripts/qa/mort-role-compat-bootstrap.test.mjs
       - run: node --test scripts/qa/profile-dob-compatibility.test.mjs
       - run: node --test scripts/qa/job-assignments-compatibility.test.mjs
+      - run: node --test scripts/qa/proof-uploads-assignment-compatibility.test.mjs
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: git diff --check
       - run: |
