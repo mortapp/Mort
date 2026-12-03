@@ -95,3 +95,14 @@ The exact SQL for those 21 migrations is not present in the current GitHub
 repository. The safe fix is to refresh the production schema baseline from the
 authoritative live project using a protected, schema-only export, or restore the
 exact original migration SQL. Do not invent replacement SQL from table names.
+
+
+## Message safety scanner baseline (2026-11-13)
+
+The following historical production-baseline migrations and SQL regression tests are retained as source evidence, outside the generic local migration chain:
+
+- `20261113150000_message_safety_scanner.sql`
+- `20261113170000_message_safety_hardening.sql`
+- `20261113180000_message_safety_rls.sql`
+
+The corresponding contracts are in `supabase/production-baseline-tests/message_safety_scanner.test.sql` and `message_safety_normalization.test.sql`. These files do not authorize replay against production; verify the authoritative migration ledger and current schema before any migration operation.
