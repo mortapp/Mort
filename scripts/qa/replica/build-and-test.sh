@@ -41,6 +41,13 @@ if ! diff -u "$ROOT/scripts/qa/replica/production-fingerprint-2026-11-16.txt" "$
 fi
 echo "parity: identical"
 
+echo "== production migrations already applied after the 2026-11-16 baseline"
+while read -r m; do
+  [ -z "$m" ] && continue
+  echo "== applied production-baseline migration: $m"
+  psqlf "$ROOT/supabase/production-baseline-migrations/$m"
+done <"$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt"
+
 if [ "${PRE_FIX:-0}" != "1" ]; then
   while read -r m; do
     [ -z "$m" ] && continue
