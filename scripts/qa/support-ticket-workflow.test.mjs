@@ -32,6 +32,7 @@ test('clients receive read-only table access and internal notes stay staff-only'
 test('ticket creation is caller-bound, validated, and rate-limited', () => {
   assert.match(migration, /v_user uuid := auth\.uid\(\)/i);
   assert.match(migration, /p\.account_status in \('active', 'pending'\)/i);
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(v_user::text, 0\)\)/i);
   assert.match(migration, /v_recent_count >= 5/i);
   assert.match(migration, /interval '24 hours'/i);
   assert.match(migration, /insert into public\.support_tickets \(requester_id, subject, category, description\)/i);
