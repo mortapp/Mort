@@ -40,6 +40,59 @@ as $function$
   );
 $function$;
 
+-- Mobile and other authenticated clients consume this runtime status. Return
+-- the effective document-intake gate here as well, never the legacy flag alone.
+create or replace function public.get_runtime_feature_status()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select coalesce(
+    (
+      select jsonb_build_object(
+        'ok', true,
+        'maintenance_mode', release.maintenance_mode,
+        'ai_provider_disabled', true,
+        'payments_disabled', not (
+          stripe.mode = 'live'
+          and stripe.payments_enabled
+          and stripe.job_funding_enabled
+        ),
+        'new_job_publishing_disabled',
+          not release.public_marketplace_enabled or release.maintenance_mode,
+        'public_marketplace_closed', not release.public_marketplace_enabled,
+        'real_document_collection',
+          (release.real_document_collection and release.verification_intake_approved),
+        'verification_intake_approved', release.verification_intake_approved,
+        'status_updated_at', greatest(release.updated_at, stripe.updated_at),
+        'maintenance_message', case
+          when release.maintenance_mode then
+            'MORT is temporarily unavailable while safety or reliability work is completed.'
+          else null
+        end
+      )
+      from public.mort_release_control as release
+      cross join private.stripe_runtime_controls as stripe
+      where release.is_primary and stripe.singleton
+    ),
+    jsonb_build_object(
+      'ok', false,
+      'maintenance_mode', true,
+      'ai_provider_disabled', true,
+      'payments_disabled', true,
+      'new_job_publishing_disabled', true,
+      'public_marketplace_closed', true,
+      'real_document_collection', false,
+      'verification_intake_approved', false,
+      'status_updated_at', null,
+      'maintenance_message',
+        'MORT runtime controls are unavailable. Operations are fail-closed.'
+    )
+  );
+$function$;
+
 create function private.can_collect_my_verification_evidence()
 returns boolean
 language sql stable security definer set search_path = ''
