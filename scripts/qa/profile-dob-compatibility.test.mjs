@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261031232000_profiles_dob_compatibility.sql", import.meta.url),
   "utf8",
 );
+const minimumAgeMigration = readFileSync(
+  new URL("../../supabase/migrations/20261031232548_enforce_minimum_age_and_hybrid_identity_requirements.sql", import.meta.url),
+  "utf8",
+);
 
 test("DOB compatibility preserves the existing dob column and adds date_of_birth", () => {
   assert.match(migration, /add column if not exists date_of_birth date/i);
@@ -23,4 +27,22 @@ test("DOB compatibility synchronizes writes in either direction", () => {
 test("DOB synchronization trigger cannot be invoked by client roles", () => {
   assert.match(migration, /revoke all on function private\.sync_profile_dob_compatibility\(\)\s+from public, anon, authenticated/i);
   assert.match(migration, /set search_path = ''/i);
+});
+
+
+test("DOB sync runs before age enforcement and legacy role enums are not mixed", () => {
+  assert.ok(
+    migration.indexOf("create trigger a_profiles_sync_dob_compatibility") <
+      minimumAgeMigration.indexOf("create trigger mort_enforce_profile_minimum_age"),
+  );
+  assert.match(
+    minimumAgeMigration,
+    /before insert or update of dob, date_of_birth, role on public\.profiles/i,
+  );
+  assert.match(minimumAgeMigration, /new\.role::text not in \('pending', 'teen'\)/i);
+  assert.match(minimumAgeMigration, /new\.role::text = 'teen'/i);
+  assert.match(
+    minimumAgeMigration,
+    /jsonb_populate_record\(null::public\.profiles, jsonb_build_object\('role', 'pending'\)\)/i,
+  );
 });
