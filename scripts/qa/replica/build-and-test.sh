@@ -26,6 +26,7 @@ DB="supabase_db_mort-production-replica"
 psqlf() { docker cp "$1" "$DB:/tmp/in.sql" && docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -q ${2:-} -f /tmp/in.sql >>"$OUT/build.log" 2>&1 || { echo "FAILED applying $1"; tail -20 "$OUT/build.log"; exit 1; }; }
 
 echo "== baseline schema (2026-11-12 pg_dump)"; psqlf "$REC/production-baseline-2026-11-12.sql"
+echo "== private guardian eligibility helper (tracked source)"; psqlf "$REC/guardian-eligibility-helper.sql"
 echo "== storage buckets + policies";          psqlf "$REC/storage-policies-2026-11-12.sql"
 echo "== production ledger 2026-11-13..15 (exact statements)"
 for f in $(ls "$REC/ledger-2026-11-13-to-2026-11-15" | sort); do psqlf "$REC/ledger-2026-11-13-to-2026-11-15/$f" -1; done
