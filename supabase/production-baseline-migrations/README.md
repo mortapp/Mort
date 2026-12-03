@@ -106,3 +106,13 @@ The following historical production-baseline migrations and SQL regression tests
 - `20261113180000_message_safety_rls.sql`
 
 The corresponding contracts are in `supabase/production-baseline-tests/message_safety_scanner.test.sql` and `message_safety_normalization.test.sql`. These files do not authorize replay against production; verify the authoritative migration ledger and current schema before any migration operation.
+
+
+## Password guard staged rollout (2026-11-21)
+
+The password guard source and client contract are included for review. The following migrations remain pending explicit production approval and must be applied only after the required client/Edge Function/Vault secret rollout sequence is verified:
+
+- `20261121200000_password_guard_signup_quota_stage.sql`
+- `20261121200100_server_enforced_password_attestation.sql`
+
+Rollback source is retained under `supabase/production-baseline-recovery/20261121200100_password_guard.rollback.sql`. This does not mean the production password guard is deployed or that Supabase-native leaked-password protection is enabled. The exact production baseline is still incomplete; no production apply is authorized by this PR.
