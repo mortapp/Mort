@@ -30,11 +30,11 @@ begin
     return jsonb_build_object('ok', false, 'code', 'report_id_required');
   end if;
 
-  if p_status not in ('open', 'triaged', 'investigating', 'resolved', 'dismissed') then
+  if p_status is null or p_status not in ('open', 'triaged', 'investigating', 'resolved', 'dismissed') then
     return jsonb_build_object('ok', false, 'code', 'invalid_status');
   end if;
 
-  if p_severity not in ('low', 'normal', 'high', 'critical') then
+  if p_severity is null or p_severity not in ('low', 'normal', 'high', 'critical') then
     return jsonb_build_object('ok', false, 'code', 'invalid_severity');
   end if;
 
