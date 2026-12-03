@@ -81,7 +81,7 @@ declare
   dob date;
   age_years integer;
   selected_role text;
-  chosen_role public.mort_role;
+  chosen_role text;
   display_name_value text;
   username_value text;
   city_value text;
@@ -116,8 +116,8 @@ begin
   if age_years < 13 then return jsonb_build_object('ok', false, 'code', 'minimum_age_required', 'field', 'dob'); end if;
 
   selected_role := lower(btrim(coalesce(p_payload->>'role', '')));
-  if age_years < 18 then chosen_role := 'teen'::public.mort_role;
-  elsif selected_role in ('adult','guardian') then chosen_role := selected_role::public.mort_role;
+  if age_years < 18 then chosen_role := 'teen';
+  elsif selected_role in ('adult','guardian') then chosen_role := selected_role;
   else return jsonb_build_object('ok', false, 'code', 'adult_role_required', 'field', 'role');
   end if;
 
@@ -144,7 +144,7 @@ begin
   end if;
 
   mode_value := coalesce(p_payload->>'location_setup_mode', 'city_state');
-  if chosen_role = 'teen'::public.mort_role then
+  if chosen_role = 'teen' then
     mode_value := 'location_deferred';
     area_value := nullif(btrim(p_payload->>'approximate_area'), '');
     if area_value is null or char_length(area_value) > 80 then
@@ -168,11 +168,12 @@ begin
   if profile.date_of_birth is not null and profile.date_of_birth <> dob then
     return jsonb_build_object('ok', false, 'code', 'dob_immutable', 'field', 'dob');
   end if;
-  if profile.role <> 'pending'::public.mort_role and profile.role is distinct from chosen_role then
+  if profile.role::text <> 'pending' and profile.role::text is distinct from chosen_role then
     return jsonb_build_object('ok', false, 'code', 'role_immutable', 'field', 'role');
   end if;
 
-  update public.profiles set role = chosen_role, date_of_birth = coalesce(date_of_birth, dob),
+  update public.profiles set role = (jsonb_populate_record(null::public.profiles, jsonb_build_object('role', chosen_role))).role,
+    date_of_birth = coalesce(date_of_birth, dob),
     display_name = display_name_value, username = username_value, city = city_value,
     region = region_value, location_setup_mode = mode_value, approximate_area = area_value,
     updated_at = now()
