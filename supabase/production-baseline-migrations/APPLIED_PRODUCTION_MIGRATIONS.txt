@@ -1,2 +1,3 @@
+20261203142300_restore_guardian_eligibility_helper_source_parity.sql
 20261203142405_guardian_optionality_unlink_legacy_consent.sql
 20261203143819_fk_indexes_and_guardian_probe_grants.sql
