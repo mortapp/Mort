@@ -11,14 +11,22 @@
 -- Definition source: production-baseline-2026-11-12.sql lines 95-102, 969-974, 1588-1599, 1771-1782, 2237-2246, 9071-9077.
 -- The enum must match production exactly ('pending','teen','adult','admin','moderator','guardian').
 
-create type public.mort_role as enum (
-  'pending',
-  'teen',
-  'adult',
-  'admin',
-  'moderator',
-  'guardian'
-);
+-- The enum is bootstrapped earlier for the historical identity migration
+-- chain, and production may already contain it from the captured baseline.
+do $role_type$
+begin
+  if to_regtype('public.mort_role') is null then
+    create type public.mort_role as enum (
+      'pending',
+      'teen',
+      'adult',
+      'admin',
+      'moderator',
+      'guardian'
+    );
+  end if;
+end;
+$role_type$;
 
 create schema if not exists private;
 
