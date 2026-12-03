@@ -425,13 +425,27 @@ begin
       );
     end if;
 
-    update public.notifications
-    set title = 'Safety Ping unavailable',
-        body = 'This Safety Ping is no longer available because the guardian link ended.',
-        data = jsonb_build_object('redacted', true, 'reason', 'guardian_unlinked')
-    where user_id = guardian_id
-      and notification_type = 'safety_ping'
-      and private.try_uuid(data->>'teen_id') = teen_id;
+    -- The legacy notifications table has recipient_id and no notification
+    -- type discriminator. Redact Safety Pings only on the production shape.
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'notifications'
+        and column_name = 'user_id'
+    ) and exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'notifications'
+        and column_name = 'notification_type'
+    ) then
+      execute $sql$
+        update public.notifications
+        set title = 'Safety Ping unavailable',
+            body = 'This Safety Ping is no longer available because the guardian link ended.',
+            data = jsonb_build_object('redacted', true, 'reason', 'guardian_unlinked')
+        where user_id = $1
+          and notification_type = 'safety_ping'
+          and private.try_uuid(data->>'teen_id') = $2
+      $sql$ using guardian_id, teen_id;
+    end if;
   end if;
 
   return jsonb_build_object(
@@ -479,46 +493,88 @@ begin
 end
 $migration$;
 
-update public.notifications n
-set title = 'Safety Ping unavailable',
-    body = 'This Safety Ping is no longer available because the guardian link ended.',
-    data = jsonb_build_object('redacted', true, 'reason', 'guardian_link_inactive')
-where n.notification_type = 'safety_ping'
-  and private.try_uuid(n.data->>'teen_id') is not null
-  and not private.is_eligible_guardian_of(n.user_id, private.try_uuid(n.data->>'teen_id'));
+do $migration$
+begin
+  -- Only the production notifications shape stores a dedicated Safety Ping
+  -- discriminator and recipient user_id. Older installs cannot contain these
+  -- typed rows, so their legacy notifications remain unchanged.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'user_id'
+  ) and exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'notification_type'
+  ) then
+    execute $sql$
+      update public.notifications n
+      set title = 'Safety Ping unavailable',
+          body = 'This Safety Ping is no longer available because the guardian link ended.',
+          data = jsonb_build_object('redacted', true, 'reason', 'guardian_link_inactive')
+      where n.notification_type = 'safety_ping'
+        and private.try_uuid(n.data->>'teen_id') is not null
+        and not private.is_eligible_guardian_of(
+          n.user_id, private.try_uuid(n.data->>'teen_id')
+        )
+    $sql$;
+  end if;
+end
+$migration$;
 
-drop policy if exists notifications_select_self on public.notifications;
-create policy notifications_select_self
-on public.notifications
-for select
-to authenticated
-using (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-);
-
-drop policy if exists notifications_update_self on public.notifications;
-create policy notifications_update_self
-on public.notifications
-for update
-to authenticated
-using (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-)
-with check (
-  user_id = (select auth.uid())
-  and (
-    notification_type is distinct from 'safety_ping'
-    or private.safety_ping_still_visible(user_id, data)
-  )
-);
+do $migration$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'user_id'
+  ) and exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications'
+      and column_name = 'notification_type'
+  ) then
+    execute $policy$
+      drop policy if exists notifications_select_self on public.notifications
+    $policy$;
+    execute $policy$
+      create policy notifications_select_self
+      on public.notifications
+      for select
+      to authenticated
+      using (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+    $policy$;
+    execute $policy$
+      drop policy if exists notifications_update_self on public.notifications
+    $policy$;
+    execute $policy$
+      create policy notifications_update_self
+      on public.notifications
+      for update
+      to authenticated
+      using (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+      with check (
+        user_id = (select auth.uid())
+        and (
+          notification_type is distinct from 'safety_ping'
+          or private.safety_ping_still_visible(user_id, data)
+        )
+      )
+    $policy$;
+  end if;
+end
+$migration$;
 
 drop policy if exists account_deletion_select_self on public.account_deletion_requests;
 drop policy if exists account_deletion_select_staff on public.account_deletion_requests;
