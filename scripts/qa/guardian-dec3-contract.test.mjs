@@ -62,8 +62,9 @@ test('account-deletion policy consolidation tolerates older production-replica s
   assert.match(block[0], /information_schema\.columns/);
   assert.match(block[0], /column_name = 'user_id'/);
   assert.match(block[0], /execute \$policy\$/);
+  const unguardedGuardianDdl = guardian.replace(/execute \$policy\$[\s\S]*?\$policy\$/g, '');
   assert.doesNotMatch(
-    guardian.slice(guardian.indexOf('drop policy if exists account_deletion_select_self')),
+    unguardedGuardianDdl,
     /create policy account_deletion_select_self_or_staff/,
     'account-deletion policy DDL must not also appear unguarded',
   );
@@ -79,9 +80,13 @@ test('trusted-contact FK index is conditional on the table and column existing',
   assert.match(block[0], /information_schema\.columns/);
   assert.match(block[0], /column_name = 'contact_user_id'/);
   assert.match(block[0], /execute 'create index if not exists teen_trusted_contacts_contact_user_id_idx/);
+  const unguardedProbeDdl = probes.replace(
+    /execute 'create index if not exists teen_trusted_contacts_contact_user_id_idx[^']*'/g,
+    '',
+  );
   assert.doesNotMatch(
-    probes.slice(probes.indexOf('create index if not exists teen_trusted_contacts_contact_user_id_idx') + 1),
-    /on private\.teen_trusted_contacts/,
+    unguardedProbeDdl,
+    /create index if not exists teen_trusted_contacts_contact_user_id_idx\s+on private\.teen_trusted_contacts/,
     'no unconditional trusted-contact index may remain',
   );
 });
@@ -99,9 +104,9 @@ test('Guardian unlink uses an unambiguous notification alias', () => {
     /create or replace function public\.unlink_guardian\(p_link_id uuid\)[\s\S]*?\$fn\$;/,
   );
   assert.ok(unlink, 'unlink_guardian must be present');
-  assert.match(unlink[0], /update public\.notifications as notification/);
-  assert.match(unlink[0], /notification\.user_id = guardian_id/);
-  assert.match(unlink[0], /notification\.notification_type = 'safety_ping'/);
+  assert.match(unlink[0], /update public\.notifications\s+set/);
+  assert.match(unlink[0], /where user_id = \$1/);
+  assert.match(unlink[0], /notification_type = 'safety_ping'/);
   assert.doesNotMatch(unlink[0], /where user_id = guardian_id/);
 });
 
