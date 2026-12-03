@@ -1,3 +1,27 @@
+-- Type-neutral staff-role predicate for clean resets where the legacy
+-- user_role enum is still present. Production's canonical has_staff_role
+-- function remains unchanged; this overload preserves the same active-role
+-- semantics across both enum generations.
+create or replace function private.has_staff_role_text(required_roles text[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from private.user_roles ur
+    join public.profiles p on p.id = ur.user_id
+    where ur.user_id = (select auth.uid())
+      and ur.role::text = any(required_roles)
+      and p.account_status = 'active'
+  );
+$function$;
+
+revoke all on function private.has_staff_role_text(text[]) from public, anon;
+grant execute on function private.has_staff_role_text(text[]) to authenticated;
+
 -- ENG-01: guardian re-consent must not block ordinary marketplace activity.
 -- ENG-02: legacy consent RPC cannot manufacture a link outside the invite contract.
 -- ENG-03: unlinking ends only a pause imposed by that guardian, never a staff restriction.
@@ -35,7 +59,24 @@ set search_path to ''
 as $fn$
   select p_recipient is not null
      and private.try_uuid(p_data->>'teen_id') is not null
-     and private.is_eligible_guardian_of(p_recipient, private.try_uuid(p_data->>'teen_id'));
+     and exists (
+       select 1
+       from public.guardian_links gl
+       join public.profiles guardian_profile
+         on guardian_profile.id = gl.guardian_user_id
+       join auth.users guardian_auth
+         on guardian_auth.id = gl.guardian_user_id
+       where gl.guardian_user_id = p_recipient
+         and gl.teen_user_id = private.try_uuid(p_data->>'teen_id')
+         and gl.status::text = 'active'
+         and gl.teen_consent_at is not null
+         and gl.guardian_consent_at is not null
+         and guardian_profile.role::text = 'guardian'
+         and guardian_profile.account_status = 'active'
+         and guardian_profile.date_of_birth is not null
+         and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+         and guardian_auth.email_confirmed_at is not null
+     );
 $fn$;
 
 revoke all on function private.safety_ping_still_visible(uuid, jsonb) from public, anon;
@@ -70,7 +111,7 @@ declare
 begin
   if v_user_id is null then raise exception 'Authentication required'; end if;
   if not private.is_active_user()
-     or private.current_role() is distinct from 'teen'::public.mort_role then
+     or private.current_role()::text is distinct from 'teen' then
     raise exception 'An active teen account is required';
   end if;
   if private.is_guardian_paused(v_user_id) then
@@ -116,7 +157,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if not private.is_active_user()
-     or private.current_role() <> 'adult'::public.mort_role then
+     or private.current_role()::text <> 'adult' then
     raise exception 'An active adult account is required';
   end if;
 
@@ -161,7 +202,7 @@ begin
   select p.date_of_birth into v_date_of_birth
   from public.profiles p
   where p.id = v_app.applicant_id
-    and p.role = 'teen'::public.mort_role
+    and p.role::text = 'teen'
     and p.account_status = 'active';
   if not found or v_date_of_birth is null then
     raise exception 'Teen age verification must be current';
@@ -193,7 +234,7 @@ begin
            and gl.teen_consent_at is not null
            and gl.guardian_consent_at is not null
            and (v_app.guardian_id is null or gl.guardian_user_id = v_app.guardian_id)
-           and guardian_profile.role = 'guardian'::public.mort_role
+           and guardian_profile.role::text = 'guardian'
            and guardian_profile.account_status = 'active'
            and guardian_profile.date_of_birth is not null
            and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
@@ -270,7 +311,7 @@ begin
 
   update public.profiles
   set guardian_setup_status = 'not_started', updated_at = now()
-  where id = teen_id and role = 'teen'::public.mort_role;
+  where id = teen_id and role::text = 'teen';
 
   if guardian_id is not null then
     update public.profiles
@@ -279,7 +320,7 @@ begin
         guardian_paused_by = null,
         updated_at = now()
     where id = teen_id
-      and role = 'teen'::public.mort_role
+      and role::text = 'teen'
       and guardian_paused
       and guardian_paused_by = guardian_id
       and not exists (
@@ -287,7 +328,7 @@ begin
         from private.user_roles ur
         join public.profiles staff on staff.id = ur.user_id
         where ur.user_id = guardian_id
-          and ur.role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role])
+          and ur.role::text = any (array['admin', 'moderator']::text[])
           and staff.account_status = 'active'
       );
     pause_cleared := found;
@@ -327,7 +368,7 @@ set guardian_paused = false,
     guardian_paused_at = null,
     guardian_paused_by = null,
     updated_at = now()
-where teen.role = 'teen'::public.mort_role
+where teen.role::text = 'teen'
   and teen.guardian_paused
   and teen.guardian_paused_by is not null
   and not private.is_eligible_guardian_of(teen.guardian_paused_by, teen.id)
@@ -336,7 +377,7 @@ where teen.role = 'teen'::public.mort_role
     from private.user_roles ur
     join public.profiles staff on staff.id = ur.user_id
     where ur.user_id = teen.guardian_paused_by
-      and ur.role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role])
+      and ur.role::text = any (array['admin', 'moderator']::text[])
       and staff.account_status = 'active'
   );
 
@@ -389,5 +430,5 @@ for select
 to authenticated
 using (
   (select auth.uid()) = user_id
-  or (select private.has_staff_role(array['admin'::public.mort_role, 'moderator'::public.mort_role]))
+  or (select private.has_staff_role_text(array['admin', 'moderator']::text[]))
 );
