@@ -8,7 +8,7 @@ begin;
 create table if not exists public.mort_release_control (
   is_primary boolean primary key default true,
   release_mode text not null,
-  maintenance_mode boolean not null default true,
+  maintenance_mode boolean not null default false,
   public_marketplace_enabled boolean not null default false,
   real_document_collection boolean not null default false,
   updated_at timestamptz not null default now(),
