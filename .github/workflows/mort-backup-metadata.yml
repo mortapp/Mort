@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       include_feature_data:
-        description: Include feature data snapshot (all public table rows)
+        description: Include encrypted feature-data snapshot (all public table rows; sensitive)
         required: false
-        default: true
+        default: false
         type: boolean
   schedule:
     - cron: "17 7 * * 1"
@@ -33,24 +33,29 @@ jobs:
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: node scripts/backup-feature-schema.mjs
-      - name: Create feature data snapshot
-        if: ${{ github.event_name == 'schedule' || inputs.include_feature_data != false }}
+      - name: Create feature data snapshot (manual opt-in only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_feature_data == true }}
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: node scripts/backup-feature-data.mjs
-      - name: Encrypt backup before artifact upload
+      - name: Package backup archive
+        run: tar -czf "$RUNNER_TEMP/mort-backup.tar.gz" backups/ supabase/migrations/ supabase/functions/ supabase/config.toml supabase/production-baseline-recovery/
+      - name: Encrypt backup with authenticated AES-256-GCM envelope
         env:
-          BACKUP_ARCHIVE_PASSPHRASE: ${{ secrets.BACKUP_ARCHIVE_PASSPHRASE }}
-        run: |
-          test -n "$BACKUP_ARCHIVE_PASSPHRASE"
-          tar -czf "$RUNNER_TEMP/mort-backup.tar.gz" backups/ supabase/migrations/ supabase/functions/ supabase/config.toml supabase/production-baseline-recovery/
-          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -pass env:BACKUP_ARCHIVE_PASSPHRASE -in "$RUNNER_TEMP/mort-backup.tar.gz" -out "$RUNNER_TEMP/mort-backup.tar.gz.enc"
-          sha256sum "$RUNNER_TEMP/mort-backup.tar.gz.enc" > "$RUNNER_TEMP/mort-backup.sha256"
+          MORT_BACKUP_ENCRYPTION_KEY: ${{ secrets.MORT_BACKUP_ENCRYPTION_KEY }}
+          MORT_BACKUP_ARCHIVE_INPUT: ${{ runner.temp }}/mort-backup.tar.gz
+          MORT_BACKUP_ARCHIVE_OUTPUT: ${{ runner.temp }}/mort-backup.tar.gz.enc
+        run: node scripts/encrypt-backup-archive.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: mort-encrypted-backup
           path: |
             ${{ runner.temp }}/mort-backup.tar.gz.enc
-            ${{ runner.temp }}/mort-backup.sha256
+            ${{ runner.temp }}/mort-backup.tar.gz.enc.sha256
           if-no-files-found: error
           retention-days: 30
+      - name: Remove plaintext backup files from runner workspace
+        if: always()
+        run: |
+          rm -rf backups/
+          rm -f "$RUNNER_TEMP/mort-backup.tar.gz"
