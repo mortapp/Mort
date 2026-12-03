@@ -73,6 +73,20 @@ ACTORS_OUT="$OUT/post-actors.json" AUTHZ_RESULTS="$OUT/post-authz.json" JOURNEY_
 ACTORS_OUT="$OUT/post-actors.json" AUTHZ_RESULTS="$OUT/post-authz.json" node scripts/qa/replica/authz.mjs >"$OUT/post-authz.log" 2>&1; PA=$?
 set -e
 tail -1 "$OUT/post-journeys.log"; tail -1 "$OUT/post-authz.log"
+safe_tail() {
+  sed -E \
+    -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[redacted-email]/g' \
+    -e 's/(Bearer )[A-Za-z0-9._-]+/\1[redacted-token]/g' \
+    -e 's/([Pp]assword[=: ]+)[^ ]+/\1[redacted]/g' "$1" | tail -60
+}
+if [ "$PJ" != "0" ]; then
+  echo "== post-restore journey failure details (redacted)"
+  safe_tail "$OUT/post-journeys.log"
+fi
+if [ "$PA" != "0" ]; then
+  echo "== post-restore authorization failure details (redacted)"
+  safe_tail "$OUT/post-authz.log"
+fi
 cat >"$OUT/timings.json" <<EOF
 {"source_build_and_journeys_s": $((T1-T0)), "backup_s": $((T2-T1)), "target_rebuild_s": $((T3-T2)), "restore_and_verify_s": $((T4-T3))}
 EOF
