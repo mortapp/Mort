@@ -54,7 +54,7 @@ void main() {
       expect(repository, contains("'save_my_transportation_preferences'"));
       expect(repository, contains('requireUserId();'));
       expect(repository, isNot(contains('p_user_id')));
-      expect(repository, contains('throw _legacyOnboardingUnavailable'));
+      expect(repository, contains("'p_client_request_id': _uuid.v4()"));
       expect(router, contains("'/onboarding/transportation'"));
       expect(router, contains('legacyOnboardingPaths'));
       expect(repository, isNot(contains(".from('profiles').update")));
