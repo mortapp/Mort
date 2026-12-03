@@ -96,7 +96,7 @@ function run(tool, args, env, inherit = false) {
 // Keep enough CLI context to diagnose local startup failures, but never print
 // database URLs, bearer tokens, API keys, JWTs, or personal email addresses.
 export function safeCliDiagnostics(value) {
-  return String(value ?? "").slice(0, 20000).split(/\r?\n/).map((line) => line
+  return String(value ?? "").slice(-20000).split(/\r?\n/).map((line) => line
     .replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, "[redacted database URL]")
     .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted token]")
     .replace(/\b(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+\b/g, "[redacted Stripe key]")
