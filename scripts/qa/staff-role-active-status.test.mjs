@@ -45,7 +45,7 @@ test('migration uses fields present in the deployed profiles schema', () => {
   assert.match(migration, /join public\.profiles profile on profile\.id = ur\.user_id/);
   assert.match(migration, /\(select auth\.uid\(\)\) is not null/);
   assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
-  assert.match(migration, /ur\.role = any\(required_roles\)/);
+  assert.match(migration, /ur\.role::text = any\(required_roles::text\[\]\)/);
   assert.match(migration, /profile\.account_status = 'active'/);
   assert.doesNotMatch(executableSql, /blocked_until/);
   assert.match(migration, /set search_path = ''/);
