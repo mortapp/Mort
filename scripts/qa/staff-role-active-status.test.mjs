@@ -8,6 +8,7 @@ const migrationPath = path.resolve(
   '../../supabase/production-baseline-migrations/20261203150000_harden_staff_role_active_status.sql',
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
+const executableSql = migration.replace(/^--.*$/gm, '');
 
 function hasStaffRole({ uid, profile, assignedRoles, requiredRoles }) {
   if (!uid || !profile || profile.id !== uid) return false;
@@ -15,18 +16,17 @@ function hasStaffRole({ uid, profile, assignedRoles, requiredRoles }) {
   return assignedRoles.some((role) => requiredRoles.includes(role));
 }
 
-const activeStaff = {
-  id: 'staff-1',
-  account_status: 'active',
-};
+const activeStaff = { id: 'staff-1', account_status: 'active' };
 
 for (const [name, input, expected] of [
   ['active staff with requested role',
     { uid: 'staff-1', profile: activeStaff, assignedRoles: ['moderator'], requiredRoles: ['admin', 'moderator'] }, true],
   ['suspended staff',
     { uid: 'staff-1', profile: { ...activeStaff, account_status: 'suspended' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
-  ['inactive staff',
-    { uid: 'staff-1', profile: { ...activeStaff, account_status: 'inactive' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
+  ['closed staff',
+    { uid: 'staff-1', profile: { ...activeStaff, account_status: 'closed' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
+  ['pending staff',
+    { uid: 'staff-1', profile: { ...activeStaff, account_status: 'pending' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
   ['revoked role',
     { uid: 'staff-1', profile: activeStaff, assignedRoles: [], requiredRoles: ['moderator'] }, false],
   ['role changed away from requested role',
@@ -41,13 +41,18 @@ for (const [name, input, expected] of [
   });
 }
 
-test('migration joins the hosted profile schema and requires active status', () => {
+test('migration uses fields present in the deployed profiles schema', () => {
   assert.match(migration, /join public\.profiles profile on profile\.id = ur\.user_id/);
   assert.match(migration, /\(select auth\.uid\(\)\) is not null/);
   assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
-  assert.match(migration, /ur\.role = any\(required_roles\)/);
+  assert.match(migration, /ur\.role::text = any\(required_roles::text\[\]\)/);
   assert.match(migration, /profile\.account_status = 'active'/);
-  assert.match(migration, /profile\.blocked_until is null or profile\.blocked_until < now\(\)/);
+  assert.doesNotMatch(executableSql, /blocked_until/);
   assert.match(migration, /set search_path = ''/);
-  assert.match(migration, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon, authenticated/);
+});
+
+test('authenticated execute is preserved for caller-context RLS and Storage policies', () => {
+  assert.match(migration, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon/);
+  assert.match(migration, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
+  assert.doesNotMatch(migration, /from public, anon, authenticated/);
 });
