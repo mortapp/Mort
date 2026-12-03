@@ -15,6 +15,22 @@ create table if not exists private.user_roles (
     check (role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role]))
 );
 
+create or replace function private.is_active_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and p.account_status = 'active'
+      and p.role::text in ('teen', 'adult', 'admin', 'moderator')
+  );
+$function$;
+
 create or replace function private.has_staff_role(required_roles public.mort_role[])
 returns boolean
 language sql
