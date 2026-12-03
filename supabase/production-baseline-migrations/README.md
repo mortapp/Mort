@@ -56,3 +56,42 @@ Pending explicit production approval (listed in `PENDING_PRODUCTION_APPROVAL.txt
 - `20261116130000_server_enforced_password_attestation.sql`
 
 Pending explicit production approval. Requires the Vault secret `mort_password_attestation_secret` and the `password-guard` Edge Function (same secret in `MORT_PASSWORD_ATTESTATION_SECRET`) to be deployed first, otherwise every password signup/change fails closed. Full design, evidence, deployment order, key rotation, residual risk and rollback: `docs/security/PASSWORD_PROTECTION_2026-11-16.md`.
+
+## 2026-12-03 guardian and staff migrations
+
+The following production-only migrations are deliberately stored here, not in
+`supabase/migrations/`, because they depend on the recovered production
+baseline schema (including `public.guardian_links` and private staff helpers):
+
+- `20261203142405_guardian_optionality_unlink_legacy_consent.sql` — already
+  applied to production.
+- `20261203143819_fk_indexes_and_guardian_probe_grants.sql` — already applied
+  to production.
+- `20261203150000_harden_staff_role_active_status.sql` — pending production
+  approval; the replica applies it to test the active-profile staff gate.
+
+`APPLIED_PRODUCTION_MIGRATIONS.txt` is the ordered production-state replay list.
+It includes the helper reconstruction (present in live production/QA but absent
+from the baseline dump) followed by the two Dec 3 migrations already applied to
+production. The replica runner applies this list after catalog parity, then
+applies the optional pending list when `PRE_FIX` is not set. This reproduces the
+current production state before testing proposed changes. The guardian eligibility helper exists in live production and QA but was missing
+from the 2026-11-12 baseline dump. It is reconstructed by
+`20261203142300_restore_guardian_eligibility_helper_source_parity.sql` in this
+production-baseline chain. Do not add it to the generic local chain.
+
+## Blocking baseline drift discovered on 2026-12-03
+
+The replay list is currently **incomplete**. The pinned 2026-11-12 dump plus the
+2026-11-13–15 ledger does not include 21 production migrations applied between
+2026-11-24 and 2026-11-29. Examples include the account-deletion request state
+machine (which creates `public.account_deletion_requests`) and the guardian
+eligibility worker. The production-replica CI currently fails at the missing
+`public.account_deletion_requests` relation.
+
+Do not use this partial replay list as release certification and do not merge
+changes that depend on a green production-replica result until this is resolved.
+The exact SQL for those 21 migrations is not present in the current GitHub
+repository. The safe fix is to refresh the production schema baseline from the
+authoritative live project using a protected, schema-only export, or restore the
+exact original migration SQL. Do not invent replacement SQL from table names.
