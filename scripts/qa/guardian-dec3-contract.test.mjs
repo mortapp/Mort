@@ -111,3 +111,15 @@ test('replica acceptance exercises supported profile and Guardian interfaces', (
   assert.match(authz, /active moderator can read another user profile through staff RLS/);
   assert.match(authz, /suspended moderator cannot read another user profile through staff RLS/);
 });
+
+
+test('production replica restores the private Guardian re-consent state table without opening client access', () => {
+  assert.match(
+    helper,
+    /create table if not exists private\.guardian_reconsent_required[\s\S]*?cleared_at timestamptz/,
+  );
+  assert.match(helper, /alter table private\.guardian_reconsent_required enable row level security/);
+  assert.match(helper, /revoke all on table private\.guardian_reconsent_required\s+from public, anon, authenticated, service_role/);
+  assert.match(helper, /create policy mort_private_deny_all[\s\S]*?using \(false\)[\s\S]*?with check \(false\)/);
+  assert.match(helper, /create or replace function private\.teen_blocked_pending_guardian\(p_teen uuid\)/);
+});
