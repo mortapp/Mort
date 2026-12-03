@@ -59,7 +59,24 @@ set search_path to ''
 as $fn$
   select p_recipient is not null
      and private.try_uuid(p_data->>'teen_id') is not null
-     and private.is_eligible_guardian_of(p_recipient, private.try_uuid(p_data->>'teen_id'));
+     and exists (
+       select 1
+       from public.guardian_links gl
+       join public.profiles guardian_profile
+         on guardian_profile.id = gl.guardian_user_id
+       join auth.users guardian_auth
+         on guardian_auth.id = gl.guardian_user_id
+       where gl.guardian_user_id = p_recipient
+         and gl.teen_user_id = private.try_uuid(p_data->>'teen_id')
+         and gl.status::text = 'active'
+         and gl.teen_consent_at is not null
+         and gl.guardian_consent_at is not null
+         and guardian_profile.role::text = 'guardian'
+         and guardian_profile.account_status = 'active'
+         and guardian_profile.date_of_birth is not null
+         and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+         and guardian_auth.email_confirmed_at is not null
+     );
 $fn$;
 
 revoke all on function private.safety_ping_still_visible(uuid, jsonb) from public, anon;
