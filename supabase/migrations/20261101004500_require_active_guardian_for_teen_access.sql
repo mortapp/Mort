@@ -26,7 +26,7 @@ begin
   if attempts > 10 then raise exception 'guardian_invite_accept_rate_limit_reached' using errcode = '42501'; end if;
 
   select * into guardian_profile from public.profiles where id = guardian_id for update;
-  if not found or guardian_profile.role <> 'guardian'::public.mort_role
+  if not found or guardian_profile.role::text <> 'guardian'
     or guardian_profile.account_status <> 'active'
     or guardian_profile.date_of_birth is null
     or extract(year from age(current_date, guardian_profile.date_of_birth)) < 18 then
@@ -78,7 +78,7 @@ USING (
     AND EXISTS (
       SELECT 1 FROM public.profiles AS guardian_profile
       WHERE guardian_profile.id = (SELECT auth.uid())
-        AND guardian_profile.role = 'guardian'::public.mort_role
+        AND guardian_profile.role::text = 'guardian'
         AND guardian_profile.account_status = 'active'
         AND guardian_profile.date_of_birth IS NOT NULL
         AND extract(year FROM age(current_date, guardian_profile.date_of_birth)) >= 18
@@ -102,7 +102,7 @@ USING (
           AND EXISTS (
             SELECT 1 FROM public.profiles AS guardian_profile
             WHERE guardian_profile.id = (SELECT auth.uid())
-              AND guardian_profile.role = 'guardian'::public.mort_role
+              AND guardian_profile.role::text = 'guardian'
               AND guardian_profile.account_status = 'active'
               AND guardian_profile.date_of_birth IS NOT NULL
               AND extract(year FROM age(current_date, guardian_profile.date_of_birth)) >= 18
@@ -129,7 +129,7 @@ USING (
         AND EXISTS (
           SELECT 1 FROM public.profiles AS guardian_profile
           WHERE guardian_profile.id = (SELECT auth.uid())
-            AND guardian_profile.role = 'guardian'::public.mort_role
+            AND guardian_profile.role::text = 'guardian'
             AND guardian_profile.account_status = 'active'
             AND guardian_profile.date_of_birth IS NOT NULL
             AND extract(year FROM age(current_date, guardian_profile.date_of_birth)) >= 18
