@@ -1,3 +1,33 @@
+-- Restore the private re-consent state table that exists in live production
+-- but is absent from the older production replica snapshot. This preserves any
+-- existing rows in production and keeps all client roles denied access.
+create table if not exists private.guardian_reconsent_required (
+  teen_user_id uuid primary key references public.profiles(id),
+  reason text not null,
+  created_at timestamptz not null default now(),
+  cleared_at timestamptz
+);
+
+alter table private.guardian_reconsent_required enable row level security;
+revoke all on table private.guardian_reconsent_required
+  from public, anon, authenticated, service_role;
+
+do $migration$
+begin
+  if not exists (
+    select 1 from pg_policy
+    where polrelid = 'private.guardian_reconsent_required'::regclass
+      and polname = 'mort_private_deny_all'
+  ) then
+    create policy mort_private_deny_all
+      on private.guardian_reconsent_required
+      for all
+      using (false)
+      with check (false);
+  end if;
+end
+$migration$;
+
 -- Reconstruct the live production/QA helper missing from the 2026-11-12
 -- baseline dump. It must run before 20261203142405, which calls it.
 -- The helper already exists in live production and QA; this migration restores
