@@ -112,8 +112,10 @@ test("production marketplace, verification, and application enums bootstrap with
   ];
   for (const [type, labels] of expected) {
     assert.ok(bootstrap.includes(`to_regtype('public.${type}') is null`), "missing idempotent guard for " + type);
-    for (const label of labels) {
-      assert.ok(bootstrap.includes(`'${label}'`), "missing " + type + " label " + label);
-    }
+    const pattern = new RegExp("create type public\\." + type + " as enum \\(([\\s\\S]*?)\\);", "i");
+    const match = bootstrap.match(pattern);
+    assert.ok(match, "missing enum declaration for " + type);
+    const actualLabels = [...match[1].matchAll(/'([^']+)'/g)].map((entry) => entry[1]);
+    assert.deepEqual(actualLabels, labels, "unexpected labels/order for " + type);
   }
 });
