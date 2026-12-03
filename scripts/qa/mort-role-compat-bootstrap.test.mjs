@@ -103,3 +103,17 @@ test("active staff helper exists before the first November policy and is idempot
   assert.match(laterHelper, /create or replace function private\.has_staff_role/i);
   assert.match(laterHelper, /create or replace function private\.is_active_user/i);
 });
+
+test("production marketplace, verification, and application enums bootstrap with exact labels", () => {
+  const expected = [
+    ["mort_job_status", ["draft", "open", "paused", "filled", "in_progress", "completed", "cancelled", "under_review"]],
+    ["mort_verification_status", ["not_started", "pending", "verified", "rejected", "expired", "needs_review"]],
+    ["mort_application_status", ["submitted", "withdrawn", "shortlisted", "accepted", "rejected", "cancelled"]],
+  ];
+  for (const [type, labels] of expected) {
+    assert.ok(bootstrap.includes(`to_regtype('public.${type}') is null`), "missing idempotent guard for " + type);
+    for (const label of labels) {
+      assert.ok(bootstrap.includes(`'${label}'`), "missing " + type + " label " + label);
+    }
+  }
+});
