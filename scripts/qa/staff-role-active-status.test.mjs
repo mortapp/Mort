@@ -41,17 +41,17 @@ for (const [name, input, expected] of [
 }
 
 test('migration uses fields present in the deployed profiles schema', () => {
-  assert.match(migration, /join public\\.profiles profile on profile\\.id = ur\\.user_id/);
-  assert.match(migration, /\\(select auth\\.uid\\(\\)\\) is not null/);
-  assert.match(migration, /ur\\.user_id = \\(select auth\\.uid\\(\\)\\)/);
-  assert.match(migration, /ur\\.role = any\\(required_roles\\)/);
-  assert.match(migration, /profile\\.account_status = 'active'/);
+  assert.match(migration, /join public\.profiles profile on profile\.id = ur\.user_id/);
+  assert.match(migration, /\(select auth\.uid\(\)\) is not null/);
+  assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /ur\.role = any\(required_roles\)/);
+  assert.match(migration, /profile\.account_status = 'active'/);
   assert.doesNotMatch(migration, /blocked_until/);
   assert.match(migration, /set search_path = ''/);
 });
 
 test('authenticated execute is preserved for caller-context RLS and Storage policies', () => {
-  assert.match(migration, /revoke all on function private\\.has_staff_role\\(public\\.mort_role\\[\\]\\) from public, anon/);
-  assert.match(migration, /grant execute on function private\\.has_staff_role\\(public\\.mort_role\\[\\]\\) to authenticated/);
+  assert.match(migration, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon/);
+  assert.match(migration, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
   assert.doesNotMatch(migration, /from public, anon, authenticated/);
 });
