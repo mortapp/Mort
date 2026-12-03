@@ -1,21 +1,30 @@
-import { assertEquals } from "jsr:@std/assert@1";
 import {
   isSupportSchemaReady,
   supportUnavailablePayload,
 } from "../_shared/support_schema_gate.ts";
 
+function assertEqual(actual: unknown, expected: unknown, message: string) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(message);
+  }
+}
+
 Deno.test("support schema readiness defaults closed", () => {
-  assertEquals(isSupportSchemaReady(undefined), false);
-  assertEquals(isSupportSchemaReady(""), false);
-  assertEquals(isSupportSchemaReady("false"), false);
-  assertEquals(isSupportSchemaReady(" true "), true);
-  assertEquals(isSupportSchemaReady("TRUE"), true);
+  assertEqual(isSupportSchemaReady(undefined), false, "undefined must stay closed");
+  assertEqual(isSupportSchemaReady(""), false, "empty value must stay closed");
+  assertEqual(isSupportSchemaReady("false"), false, "false must stay closed");
+  assertEqual(isSupportSchemaReady(" true "), true, "trimmed true must open");
+  assertEqual(isSupportSchemaReady("TRUE"), true, "true is case insensitive");
 });
 
 Deno.test("disabled support returns a safe contact fallback", () => {
-  assertEquals(supportUnavailablePayload(), {
-    ok: false,
-    code: "support_temporarily_unavailable",
-    contact_email: "support@mortapp.org",
-  });
+  assertEqual(
+    supportUnavailablePayload(),
+    {
+      ok: false,
+      code: "support_temporarily_unavailable",
+      contact_email: "support@mortapp.org",
+    },
+    "disabled support must provide a safe fallback",
+  );
 });
