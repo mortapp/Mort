@@ -17,7 +17,7 @@ cd "$ROOT"
 T0=$(date +%s)
 
 echo "== 1. source: production replica populated by fresh-user journeys"
-REPLICA_OUT="$OUT/source" scripts/qa/replica/build-and-test.sh >"$OUT/source.log" 2>&1 || { tail -30 "$OUT/source.log"; exit 1; }
+MORT_QA_CLIENT_IP=198.51.100.10 REPLICA_OUT="$OUT/source" scripts/qa/replica/build-and-test.sh >"$OUT/source.log" 2>&1 || { tail -30 "$OUT/source.log"; exit 1; }
 tail -2 "$OUT/source.log"
 # shellcheck disable=SC1091
 . "$OUT/source/replica.env"
@@ -69,7 +69,7 @@ deno run --no-config --node-modules-dir=none --allow-net --allow-env scripts/qa/
 GUARD_PID=$!; trap 'kill $GUARD_PID 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do grep -q "password-guard on" "$OUT/password-guard.log" && break; sleep 0.5; done
 set +e
-ACTORS_OUT="$OUT/post-actors.json" AUTHZ_RESULTS="$OUT/post-authz.json" JOURNEY_RESULTS="$OUT/post-journeys.json" node scripts/qa/replica/journeys.mjs >"$OUT/post-journeys.log" 2>&1; PJ=$?
+MORT_QA_CLIENT_IP=198.51.100.11 ACTORS_OUT="$OUT/post-actors.json" AUTHZ_RESULTS="$OUT/post-authz.json" JOURNEY_RESULTS="$OUT/post-journeys.json" node scripts/qa/replica/journeys.mjs >"$OUT/post-journeys.log" 2>&1; PJ=$?
 ACTORS_OUT="$OUT/post-actors.json" AUTHZ_RESULTS="$OUT/post-authz.json" node scripts/qa/replica/authz.mjs >"$OUT/post-authz.log" 2>&1; PA=$?
 set -e
 tail -1 "$OUT/post-journeys.log"; tail -1 "$OUT/post-authz.log"
