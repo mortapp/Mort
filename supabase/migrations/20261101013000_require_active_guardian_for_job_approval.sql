@@ -37,13 +37,13 @@ begin
       and gl.status = 'active'
       and gl.teen_consent_at is not null
       and gl.guardian_consent_at is not null
-      and guardian_profile.role = 'guardian'::public.mort_role
+      and guardian_profile.role::text = 'guardian'
       and guardian_profile.account_status = 'active'
       and guardian_profile.date_of_birth is not null
       and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
       and guardian_auth.email_confirmed_at is not null
   ) into v_guardian_linked;
-  if not v_profile_found or v_profile.role <> 'teen'::public.mort_role or v_profile.account_status <> 'active' then
+  if not v_profile_found or v_profile.role::text <> 'teen' or v_profile.account_status <> 'active' then
     v_code := 'active_teen_account_required'; v_message := 'An active teen account is required.';
   elsif not v_release_found or v_release.maintenance_mode then
     v_code := 'maintenance_mode_active'; v_message := 'The marketplace is temporarily unavailable.';
@@ -152,7 +152,7 @@ begin
   select p.date_of_birth into v_date_of_birth
   from public.profiles p
   where p.id = v_app.applicant_id
-    and p.role = 'teen'::public.mort_role
+    and p.role::text = 'teen'
     and p.account_status = 'active';
   if not found or v_date_of_birth is null then
     raise exception 'Teen age verification must be current';
@@ -182,7 +182,7 @@ begin
       and gl.teen_consent_at is not null
       and gl.guardian_consent_at is not null
       and (v_app.guardian_id is null or gl.guardian_user_id = v_app.guardian_id)
-      and guardian_profile.role = 'guardian'::public.mort_role
+      and guardian_profile.role::text = 'guardian'
       and guardian_profile.account_status = 'active'
       and guardian_profile.date_of_birth is not null
       and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
