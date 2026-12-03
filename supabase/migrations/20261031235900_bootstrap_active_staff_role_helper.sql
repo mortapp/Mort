@@ -15,6 +15,20 @@ create table if not exists private.user_roles (
     check (role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role]))
 );
 
+create or replace function private.current_role()
+returns public.mort_role
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select p.role::text::public.mort_role
+  from public.profiles p
+  where p.id = (select auth.uid());
+$function$;
+
+revoke all on function private.current_role() from public, anon, authenticated, service_role;
+
 create or replace function private.is_active_user()
 returns boolean
 language sql
