@@ -246,7 +246,7 @@ for (const actor of ['teen_b', 'adult_b']) {
      record('P5-staff', 'suspended moderator cannot read another user profile through staff RLS',
        emptyOrDenied(profileRead), profileRead.error?.message ?? `${profileRead.data?.length ?? 0} rows`);
      const review = await rpc(A.moderator.client, 'mort_record_staff_document_review', {
-       p_case_id: randomUUID(), p_decision: 'verified',
+       p_case_id: randomUUID(), p_decision: 'verified', p_note: 'synthetic suspended moderator regression',
      });
      record('P5-staff', 'suspended moderator cannot perform document review',
        denied(review), review.data?.code ?? review.error?.message);
