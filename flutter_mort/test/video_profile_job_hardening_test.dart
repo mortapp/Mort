@@ -46,7 +46,7 @@ void main() {
   );
 
   test(
-    'legacy profile setup fails closed and preserves encrypted recovery',
+    'profile setup uses caller-bound v2 save and preserves encrypted recovery',
     () {
       final repository = File(
         'lib/data/repositories/profile_repository.dart',
@@ -56,7 +56,9 @@ void main() {
       final end = screen.indexOf('class SkillsScreen', start);
       final profileScreen = screen.substring(start, end);
 
-      expect(repository, isNot(contains("'save_my_profile_setup_v2'")));
+      expect(repository, contains("'save_my_profile_setup_v2'"));
+      expect(repository, contains("'p_client_request_id': clientRequestId"));
+      expect(repository, isNot(contains('p_user_id')));
       expect(repository, contains('throw _profileUpdateUnavailable'));
       expect(profileScreen, contains('.saveProfileSetup('));
       expect(profileScreen, contains('writeProfileDraft'));
