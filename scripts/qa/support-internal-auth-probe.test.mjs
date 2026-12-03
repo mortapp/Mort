@@ -9,7 +9,7 @@ const migration = readFileSync(
 
 test("support internal authorization is service-role-only and fail-closed", () => {
   assert.match(migration, /create function public\.support_internal_authorize\(\)\s*returns boolean/i);
-  assert.match(migration, /language sql\\s+stable(?:\\s+security invoker)?\\s+set search_path = ''/i);
+  assert.match(migration, /language sql\s+stable\s+security invoker\s+set search_path = ''/i);
   assert.match(migration, /select auth\.role\(\) = 'service_role'/i);
   assert.match(
     migration,
