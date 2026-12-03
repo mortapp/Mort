@@ -215,6 +215,56 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
+
+ // The helper is called directly by authenticated-user RLS policies. Keep
+ // EXECUTE for authenticated callers; the function itself only answers for
+ // auth.uid() and must remain unavailable to anon.
+ {
+   const { rows: [acl] } = await db.query(`
+     select
+       has_function_privilege('anon', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as authenticated_execute
+   `);
+   record('P5-staff', 'staff helper grants preserve authenticated RLS execution and deny anon', acl.anon_execute === false && acl.authenticated_execute === true, acl);
+ }
+
+
+ // Staff authorization must remain functional for an active moderator and
+// fail closed when the same JWT's profile is suspended.
+{
+  const { rows: [before] } = await db.query(
+    'select account_status from public.profiles where id=$1',
+    [A.moderator.id],
+  );
+  const activeRead = await A.moderator.client
+    .from('profiles').select('id').eq('id', A.teen_a.id);
+  record('P5-staff', 'active moderator can read another user profile through staff RLS',
+    !activeRead.error && activeRead.data?.length === 1,
+    activeRead.error?.message ?? (activeRead.data?.length ?? 0) + ' rows');
+
+  await db.query(
+    "update public.profiles set account_status='suspended' where id=$1",
+    [A.moderator.id],
+  );
+  try {
+    const profileRead = await A.moderator.client
+      .from('profiles').select('id').eq('id', A.teen_a.id);
+    // An ordinary RLS-filtered empty result is required. A permission/ACL error
+    // cannot be counted as evidence that suspended staff lost their role.
+    record('P5-staff', 'suspended moderator cannot read another user profile through staff RLS',
+      !profileRead.error && profileRead.data?.length === 0,
+      profileRead.error?.message ?? (profileRead.data?.length ?? 0) + ' rows');
+    const review = await rpc(A.moderator.client, 'mort_record_staff_document_review', {
+      p_case_id: randomUUID(), p_decision: 'verified', p_note: 'synthetic suspended moderator regression',
+    });
+    record('P5-staff', 'suspended moderator cannot perform document review',
+      denied(review), review.data?.code ?? review.error?.message);
+  } finally {
+    await db.query('update public.profiles set account_status=$2 where id=$1',
+      [A.moderator.id, before.account_status]);
+  }
+}
+
 // Moderator vs admin.
 {
   const m = A.moderator.client;
@@ -278,23 +328,48 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
-// Guardian after revocation (only meaningful once guardians can activate).
+// Guardian visibility uses the scoped profile RPC. Direct SELECT access to
+// another user's profiles row is intentionally not granted to guardians.
 {
-  const { rows } = await db.query("select id, status from public.guardian_links where teen_user_id=$1 and guardian_user_id=$2", [A.teen_a.id, A.guardian.id]);
+  const { rows } = await db.query(
+    "select id, status from public.guardian_links where teen_user_id=$1 and guardian_user_id=$2",
+    [A.teen_a.id, A.guardian.id],
+  );
   const link = rows.find((r) => r.status === 'active');
   if (!link) {
-    record('P5-guardian', 'guardian revocation test requires an active guardian link', false, 'guardian could not be activated/linked (see P4-guardian)');
+    record('P5-guardian', 'guardian revocation test requires an active guardian link', false,
+      'guardian could not be activated/linked (see P4-guardian)');
   } else {
-    const before = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_a.id);
-    record('P5-guardian', 'linked guardian can read linked teen profile', (before.data?.length ?? 0) === 1, `${before.data?.length ?? 0} rows`);
-    const other = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_b.id);
-    record('P5-guardian', 'guardian cannot read an unlinked teen', emptyOrDenied(other), `${other.data?.length ?? 0} rows`);
+    const before = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_a.id,
+    });
+    record('P5-guardian', 'linked guardian can read linked teen through scoped RPC',
+      before.data?.ok === true && before.data?.profile?.id === A.teen_a.id,
+      before.error?.message ?? before.data?.code ?? JSON.stringify(before.data));
+
+    const other = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_b.id,
+    });
+    record('P5-guardian', 'guardian cannot read an unlinked teen through scoped RPC',
+      other.data?.ok === false && other.data?.code === 'not_authorized',
+      other.error?.message ?? other.data?.code ?? JSON.stringify(other.data));
+
     const un = await rpc(A.teen_a.client, 'unlink_guardian', { p_link_id: link.id });
-    record('P5-guardian', 'teen revokes guardian link', !un.error && un.data?.ok !== false, un.error?.message ?? JSON.stringify(un.data));
-    const after = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_a.id);
-    record('P5-guardian', 'revoked guardian can no longer read teen profile', emptyOrDenied(after), `${after.data?.length ?? 0} rows`);
-    const pause = await rpc(A.guardian.client, 'mort_set_guardian_pause_v1', { p_teen_id: A.teen_a.id, p_paused: true });
-    record('P5-guardian', 'revoked guardian cannot pause the teen', denied(pause), pause.data?.code ?? pause.error?.message);
+    record('P5-guardian', 'teen revokes guardian link', !un.error && un.data?.ok !== false,
+      un.error?.message ?? JSON.stringify(un.data));
+
+    const after = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_a.id,
+    });
+    record('P5-guardian', 'revoked guardian can no longer read teen through scoped RPC',
+      after.data?.ok === false && after.data?.code === 'not_authorized',
+      after.error?.message ?? after.data?.code ?? JSON.stringify(after.data));
+
+    const pause = await rpc(A.guardian.client, 'mort_set_guardian_pause_v1', {
+      p_teen_id: A.teen_a.id, p_paused: true,
+    });
+    record('P5-guardian', 'revoked guardian cannot pause the teen', denied(pause),
+      pause.data?.code ?? pause.error?.message);
   }
 }
 
