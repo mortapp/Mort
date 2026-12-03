@@ -380,6 +380,17 @@ try {
       environment = $environmentName
     }
   }
+  if ($LocalAuthOnly) {
+    foreach ($skippedScript in @('qa-identity-provider-neutral.mjs', 'qa-financial-operations-completion.mjs')) {
+      $script:evidenceMatrix += [ordered]@{
+        command = "scripts/qa/$skippedScript"
+        commit = $script:regressionCommit
+        timestamp = [DateTimeOffset]::UtcNow.ToString('o')
+        result = 'NOT_RUN_LEGACY_CLAIM_INJECTION'
+        environment = $environmentName
+      }
+    }
+  }
 
   Invoke-Step 'Guardian authenticated API harness safety and response assertions' 'node --test scripts/qa-guardian-application-reader-api.test.mjs' {
     & node --test (Join-Path $PSScriptRoot 'qa-guardian-application-reader-api.test.mjs')
