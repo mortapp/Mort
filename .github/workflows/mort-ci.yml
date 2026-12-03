@@ -324,6 +324,7 @@ jobs:
       - run: node --test scripts/qa/verification-intake-approval-gate.test.mjs
       - run: node --test scripts/qa/safety-report-review-rpc.test.mjs
       - run: node --test scripts/qa/support-ticket-workflow.test.mjs
+      - run: node --test scripts/qa/support-internal-auth-probe.test.mjs
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: git diff --check
       - run: |
