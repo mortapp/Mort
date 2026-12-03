@@ -16,6 +16,7 @@ const staff = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261203150000_harden_staff_role_active_status.sql'),
   'utf8',
 );
+const staffSql = staff.replace(/^--.*$/gm, '');
 
 test('legacy guardian consent cannot be executed by client or service role', () => {
   assert.match(
@@ -29,10 +30,11 @@ test('guardian probe helpers are not granted to public, anon, or authenticated',
   assert.match(probes, /revoke all on function private\.is_fully_consented_guardian\(uuid\) from public, anon, authenticated/);
 });
 
-test('staff helper source requires active profile and unexpired block', () => {
+test('staff helper requires active profile and uses only deployed profile fields', () => {
   assert.match(staff, /profile\.account_status = 'active'/);
-  assert.match(staff, /profile\.blocked_until is null or profile\.blocked_until < now\(\)/);
+  assert.doesNotMatch(staffSql, /blocked_until/);
   assert.match(staff, /set search_path = ''/);
+  assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
 });
 
 test('safety-ping visibility is self-contained for clean migration replay', () => {
