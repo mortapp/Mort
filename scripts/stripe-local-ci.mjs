@@ -84,22 +84,6 @@ export function isolatedConfig(projectId, ports) {
   };
 }
 
-export function safeCliDiagnostics(output) {
-  const scrub = (value) => value
-    .replace(/\u001b\[[0-9;]*m/g, "")
-    .replace(/\b(?:eyJ[A-Za-z0-9_-]{16,}\.)[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted-jwt]")
-    .replace(/\b(?:sk|pk)_(?:test|live)_[A-Za-z0-9]+\b/g, "[redacted-stripe-key]")
-    .replace(/\bwhsec_[A-Za-z0-9]+\b/g, "[redacted-webhook-secret]")
-    .replace(/\b(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
-    .replace(/\b(password|secret|token|key|api[_-]?key|service[_-]?role[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]")
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]");
-  const lines = String(output ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const relevant = lines.filter((line) =>
-    /\b(error|failed|failure|fatal|panic|invalid|unable|denied|not found|cannot|could not|timed out|timeout|refused|unhealthy|exited|exit code|port is already allocated)\b/i.test(line)
-  );
-  return relevant.slice(-12).map(scrub).map((line) => line.slice(0, 360)).join(" | ").slice(0, 2400);
-}
-
 function run(tool, args, env, inherit = false) {
   const result = spawnSync(tool, args, {
     cwd: root, env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
@@ -150,7 +134,7 @@ async function main() {
       const dest = join(workdir, "supabase");
       const stack = (command, ...args) =>
         run("supabase", [command, ...args, "--workdir", workdir], env);
-      let started = false;
+      let attemptedStart = false;
       try {
         // Copy only CLI inputs. Never copy local link metadata or recovery archives.
         for (const name of ["config.toml", "functions", "migrations", "seed.sql"]) {
@@ -164,6 +148,7 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
+        attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start");
         if (start.status !== 0) {
@@ -172,11 +157,9 @@ async function main() {
             console.log("[stripe-local-ci] Bind collision during Docker startup; retrying in a new project on new ports.");
             continue;
           }
-          // Only emit allowlisted failure lines after removing credentials and PII.
-          const diagnostic = safeCliDiagnostics(output);
-          throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.${diagnostic ? ` Diagnostic: ${diagnostic}` : ""}`);
+          // Do not echo CLI output, which can contain connection credentials.
+          throw new Error(`Isolated Supabase start failed (${start.status ?? start.signal})${/address already in use/i.test(output) ? ": bind collision" : ""}.`);
         }
-        started = true;
         const reset = stack("db", "reset", "--local");
         if (reset.status !== 0) throw new Error(`Isolated local DB reset failed (${reset.status ?? reset.signal}).`);
         const migrations = stack("migration", "list", "--local");
@@ -194,7 +177,7 @@ async function main() {
         return;
       } finally {
         try {
-          if (started) {
+          if (attemptedStart) {
             const stop = stack("stop", "--no-backup");
             if (stop.status !== 0) throw new Error(`Could not stop isolated Supabase project ${id}; aborting.`);
             console.log(`[stripe-local-ci] Stopped isolated project ${id}.`);
