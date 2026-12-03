@@ -307,6 +307,8 @@ jobs:
         with:
           version: 2.122.1
       - run: pnpm install --frozen-lockfile
+      - name: Verify disaster-recovery target binding
+        run: node --test scripts/dr/dr-target.test.mjs
       - name: Backup -> destroy -> restore -> verify
         env:
           DR_DRILL_OUT: ${{ runner.temp }}/dr-drill
