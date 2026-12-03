@@ -381,13 +381,33 @@ with check (
   )
 );
 
-drop policy if exists account_deletion_select_self on public.account_deletion_requests;
-drop policy if exists account_deletion_select_staff on public.account_deletion_requests;
-create policy account_deletion_select_self_or_staff
-on public.account_deletion_requests
-for select
-to authenticated
-using (
-  (select auth.uid()) = user_id
-  or (select private.has_staff_role(array['admin'::public.mort_role, 'moderator'::public.mort_role]))
-);
+do $migration$
+begin
+  -- The 2026-11-16 production replica snapshot predates this table. Apply the
+  -- consolidation when present in the live schema; skip it on older baselines.
+  if to_regclass('public.account_deletion_requests') is not null
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public'
+         and table_name = 'account_deletion_requests'
+         and column_name = 'user_id'
+     ) then
+    execute $policy$
+      drop policy if exists account_deletion_select_self on public.account_deletion_requests
+    $policy$;
+    execute $policy$
+      drop policy if exists account_deletion_select_staff on public.account_deletion_requests
+    $policy$;
+    execute $policy$
+      create policy account_deletion_select_self_or_staff
+      on public.account_deletion_requests
+      for select
+      to authenticated
+      using (
+        (select auth.uid()) = user_id
+        or (select private.has_staff_role(array['admin'::public.mort_role, 'moderator'::public.mort_role]))
+      )
+    $policy$;
+  end if;
+end
+$migration$;
