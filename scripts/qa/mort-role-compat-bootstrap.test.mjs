@@ -34,6 +34,10 @@ const teamReview = readFileSync(
   new URL("../../supabase/migrations/20261115004000_add_team_hustle_staff_review.sql", import.meta.url),
   "utf8",
 );
+const earlyStaffHelper = readFileSync(
+  new URL("../../supabase/migrations/20261031235900_bootstrap_active_staff_role_helper.sql", import.meta.url),
+  "utf8",
+);
 
 test("production role enum is bootstrapped before identity migrations without altering profiles.role", () => {
   assert.match(bootstrap, /to_regtype\('public\.mort_role'\) is null/i);
@@ -76,4 +80,15 @@ test("guardian migrations compare profile enums through text and keep typed staf
   assert.match(guardianApproval, /p\.role::text = 'teen'/i);
   assert.match(guardianApproval, /private\.current_role\(\) <> 'adult'::public\.mort_role/i);
   assert.match(teamReview, /p\.role::text::public\.mort_role, p\.date_of_birth into v_role, v_dob/i);
+});
+
+
+test("active staff helper exists before the first November policy and is idempotent later", () => {
+  assert.match(earlyStaffHelper, /create table if not exists private\.user_roles/i);
+  assert.match(earlyStaffHelper, /create or replace function private\.has_staff_role\(required_roles public\.mort_role\[\]\)/i);
+  assert.match(earlyStaffHelper, /security definer\s+set search_path = ''/i);
+  assert.match(earlyStaffHelper, /where ur\.user_id = \(select auth\.uid\(\)\)/i);
+  assert.doesNotMatch(earlyStaffHelper, /insert into private\.user_roles/i);
+  assert.match(laterHelper, /create table if not exists private\.user_roles/i);
+  assert.match(laterHelper, /create or replace function private\.has_staff_role/i);
 });
