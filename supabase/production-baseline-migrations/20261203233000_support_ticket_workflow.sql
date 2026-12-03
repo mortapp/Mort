@@ -113,6 +113,10 @@ begin
     return jsonb_build_object('ok', false, 'code', 'description_invalid');
   end if;
 
+  -- Serialize per-account ticket creation so concurrent requests cannot
+  -- bypass the five-ticket rolling 24-hour limit.
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text, 0));
+
   select count(*)::integer
     into v_recent_count
     from public.support_tickets t
