@@ -233,6 +233,17 @@ jobs:
       - run: node scripts/validate-public-legal-site.mjs
 
 
+  ios-release-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Test signed iOS artifact release policy
+        run: python -m unittest scripts/qa/test_ios_release_policy.py
+
   stripe-security-freeze:
     runs-on: ubuntu-latest
     timeout-minutes: 30
