@@ -47,7 +47,10 @@ void main() {
       'lib/features/onboarding/transportation_screen.dart',
     ).readAsStringSync();
 
-    expect(repository, contains("'save_my_transportation_preferences'"));
+    expect(
+      repository,
+      contains("'save_my_transportation_preferences'"),
+    );
     expect(repository, contains('requireUserId();'));
     expect(repository, isNot(contains('p_user_id')));
     expect(repository, contains('throw _legacyOnboardingUnavailable'));
