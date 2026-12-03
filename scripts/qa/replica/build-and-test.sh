@@ -36,6 +36,8 @@ echo "== MORT triggers on auth.users";         psqlf "$REC/auth-triggers-2026-11
 echo "== catalog fingerprint vs production"
 docker cp "$ROOT/scripts/qa/replica/fingerprint.sql" "$DB:/tmp/fp.sql"
 docker exec "$DB" psql -U postgres -At -F' ' -f /tmp/fp.sql >"$OUT/replica-fingerprint.txt"
+docker cp "$ROOT/scripts/qa/replica/function-manifest.sql" "$DB:/tmp/function-manifest.sql"
+docker exec "$DB" psql -U postgres -At -f /tmp/function-manifest.sql >"$OUT/function-manifest.txt"
 if ! diff -u "$ROOT/scripts/qa/replica/production-fingerprint-2026-11-16.txt" "$OUT/replica-fingerprint.txt"; then
   echo "Replica does not match the recorded production fingerprint"; exit 1
 fi
