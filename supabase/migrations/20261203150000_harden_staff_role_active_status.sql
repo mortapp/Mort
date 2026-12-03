@@ -19,7 +19,7 @@ as $$
     join public.profiles profile on profile.id = ur.user_id
     where (select auth.uid()) is not null
       and ur.user_id = (select auth.uid())
-      and ur.role = any(required_roles)
+      and ur.role::text = any(required_roles::text[])
       and profile.account_status = 'active'
   );
 $$;
