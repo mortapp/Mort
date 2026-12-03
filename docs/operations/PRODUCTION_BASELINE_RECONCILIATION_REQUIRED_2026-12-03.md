@@ -45,11 +45,13 @@ The three 2026-12-03 migrations are separately recorded in `APPLIED_PRODUCTION_M
 
 ## Current CI observations
 
-- Production-replica acceptance produced a local fingerprint with 163 functions versus 164 in the recorded baseline. The aggregate function hash is identical; other reported object counts/hashes match. Do not change the baseline count until the function manifest explains the discrepancy.
-- The clean backup/restore replay currently reports `type "public.mort_role" does not exist` while applying `20261031224305_fix_onboarding_account_user_id_ambiguity.sql`. The checked-in migration source now uses `public.user_role`; a checkout/source diagnostic is required to establish why the runner's SQL error still names `public.mort_role`.
-- The Stripe local-regression job's Supabase startup failure was truncated before the actionable tail. `safeCliDiagnostics` has been changed to retain the trailing 20,000 characters; the next run must capture the actual failure before a code fix is claimed.
-- The Flutter authoritative job identified formatter drift in `flutter_mort/test/transportation_preferences_test.dart`. The exact Dart formatter output was captured from CI and must be applied before the Flutter test/analyze results can count as passes.
-- The 2026-12-03 source migrations for verification intake, report review, support tickets, and receipt lookup are not applied to production.
+- Production-replica acceptance produced a local fingerprint with 163 functions versus 164 in the recorded baseline. The aggregate function hash is identical; other reported object counts/hashes match. A deterministic function manifest is now emitted and uploaded with the replica artifact before the parity check. Do not change the baseline count until the missing or differently represented routine is identified.
+- The clean replay first exposed a role-enum ordering problem. A new `20260730105959_mort_role_compat_enum_bootstrap.sql` now creates the production compatibility enum before the later identity migrations; the later enum migration is idempotent, onboarding role assignment is derived from `profiles.role`, and staff/team-hustle comparisons explicitly normalize through text. No profile role column was renamed or retyped.
+- The next replay exposed a base-schema DOB naming difference: the original app schema stores `profiles.dob`, while the later production contract expects `profiles.date_of_birth`. A compatibility migration at `20261031232000` adds and synchronizes the canonical column without dropping `dob`. Its trigger is ordered before age enforcement, and the age guard now covers updates to either name and compares roles across enum representations. The exact-head replay must still confirm this chain end to end.
+- The Stripe startup diagnostic now retains the final 20,000 characters so the actionable CLI failure is preserved. Stripe provider E2E and hosted provider checks remain intentionally skipped without provider credentials/approval.
+- Flutter contract tests were updated to reflect the active caller-bound v2/RPC paths instead of obsolete placeholder throws. The latest CI run flagged formatter drift in two modified tests; the exact Dart 3.47.2 formatting was captured and applied. The next exact-head run must complete format, analyze, and all tests before they count as passes.
+- Website validation passed on its latest completed code head. The Vercel preview had previously been rate-limited by the provider; that is not evidence of a successful preview deployment.
+- The 2026-12-03 verification-intake, safety-report review, and receipt-wrapper migrations remain source-only and are not applied to production. The minimal duplicate support-ticket migration was removed. The canonical support schema and RPC source chain must be reconciled separately; the narrow `support_internal_authorize()` probe does not provision that schema.
 
 ## Remediation sources queued for approval
 
@@ -57,10 +59,10 @@ The following sources are in `PENDING_PRODUCTION_APPROVAL.txt`; none has been ap
 
 - **Verification intake** — adds `verification_intake_approved boolean not null default false`. The effective readiness status, RPC gate, and restrictive Storage insert policy all require this second approval bit, so the legacy `real_document_collection=true` value cannot independently reopen intake after the migration is applied.
 - **Safety reports** — adds a staff-only audited RPC. The public wrapper is `SECURITY INVOKER`; the private mutation checks active admin/moderator authorization and writes the audit event in the same transaction.
-- **Support tickets** — adds owner-scoped tickets, staff-only internal notes, read-only client table grants, caller-bound RPCs, a per-account rate limit, and staff audit events. Attachments are intentionally unsupported.
+- **Support authorization probe** — grants only the narrow service-role-only `support_internal_authorize()` admission check. It does not provision support tables, ticket RPCs, the chatbot schema, or evidence storage; it is not sufficient to enable support.
 - **Account-deletion receipt lookup** — moves the `SECURITY DEFINER` implementation into the non-PostgREST `receipt_api` schema and keeps a narrow public `SECURITY INVOKER` wrapper.
 
-The website server-side flags `MORT_ADMIN_REPORT_REVIEW_ENABLED` and `MORT_SUPPORT_TICKETS_ENABLED` default to false. They must remain unset/false until their matching migrations are applied and independently verified.
+The website report-review flag `MORT_ADMIN_REPORT_REVIEW_ENABLED` defaults to false and must stay disabled until its RPC migration is applied and verified. The website support inbox uses an email fallback and performs no ticket-table queries. The existing Edge Function service has a server-only `SUPPORT_SCHEMA_READY` gate; keep it unset/false until the canonical support schema and RPCs have been restored and validated.
 
 ## Safe resolution
 
