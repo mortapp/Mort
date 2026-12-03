@@ -83,3 +83,31 @@ test('trusted-contact FK index is conditional on the table and column existing',
     'no unconditional trusted-contact index may remain',
   );
 });
+
+
+test('replica parity restores the complete Guardian eligibility helper surface', () => {
+  assert.match(helper, /create or replace function private\.is_eligible_guardian_of\(p_guardian uuid, p_teen uuid\)/);
+  assert.match(helper, /create or replace function private\.teen_blocked_pending_guardian\(p_teen uuid\)/);
+  assert.match(helper, /private\.guardian_reconsent_required/);
+  assert.match(helper, /revoke all on function private\.teen_blocked_pending_guardian\(uuid\)/);
+});
+
+test('Guardian unlink uses an unambiguous notification alias', () => {
+  const unlink = guardian.match(
+    /create or replace function public\.unlink_guardian\(p_link_id uuid\)[\s\S]*?\$fn\$;/,
+  );
+  assert.ok(unlink, 'unlink_guardian must be present');
+  assert.match(unlink[0], /update public\.notifications as notification/);
+  assert.match(unlink[0], /notification\.user_id = guardian_id/);
+  assert.match(unlink[0], /notification\.notification_type = 'safety_ping'/);
+  assert.doesNotMatch(unlink[0], /where user_id = guardian_id/);
+});
+
+test('replica acceptance exercises supported profile and Guardian interfaces', () => {
+  const journeys = fs.readFileSync(path.join(root, 'scripts/qa/replica/journeys.mjs'), 'utf8');
+  const authz = fs.readFileSync(path.join(root, 'scripts/qa/replica/authz.mjs'), 'utf8');
+  assert.match(journeys, /select id, role::text as role, account_status::text as account_status from public\.profiles/);
+  assert.match(authz, /get_linked_teen_profile_v1/);
+  assert.match(authz, /active moderator can read another user profile through staff RLS/);
+  assert.match(authz, /suspended moderator cannot read another user profile through staff RLS/);
+});
