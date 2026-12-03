@@ -228,6 +228,34 @@ for (const actor of ['teen_b', 'adult_b']) {
    record('P5-staff', 'staff helper grants preserve authenticated RLS execution and deny anon', acl.anon_execute === false && acl.authenticated_execute === true, acl);
  }
 
+
+ // A suspended staff profile must lose staff-only RLS and RPC access even
+ // while its JWT remains valid. This is an isolated local-replica mutation.
+ {
+   const { rows: [before] } = await db.query(
+     'select account_status from public.profiles where id=$1',
+     [A.moderator.id],
+   );
+   await db.query(
+     "update public.profiles set account_status='suspended' where id=$1",
+     [A.moderator.id],
+   );
+   try {
+     const profileRead = await A.moderator.client
+       .from('profiles').select('id').eq('id', A.teen_a.id);
+     record('P5-staff', 'suspended moderator cannot read another user profile through staff RLS',
+       emptyOrDenied(profileRead), profileRead.error?.message ?? `${profileRead.data?.length ?? 0} rows`);
+     const review = await rpc(A.moderator.client, 'mort_record_staff_document_review', {
+       p_case_id: randomUUID(), p_decision: 'verified',
+     });
+     record('P5-staff', 'suspended moderator cannot perform document review',
+       denied(review), review.data?.code ?? review.error?.message);
+   } finally {
+     await db.query('update public.profiles set account_status=$2 where id=$1',
+       [A.moderator.id, before.account_status]);
+   }
+ }
+
 // Moderator vs admin.
 {
   const m = A.moderator.client;
