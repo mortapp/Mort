@@ -93,7 +93,7 @@ $$;
 
 -- Staff role grants are operator-managed in production; the table carries
 -- admin/moderator rows and a check constraint matching production exactly.
-create table private.user_roles (
+create table if not exists private.user_roles (
   user_id uuid not null,
   role public.mort_role not null,
   granted_by uuid,
@@ -113,7 +113,7 @@ create table private.mort_job_mutation_requests (
   created_at timestamptz default now() not null
 );
 
-create function private.has_staff_role(required_roles public.mort_role[]) returns boolean
+create or replace function private.has_staff_role(required_roles public.mort_role[]) returns boolean
   language sql
   stable
   security definer
