@@ -7,7 +7,8 @@ const migrationPath = fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/20261203240000_account_deletion_receipt_invoker_wrapper.sql',
   import.meta.url,
 ));
-// Keep the public RPC invoker-only; the private receipt implementation stays outside PostgREST.\nconst migration = readFileSync(migrationPath, 'utf8');
+// Keep the public RPC invoker-only; the private receipt implementation stays outside PostgREST.
+const migration = readFileSync(migrationPath, 'utf8');
 
 test('public receipt lookup is an invoker-only wrapper', () => {
   assert.match(migration, /create or replace function public\.get_account_deletion_receipt_status\(p_receipt text\)/i);
