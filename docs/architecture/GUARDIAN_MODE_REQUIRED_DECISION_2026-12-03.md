@@ -1,35 +1,24 @@
-# MORT Guardian Mode — Required Product Policy
+# Proposed Guardian Mode Policy Change — Not Approved
 
-**Decision:** Guardian Mode is required for every teen account using MORT. It is not an optional feature or an optional onboarding choice.
+**Status: NOT APPROVED. Do not implement or treat this proposal as the product policy.**
 
-## Required access rule
+The mandatory-Guardian proposal in this document is not an approved MORT product decision. It conflicts with the currently deployed and approved product policy: Guardian Mode is optional, teen-controlled, mutually consented, and unlinkable under the existing guardian-link lifecycle.
 
-- A teen must complete a mutually accepted Guardian Mode connection with an eligible adult guardian before the teen account can become marketplace-active.
-- A teen without an active eligible guardian connection may access only the restricted guardian-setup, account-security, support, and legally required privacy/account-management paths. They may not browse or apply to gigs, message marketplace participants, accept/start/complete gigs, or access payout-related marketplace actions.
-- The teen and guardian must each explicitly accept the connection. A skipped invite, expired invite, rejected invite, revoked connection, ineligible guardian, or missing consent does not satisfy the requirement.
-- Unlinking or revoking the required connection returns the teen to the guardian-required restricted state. It must not silently leave the teen marketplace-active.
-- Server-side authorization is authoritative. Hiding buttons or routing away in a client is not enforcement.
-- Existing teen accounts without an active eligible connection must be placed into a restricted remediation state before public marketplace access.
+The production migration `20261203142405_guardian_optionality_unlink_legacy_consent` was applied on December 3, 2026 to restore optional Guardian Mode behavior. The consolidated implementation must preserve that contract.
 
-## Guardian access boundaries
+## Current approved policy
 
-Required enrollment does not grant unrestricted surveillance. Guardian access remains least-privilege and purpose-limited. It does not automatically expose private messages, Support conversations, report evidence, exact location, identity documents, payout credentials, or staff/admin tools. All reads and notifications remain authorized, audited, and privacy-scoped.
+- Guardian Mode is optional by default and is a support relationship, not a requirement for ordinary teen marketplace access.
+- Linking requires explicit invitation and acceptance, with eligibility and consent enforced server-side.
+- A teen may unlink the guardian relationship; guardian-imposed restrictions are cleared only when appropriate, and staff restrictions are preserved.
+- Per-job guardian approval is a separate, job-specific requirement. It must not be inferred from the existence or absence of a Guardian Mode link.
+- Guardian visibility remains least-privilege and purpose-limited; it does not expose private messages, exact location, identity documents, payout credentials, or staff/admin data.
+- Guardian Mode is not Stripe's legal representative, account owner, payout owner, or connected-account authority.
 
-## Per-gig approval is a separate control
+## Reconsideration requirements
 
-A required Guardian Mode connection does **not** mean a guardian must approve every gig by default. A separate job/application approval requirement may be applied where the job policy, risk classification, jurisdiction, or legal review requires it. The teen's required guardian link and any per-gig approval are separate server-side predicates.
+A future mandatory-link proposal requires an explicit product-owner decision, documented legal review of guardian eligibility/consent/age-out/jurisdiction requirements, updated privacy and safety analysis, a migration/remediation plan for existing teen accounts, and server/client acceptance criteria. None of those approvals is represented by this document.
 
-## Eligibility, age-out, and recovery
+## Implementation boundary
 
-- Guardian eligibility and account status must be rechecked server-side when the link is created, accepted, used for access, and changed.
-- If a link becomes invalid, revoked, or loses required consent, marketplace access fails closed until a new eligible guardian link is active.
-- At the applicable age-out threshold (currently designed around age 18), guardian access must stop according to the reviewed age-transition policy; the teen's post-age-out account transition must not be blocked by an obsolete guardian requirement.
-- Account recovery, guardian replacement, abuse reports, disputes, and staff overrides require audited, least-privilege workflows. Staff must not silently fabricate consent.
-
-## Stripe separation
-
-MORT Guardian Mode is a MORT safety/access relationship. It is not proof that Stripe accepts the guardian as a connected-account representative, payout owner, or legally authorized signer. Stripe's own written approval and onboarding flow remain separate.
-
-## Launch gate
-
-General release is blocked until the required-link rule is enforced consistently in Supabase RPCs/RLS/Edge Functions, Flutter, web, and QA; legacy skip/unlink paths are closed; and legal counsel approves the guardian eligibility, consent, age-out, and launch-jurisdiction model.
+No mandatory-Guardian enforcement is authorized by this proposal. Keep the existing optional-consent behavior and its production regression coverage.
