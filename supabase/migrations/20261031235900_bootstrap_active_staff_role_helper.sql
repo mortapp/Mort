@@ -1,0 +1,36 @@
+-- Install the exact production active-staff role helper before the
+-- 20261101 marketplace/guardian RLS migrations that depend on it.
+-- The staff role table is operator-managed and intentionally unseeded.
+
+begin;
+
+create schema if not exists private;
+
+create table if not exists private.user_roles (
+  user_id uuid not null,
+  role public.mort_role not null,
+  granted_by uuid,
+  granted_at timestamptz not null default now(),
+  constraint user_roles_role_check
+    check (role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role]))
+);
+
+create or replace function private.has_staff_role(required_roles public.mort_role[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from private.user_roles ur
+    where ur.user_id = (select auth.uid())
+      and ur.role = any(required_roles)
+  );
+$function$;
+
+comment on function private.has_staff_role(public.mort_role[]) is
+  'Returns whether the authenticated caller holds one of the operator-managed staff roles. No client-supplied subject ID is accepted.';
+
+commit;
