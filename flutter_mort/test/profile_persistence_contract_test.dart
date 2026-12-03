@@ -47,7 +47,10 @@ void main() {
       expect(source, contains('saveTransportationPreferences({'));
       expect(source, contains("client.rpc(\n      'update_my_profile'"));
       expect(source, contains('if (result[\'ok\'] != true)'));
-      expect(source, contains('MortCodedError(code, _profileErrorMessage(code))'));
+      expect(
+        source,
+        contains('MortCodedError(code, _profileErrorMessage(code))'),
+      );
       expect(source, isNot(contains(".from('profiles').update")));
       expect(source, isNot(contains(".from('profiles').upsert")));
       expect(source, contains("result['ok'] != true"));
