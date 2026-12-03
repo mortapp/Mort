@@ -87,6 +87,10 @@ test("active staff helper exists before the first November policy and is idempot
   assert.match(earlyStaffHelper, /create table if not exists private\.user_roles/i);
   assert.match(earlyStaffHelper, /create or replace function private\.has_staff_role\(required_roles public\.mort_role\[\]\)/i);
   assert.match(earlyStaffHelper, /create or replace function private\.is_active_user\(\)/i);
+  assert.match(earlyStaffHelper, /revoke all on schema private from public, anon, authenticated, service_role/i);
+  assert.match(earlyStaffHelper, /revoke all on table private\.user_roles from public, anon, authenticated, service_role/i);
+  assert.match(earlyStaffHelper, /revoke all on function private\.is_active_user\(\) from public, anon, authenticated, service_role/i);
+  assert.match(earlyStaffHelper, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon, authenticated, service_role/i);
   assert.match(earlyStaffHelper, /grant usage on schema private to authenticated, service_role/i);
   assert.match(earlyStaffHelper, /grant execute on function private\.is_active_user\(\) to authenticated/i);
   assert.match(earlyStaffHelper, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/i);
