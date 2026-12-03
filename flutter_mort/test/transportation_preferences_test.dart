@@ -38,7 +38,7 @@ void main() {
     expect(migration, isNot(contains('add column if not exists address')));
   });
 
-  test('legacy transportation route fails closed against the live backend', () {
+  test('legacy transportation route is blocked while the retained settings RPC stays caller-bound', () {
     final repository = File(
       'lib/data/repositories/profile_repository.dart',
     ).readAsStringSync();
@@ -47,7 +47,9 @@ void main() {
       'lib/features/onboarding/transportation_screen.dart',
     ).readAsStringSync();
 
-    expect(repository, isNot(contains("'save_my_transportation_preferences'")));
+    expect(repository, contains("'save_my_transportation_preferences'"));
+    expect(repository, contains('requireUserId();'));
+    expect(repository, isNot(contains('p_user_id')));
     expect(repository, contains('throw _legacyOnboardingUnavailable'));
     expect(router, contains("'/onboarding/transportation'"));
     expect(router, contains('legacyOnboardingPaths'));
