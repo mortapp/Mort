@@ -144,11 +144,19 @@ test('production Guardian profile access is limited to the scoped RPC', () => {
 });
 
 test('Guardian Mode stays optional; approval is scoped to individual jobs', () => {
+  const guardianUi = fs.readFileSync(
+    path.join(root, 'flutter_mort/lib/features/guardian/guardian_mode_screens.dart'),
+    'utf8',
+  );
   assert.match(guardianPolicy, /Status: NOT APPROVED/);
   assert.match(guardianPolicy, /Guardian Mode is optional by default/);
   assert.match(guardianPolicy, /not a requirement for ordinary teen marketplace access/);
   assert.match(guardianPolicy, /Per-job guardian approval is a separate, job-specific requirement/);
+  assert.match(guardianUi, /Guardian Mode is optional\. Skipping this will not prevent you from browsing or applying for jobs/);
+  assert.match(guardianUi, /Guardian Mode unlinked\. Your account remains active/);
   assert.match(jobApproval, /elsif v_job\.requires_guardian_approval and not v_guardian_linked then/);
   assert.match(jobApproval, /if v_job\.requires_guardian_approval and not exists/);
   assert.match(guardian, /create or replace function public\.unlink_guardian\(p_link_id uuid\)/);
+  assert.match(guardian, /set guardian_setup_status = 'not_started'/);
+  assert.doesNotMatch(guardian, /set account_status = 'suspended'/);
 });
