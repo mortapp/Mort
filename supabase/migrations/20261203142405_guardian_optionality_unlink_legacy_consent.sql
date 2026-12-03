@@ -218,11 +218,14 @@ begin
     raise exception 'Adult identity verification must be completed';
   end if;
 
-  select p.date_of_birth into v_date_of_birth
+  select coalesce(
+           nullif(to_jsonb(p)->>'date_of_birth', '')::date,
+           nullif(to_jsonb(p)->>'dob', '')::date
+         ) into v_date_of_birth
   from public.profiles p
   where p.id = v_app.applicant_id
     and p.role::text = 'teen'
-    and p.account_status = 'active';
+    and p.account_status::text = 'active';
   if not found or v_date_of_birth is null then
     raise exception 'Teen age verification must be current';
   end if;
@@ -246,17 +249,40 @@ begin
        or not exists (
          select 1
          from public.guardian_links gl
-         join public.profiles guardian_profile on guardian_profile.id = gl.guardian_user_id
-         join auth.users guardian_auth on guardian_auth.id = gl.guardian_user_id
-         where gl.teen_user_id = v_app.applicant_id
-           and gl.status = 'active'
-           and gl.teen_consent_at is not null
-           and gl.guardian_consent_at is not null
-           and (v_app.guardian_id is null or gl.guardian_user_id = v_app.guardian_id)
-           and guardian_profile.role::text = 'guardian'
-           and guardian_profile.account_status = 'active'
-           and guardian_profile.date_of_birth is not null
-           and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+         join public.profiles guardian_profile
+           on guardian_profile.id = coalesce(
+             private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+             private.try_uuid(to_jsonb(gl)->>'guardian_id')
+           )
+         join auth.users guardian_auth on guardian_auth.id = guardian_profile.id
+         where coalesce(
+                 private.try_uuid(to_jsonb(gl)->>'teen_user_id'),
+                 private.try_uuid(to_jsonb(gl)->>'teen_id')
+               ) = v_app.applicant_id
+           and to_jsonb(gl)->>'status' = 'active'
+           -- Old schemas without explicit mutual-consent timestamps fail closed.
+           and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+           and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
+           and (
+             v_app.guardian_id is null
+             or coalesce(
+               private.try_uuid(to_jsonb(gl)->>'guardian_user_id'),
+               private.try_uuid(to_jsonb(gl)->>'guardian_id')
+             ) = v_app.guardian_id
+           )
+           and to_jsonb(guardian_profile)->>'role' = 'guardian'
+           and to_jsonb(guardian_profile)->>'account_status' = 'active'
+           and coalesce(
+             nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+             nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+           ) is not null
+           and extract(year from age(
+             current_date,
+             coalesce(
+               nullif(to_jsonb(guardian_profile)->>'date_of_birth', '')::date,
+               nullif(to_jsonb(guardian_profile)->>'dob', '')::date
+             )
+           )) >= 18
            and guardian_auth.email_confirmed_at is not null
        )
      ) then
