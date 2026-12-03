@@ -45,6 +45,15 @@ The pending baseline source `20261122154000_support_internal_auth_probe.sql` onl
 7. Apply the reviewed migration set using the standard production release process; verify catalog fingerprints and all RPC grants.
 8. Only then set the protected Edge Function secret `SUPPORT_SCHEMA_READY=true` and redeploy the affected support Edge Functions. Run synthetic smoke tests and verify a user can obtain a human-support fallback.
 
+## Website production drift
+
+Read-only inspection of the website repository's deployed `main` source also found:
+
+- `app/app/support/page.tsx` queries `public.support_tickets` for the requester history.
+- `app/app/admin/page.tsx` queries `public.support_tickets` for the admin queue.
+
+Both queries target tables absent from the live production database. They therefore fail against the current production schema. Website integration PR #48 removes these unsupported queries and displays the `support@mortapp.org` / Safety Center fallback, but that branch has not been merged or deployed. Do not commit the fallback directly to `main` while the production release freeze remains in force.
+
 ## Current product behavior
 
 The website integration PR was changed to show `support@mortapp.org` and Safety Center guidance, with no support-table queries or mutations. The unsafe parallel ticket migration was removed from the consolidated mobile PR and is no longer queued for production approval.
