@@ -5,21 +5,19 @@ import path from 'node:path';
 
 const migrationPath = path.resolve(
   import.meta.dirname,
-  '../../supabase/migrations/20261203150000_harden_staff_role_active_status.sql',
+  '../../supabase/production-baseline-migrations/20261203150000_harden_staff_role_active_status.sql',
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
 
-function hasStaffRole({ uid, profile, assignedRoles, requiredRoles, now = new Date('2026-12-03T18:00:00Z') }) {
+function hasStaffRole({ uid, profile, assignedRoles, requiredRoles }) {
   if (!uid || !profile || profile.id !== uid) return false;
   if (profile.account_status !== 'active') return false;
-  if (profile.blocked_until && new Date(profile.blocked_until) >= now) return false;
   return assignedRoles.some((role) => requiredRoles.includes(role));
 }
 
 const activeStaff = {
   id: 'staff-1',
   account_status: 'active',
-  blocked_until: null,
 };
 
 for (const [name, input, expected] of [
@@ -29,10 +27,6 @@ for (const [name, input, expected] of [
     { uid: 'staff-1', profile: { ...activeStaff, account_status: 'suspended' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
   ['inactive staff',
     { uid: 'staff-1', profile: { ...activeStaff, account_status: 'inactive' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
-  ['currently blocked staff',
-    { uid: 'staff-1', profile: { ...activeStaff, blocked_until: '2026-12-03T19:00:00Z' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
-  ['expired block remains eligible',
-    { uid: 'staff-1', profile: { ...activeStaff, blocked_until: '2026-12-03T17:00:00Z' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, true],
   ['revoked role',
     { uid: 'staff-1', profile: activeStaff, assignedRoles: [], requiredRoles: ['moderator'] }, false],
   ['role changed away from requested role',
@@ -47,7 +41,7 @@ for (const [name, input, expected] of [
   });
 }
 
-test('migration joins profile state and checks active/unblocked status', () => {
+test('migration joins the hosted profile schema and requires active status', () => {
   assert.match(migration, /join public\.profiles profile on profile\.id = ur\.user_id/);
   assert.match(migration, /\(select auth\.uid\(\)\) is not null/);
   assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
