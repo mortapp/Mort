@@ -42,3 +42,14 @@ test("assignment table restores production RLS, uniqueness, participant reads, a
   assert.match(migration, /grant all on table public\.job_assignments to service_role/i);
   assert.match(migration, /teen_user_id = \(select auth\.uid\(\)\)[\s\S]*?adult_user_id = \(select auth\.uid\(\)\)/i);
 });
+
+
+test("staff assignment reads are restored only after the active staff helper exists", () => {
+  const staffPolicy = readFileSync(
+    new URL("../../supabase/migrations/20261114169901_job_assignments_staff_read_policy.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(staffPolicy, /private\.has_staff_role\(\s*array\['admin', 'moderator'\]::public\.mort_role\[\]\s*\)/i);
+  assert.match(staffPolicy, /drop policy if exists assignments_select_parties/i);
+  assert.match(staffPolicy, /create policy assignments_select_parties/i);
+});
