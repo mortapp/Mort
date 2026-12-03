@@ -36,3 +36,17 @@ test('staff helper requires active profile and uses only deployed profile fields
   assert.match(staff, /set search_path = ''/);
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
 });
+
+test('safety-ping visibility is self-contained for clean migration replay', () => {
+  const match = guardian.match(
+    /create or replace function private\.safety_ping_still_visible[\s\S]*?\$fn\$;/,
+  );
+  assert.ok(match, 'safety-ping visibility function must exist in the Guardian migration');
+  assert.match(match[0], /from public\.guardian_links gl/);
+  assert.match(match[0], /join public\.profiles guardian_profile/);
+  assert.match(match[0], /join auth\.users guardian_auth/);
+  assert.match(match[0], /guardian_profile\.account_status = 'active'/);
+  assert.match(match[0], /guardian_auth\.email_confirmed_at is not null/);
+  assert.doesNotMatch(match[0], /private\.is_eligible_guardian_of/,
+    'migration must not call a helper created only by a later migration');
+});
