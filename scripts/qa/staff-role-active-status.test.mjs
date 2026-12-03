@@ -8,6 +8,7 @@ const migrationPath = path.resolve(
   '../../supabase/migrations/20261203150000_harden_staff_role_active_status.sql',
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
+const executableSql = migration.replace(/^--.*$/gm, '');
 
 function hasStaffRole({ uid, profile, assignedRoles, requiredRoles }) {
   if (!uid || !profile || profile.id !== uid) return false;
@@ -46,7 +47,7 @@ test('migration uses fields present in the deployed profiles schema', () => {
   assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
   assert.match(migration, /ur\.role = any\(required_roles\)/);
   assert.match(migration, /profile\.account_status = 'active'/);
-  assert.doesNotMatch(migration, /blocked_until/);
+  assert.doesNotMatch(executableSql, /blocked_until/);
   assert.match(migration, /set search_path = ''/);
 });
 
