@@ -48,11 +48,9 @@ begin
   if v_kind = 'v' then
     execute 'revoke all on table public.user_blocks from public, anon, authenticated, service_role';
     execute 'grant select on table public.user_blocks to authenticated, service_role';
+    execute 'comment on view public.user_blocks is ''Generic-schema read-only compatibility view over blocks. Uses security_invoker so underlying participant RLS is preserved; production physical table is left untouched.''';
   end if;
 end;
 $compat$;
-
-comment on view public.user_blocks is
-  'Generic-schema read-only compatibility view over blocks. Uses security_invoker so underlying participant RLS is preserved; production physical table is left untouched.';
 
 commit;
