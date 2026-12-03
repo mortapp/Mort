@@ -42,10 +42,17 @@ test('the submission RPC requires the uploaded object to belong to the caller', 
   );
 });
 
-test('public release status reports effective readiness rather than the legacy flag', () => {
+test('public release and mobile runtime status report effective readiness', () => {
   assert.match(
     migration,
     /'real_document_collection',\s*\(control\.real_document_collection and control\.verification_intake_approved\)/i,
   );
   assert.match(migration, /'verification_intake_approved', control\.verification_intake_approved/i);
+  assert.match(migration, /create or replace function public\.get_runtime_feature_status\(\)/i);
+  assert.match(
+    migration,
+    /'real_document_collection',\s*\(release\.real_document_collection and release\.verification_intake_approved\)/i,
+  );
+  assert.match(migration, /'verification_intake_approved', release\.verification_intake_approved/i);
+  assert.match(migration, /security definer\s+set search_path = ''/i);
 });
