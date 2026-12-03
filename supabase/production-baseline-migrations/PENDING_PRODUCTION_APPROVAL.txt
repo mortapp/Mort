@@ -10,3 +10,4 @@
 20261122154000_support_internal_auth_probe.sql
 20261203150000_harden_staff_role_active_status.sql
 20261203230000_admin_safety_report_review_rpc.sql
+20261203233000_support_ticket_workflow.sql
