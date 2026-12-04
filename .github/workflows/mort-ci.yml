@@ -1,3 +1,4 @@
+# Production release gates: skipped/provider-unavailable jobs are not acceptance passes.
 name: MORT CI
 
 on:
