@@ -9,14 +9,16 @@ const migrationPath = path.resolve(
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const executableSql = migration.replace(/^--.*$/gm, '');
+const fixedNow = Date.parse('2026-12-03T12:00:00.000Z');
 
-function hasStaffRole({ uid, profile, assignedRoles, requiredRoles }) {
+function hasStaffRole({ uid, profile, assignedRoles, requiredRoles, now = fixedNow }) {
   if (!uid || !profile || profile.id !== uid) return false;
   if (profile.account_status !== 'active') return false;
+  if (profile.blocked_until && Date.parse(profile.blocked_until) >= now) return false;
   return assignedRoles.some((role) => requiredRoles.includes(role));
 }
 
-const activeStaff = { id: 'staff-1', account_status: 'active' };
+const activeStaff = { id: 'staff-1', account_status: 'active', blocked_until: null };
 
 for (const [name, input, expected] of [
   ['active staff with requested role',
@@ -27,6 +29,12 @@ for (const [name, input, expected] of [
     { uid: 'staff-1', profile: { ...activeStaff, account_status: 'closed' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
   ['pending staff',
     { uid: 'staff-1', profile: { ...activeStaff, account_status: 'pending' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
+  ['staff with an active temporary block',
+    { uid: 'staff-1', profile: { ...activeStaff, blocked_until: '2026-12-03T12:30:00.000Z' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
+  ['staff whose temporary block has expired',
+    { uid: 'staff-1', profile: { ...activeStaff, blocked_until: '2026-12-03T11:59:59.000Z' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, true],
+  ['staff blocked exactly through the current instant',
+    { uid: 'staff-1', profile: { ...activeStaff, blocked_until: '2026-12-03T12:00:00.000Z' }, assignedRoles: ['moderator'], requiredRoles: ['moderator'] }, false],
   ['revoked role',
     { uid: 'staff-1', profile: activeStaff, assignedRoles: [], requiredRoles: ['moderator'] }, false],
   ['role changed away from requested role',
@@ -41,18 +49,32 @@ for (const [name, input, expected] of [
   });
 }
 
-test('migration uses fields present in the deployed profiles schema', () => {
+test('migration safely adds nullable block-expiry metadata before using it', () => {
+  assert.match(
+    migration,
+    /alter table public\.profiles\s+add column if not exists blocked_until timestamptz/i,
+  );
+  assert.match(migration, /comment on column public\.profiles\.blocked_until/i);
+  assert.match(migration, /profile\.account_status = 'active'/);
+  assert.match(
+    executableSql,
+    /profile\.blocked_until is null\s+or profile\.blocked_until < now\(\)/i,
+  );
+});
+
+test('staff-role check is caller-bound, least-privilege, and uses a fixed search path', () => {
   assert.match(migration, /join public\.profiles profile on profile\.id = ur\.user_id/);
   assert.match(migration, /\(select auth\.uid\(\)\) is not null/);
   assert.match(migration, /ur\.user_id = \(select auth\.uid\(\)\)/);
-  assert.match(migration, /ur\.role::text = any\(required_roles::text\[\]\)/);
-  assert.match(migration, /profile\.account_status = 'active'/);
-  assert.doesNotMatch(executableSql, /blocked_until/);
+  assert.match(migration, /ur\.role = any\(required_roles\)/);
   assert.match(migration, /set search_path = ''/);
-});
-
-test('authenticated execute is preserved for caller-context RLS and Storage policies', () => {
-  assert.match(migration, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\) from public, anon/);
-  assert.match(migration, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
-  assert.doesNotMatch(migration, /from public, anon, authenticated/);
+  assert.match(
+    migration,
+    /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon, authenticated/i,
+  );
+  assert.match(
+    migration,
+    /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/i,
+  );
+  assert.doesNotMatch(migration, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to anon/i);
 });
