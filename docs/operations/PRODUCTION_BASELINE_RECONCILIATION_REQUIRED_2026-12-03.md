@@ -7,16 +7,16 @@
 - Authoritative production project: `jxbnrkasktbhtiujkhay`.
 - Current production migration ledger: **138 applied migrations**, latest `20261203202241_unify_team_hustle_marketplace_killswitch`.
 - The pinned production baseline dump is dated 2026-11-12, with a separate replay of the 2026-11-13 through 2026-11-15 ledger.
-- The live migration ledger contains 21 additional applied migrations dated 2026-11-24 through 2026-11-29 that are not represented as SQL files in the current GitHub repository or baseline replay list.
+- The live migration ledger contains 21 additional applied entries dated 2026-11-24 through 2026-11-29 that are not yet represented in the pinned baseline replay manifest. Timestamp/name matching is not sufficient to conclude that SQL source is absent: related SQL may exist under a different historical filename or timestamp. Their exact source-to-ledger mapping remains unverified.
 - The production release-control row currently reports `release_mode='production_public'`, `maintenance_mode=false`, `public_marketplace_enabled=true`, and `real_document_collection=true`. These values were read only; no production row was changed.
 - Supabase Auth leaked-password protection is currently disabled.
 - `public.get_account_deletion_receipt_status(text)` is currently executable by `anon` and `authenticated` and is `SECURITY DEFINER`. Its current implementation returns only receipt status after validating a 64-character token and expiry; a pending migration moves the implementation into a non-PostgREST schema behind an invoker-only public wrapper.
 - `public.submit_my_verification_evidence_v1(text,text)` does not independently check an operational approval gate, and the current verification-evidence Storage insert policy checks the caller's folder without checking a second approval bit.
 - The security advisor reports 81 authenticated-executable `SECURITY DEFINER` functions. This is an audit inventory, not proof that all 81 are vulnerable; each exposed RPC must retain explicit caller/staff authorization and a fixed search path. The private legal-holds table has RLS enabled with no policies, which is intentional deny-by-default behavior.
 
-## Missing applied migration versions
+## Unreconciled applied migration ledger entries
 
-The production ledger lists these post-baseline migrations that must be represented in a refreshed replica:
+The production ledger lists these 21 post-baseline entries. Each must be matched to its exact SQL source or accounted for by a verified schema-baseline export before the replica can be certified:
 
 - `20261124132645` — `enable_pg_net_for_deletion_scheduler_prerequisite`
 - `20261124132905` — `enable_pg_cron_for_deletion_scheduler_prerequisite`
@@ -41,11 +41,11 @@ The production ledger lists these post-baseline migrations that must be represen
 - `20261129212325` — `remove_broad_guardian_profile_select_and_redundant_rpc`
 
 The three 2026-12-03 migrations are separately recorded in `APPLIED_PRODUCTION_MIGRATIONS.txt`:
-`20261203142405`, `20261203143819`, and `20261203202241`. The helper reconstruction in that list only restores one function; it does **not** replace the missing 21 migrations.
+`20261203142405`, `20261203143819`, and `20261203202241`. The helper reconstruction in that list restores only one function; it does **not** account for these 21 later ledger entries.
 
 ## Current CI observations
 
-- Production-replica acceptance initially reported 163 functions versus 164 in the recorded fingerprint. The deterministic manifest contains 163 entries and its aggregate function hash matches the pinned baseline hash exactly; the other fingerprint categories also match. The recorded count was stale by one and is corrected to 163. This reconciles only the pinned 2026-11-16 catalog replay; it does not reconcile the 21 later production migrations still missing from source.
+- Production-replica acceptance initially reported 163 functions versus 164 in the recorded fingerprint. The deterministic manifest contains 163 entries and its aggregate function hash matches the pinned baseline hash exactly; the other fingerprint categories also match. The recorded count was stale by one and is corrected to 163. This reconciles only the pinned 2026-11-16 catalog replay; it does not reconcile the 21 later production ledger entries that are not yet represented in the pinned replay manifest.
 - The clean replay first exposed a role-enum ordering problem. A new `20260730105959_mort_role_compat_enum_bootstrap.sql` now creates the production compatibility enum before the later identity migrations; the later enum migration is idempotent, onboarding role assignment is derived from `profiles.role`, and staff/team-hustle comparisons explicitly normalize through text. No profile role column was renamed or retyped.
 - The first marketplace visibility policy then exposed three additional production enum dependencies: `mort_job_status`, `mort_verification_status`, and `mort_application_status`. The same early bootstrap now creates all three using the exact production label sequences; the marketplace policy compares job/verification status and generic profile-role columns through text so the generic `job_status`/`user_role` enums and production `mort_*` enums remain compatible without retyping data.
 - The marketplace visibility policy also referenced `public.verification_cases`, which is present in production but absent from the generic initial schema. A compatibility migration at `20261031234100_restore_verification_cases_metadata_compatibility.sql` restores the exact metadata column set, profile FKs, type/message constraints, indexes, FORCE RLS, owner/staff policies, and least-privilege grants. It seeds no rows, creates no evidence objects, and does not open document intake.
@@ -71,7 +71,7 @@ The website report-review flag `MORT_ADMIN_REPORT_REVIEW_ENABLED` defaults to fa
 
 ## Safe resolution
 
-1. Do not guess or fabricate the missing SQL.
+1. Do not guess or fabricate historical SQL, and do not treat a timestamp mismatch alone as proof that a source file is absent.
 2. Use a protected GitHub environment to generate a fresh schema-only export from the authoritative production project, including MORT customizations in `public`, `private`, and relevant Supabase-managed schemas.
 3. Preserve ACLs, RLS policies, triggers, functions, extensions, and scheduled-job definitions; do not export user rows or evidence contents.
 4. Encrypt the schema artifact before storing it as a GitHub artifact or repository snapshot.
