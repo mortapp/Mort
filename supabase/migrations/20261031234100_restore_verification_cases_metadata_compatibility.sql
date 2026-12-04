@@ -59,9 +59,22 @@ with check (
   and reviewed_at is null
 );
 
--- The recovery baseline contains private.user_roles but the generic
--- migration chain restores this helper later in 20261114169900. Create the
--- exact least-privilege helper before this early RLS policy references it.
+-- The helper migration is timestamped later in the historical chain, but
+-- this compatibility migration needs its authorization contract first.
+create schema if not exists private;
+
+create table if not exists private.user_roles (
+  user_id uuid not null,
+  role public.mort_role not null,
+  granted_by uuid,
+  granted_at timestamptz not null default now(),
+  constraint user_roles_role_check
+    check (role = any (array['admin'::public.mort_role, 'moderator'::public.mort_role]))
+);
+
+-- Create the exact least-privilege helper before this early RLS policy
+-- references it. The later baseline helper migration re-applies the same
+-- definition and does not broaden its permissions.
 create or replace function private.has_staff_role(required_roles public.mort_role[])
 returns boolean
 language sql
