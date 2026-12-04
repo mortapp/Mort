@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_mort/core/security/verification_intake_policy.dart';
 import 'package:flutter_mort/data/models/mission_pilot.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('canCollectVerificationDocuments', () {
