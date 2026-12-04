@@ -255,8 +255,14 @@ class MissionPilotRepository extends RepositoryBase {
 
   Future<DocumentCollectionReadiness> documentReadiness() async {
     requireUserId();
-    final result = await client.rpc('get_document_collection_readiness');
-    return DocumentCollectionReadiness.fromMap(missionMap(result));
+    try {
+      final result = await client.rpc('get_document_collection_readiness');
+      return DocumentCollectionReadiness.fromMap(missionMap(result));
+    } catch (_) {
+      // Older production schemas do not have the document-readiness RPC.
+      // Missing readiness must never be interpreted as permission to collect.
+      return DocumentCollectionReadiness.unavailable;
+    }
   }
 
   Future<List<Map<String, dynamic>>> documentCases() async {
