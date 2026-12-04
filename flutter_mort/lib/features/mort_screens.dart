@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/security/verification_intake_policy.dart';
 import '../core/config/app_config.dart';
 import '../core/errors/mort_error.dart';
 import '../core/errors/user_facing_error.dart';
@@ -488,7 +489,7 @@ class _ReleaseModeCard extends StatelessWidget {
       ),
       data: (data) {
         final publicEnabled = data['public_marketplace_enabled'] == true;
-        final documentsEnabled = data['real_document_collection'] == true;
+        final documentsEnabled = canCollectVerificationDocuments(data);
         final maintenance = data['maintenance_mode'] == true;
         final paymentsDisabled = data['payments_disabled'] != false;
         final publishingDisabled = data['new_job_publishing_disabled'] == true;
