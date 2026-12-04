@@ -23,6 +23,14 @@ const generic = readFileSync(genericPath, 'utf8');
 const baseline = readFileSync(baselinePath, 'utf8');
 const eligibilityGeneric = readFileSync(eligibilityGenericPath, 'utf8');
 const eligibilityBaseline = readFileSync(eligibilityBaselinePath, 'utf8');
+const appliedLedger = readFileSync(fileURLToPath(new URL(
+  '../../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt',
+  import.meta.url,
+)), 'utf8');
+const pendingLedger = readFileSync(fileURLToPath(new URL(
+  '../../supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt',
+  import.meta.url,
+)), 'utf8');
 
 test('generic and production-baseline verification intake migrations are identical', () => {
   assert.equal(generic, baseline);
@@ -65,4 +73,12 @@ test('forward eligibility hardening checks account role, status, age and confirm
 test('migration preserves live release status RPC bodies', () => {
   assert.doesNotMatch(generic, /create or replace function public\.get_release_mode_status/i);
   assert.doesNotMatch(generic, /create or replace function public\.get_runtime_feature_status/i);
+});
+
+
+test('owner-applied verification close is recorded as applied, not pending', () => {
+  assert.match(appliedLedger, /20261204003000_close_verification_intake_until_second_approval\.sql/);
+  assert.doesNotMatch(pendingLedger, /20261204003000_close_verification_intake_until_second_approval\.sql/);
+  assert.match(pendingLedger, /20261204020000_harden_verification_evidence_account_eligibility\.sql/);
+  assert.doesNotMatch(pendingLedger, /20261122153000_guard_verification_document_intake\.sql/);
 });
