@@ -114,7 +114,9 @@ test('effective verification status RPC is invoker-only and false by default', (
   assert.match(statusGeneric, /security invoker\s+set search_path = ''/i);
   assert.match(statusGeneric, /control\.real_document_collection/i);
   assert.match(statusGeneric, /control\.verification_intake_approved/i);
-  assert.match(statusGeneric, /not control\.maintenance_mode/i);
+  assert.match(statusGeneric, /not coalesce\(control\.maintenance_mode, true\)/i);
+  assert.match(statusGeneric, /coalesce\(control\.real_document_collection, false\)/i);
+  assert.match(statusGeneric, /coalesce\(control\.verification_intake_approved, false\)/i);
   assert.match(statusGeneric, /'document_collection_enabled', false/i);
   assert.match(
     statusGeneric,
