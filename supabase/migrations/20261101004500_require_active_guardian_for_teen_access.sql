@@ -1,7 +1,13 @@
 -- Only active, email-confirmed adult Guardian accounts may accept invitations
 -- or read a linked teen's guardian-only records.
 
-CREATE OR REPLACE FUNCTION public.accept_guardian_invite(p_invite_code text)
+-- The 2026-09 invite-hardening migration intentionally changed this RPC
+-- from UUID to JSONB so failed guesses could be rate-limited without raising.
+-- This later, consent-bound workflow returns the accepted link UUID instead.
+-- PostgreSQL cannot change a function's return type with CREATE OR REPLACE.
+drop function if exists public.accept_guardian_invite(text);
+
+CREATE FUNCTION public.accept_guardian_invite(p_invite_code text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -67,6 +73,12 @@ begin
 end;
 $function$
 ;
+
+-- DROP/CREATE resets privileges. Keep the intended authenticated client RPC
+-- and trusted service role, while denying anonymous/public execution.
+revoke all on function public.accept_guardian_invite(text) from public, anon;
+grant execute on function public.accept_guardian_invite(text) to authenticated, service_role;
+
 
 DROP POLICY IF EXISTS guardian_links_select_participants_or_staff ON public.guardian_links;
 CREATE POLICY guardian_links_select_participants_or_staff ON public.guardian_links
