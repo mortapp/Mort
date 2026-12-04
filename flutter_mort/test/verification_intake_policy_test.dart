@@ -47,6 +47,16 @@ void main() {
       );
     });
 
+    test('missing maintenance state fails closed', () {
+      expect(
+        canCollectVerificationDocuments({
+          'real_document_collection': true,
+          'verification_intake_approved': true,
+        }),
+        isFalse,
+      );
+    });
+
     test('collection is available only with both switches and no maintenance', () {
       expect(
         canCollectVerificationDocuments({
@@ -68,6 +78,7 @@ void main() {
         isFalse,
       );
     });
+  });
 
   group('DocumentCollectionReadiness fail-closed default', () {
     test('missing readiness backend cannot enable collection', () {
@@ -77,8 +88,10 @@ void main() {
       expect(readiness.clientCanEnable, isFalse);
       expect(readiness.passedGateCount, 0);
       expect(readiness.requiredGateCount, greaterThan(0));
-      expect(readiness.remainingGateKeys, contains('verification_intake_not_configured'));
+      expect(
+        readiness.remainingGateKeys,
+        contains('verification_intake_not_configured'),
+      );
     });
-  });
   });
 }
