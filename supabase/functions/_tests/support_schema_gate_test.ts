@@ -28,3 +28,26 @@ Deno.test("disabled support returns a safe contact fallback", () => {
     "disabled support must provide a safe fallback",
   );
 });
+
+
+Deno.test("support readiness guard runs before body parsing and database contexts", () => {
+  const runtime = Deno.readTextFileSync(
+    new URL("../_shared/support_runtime.ts", import.meta.url),
+  );
+  const gate = runtime.indexOf(
+    'if (!isSupportSchemaReady(Deno.env.get("SUPPORT_SCHEMA_READY")))'
+  );
+  const bodyRead = runtime.indexOf("const body = await readBody(request);");
+  const userContext = runtime.indexOf("await userContext(request, traceId)");
+  const internalContext = runtime.indexOf("await internalContext(request, traceId)");
+
+  if (gate < 0 || bodyRead < 0 || userContext < 0 || internalContext < 0) {
+    throw new Error("support readiness gate or guarded operation boundary is missing");
+  }
+  if (!(gate < bodyRead && gate < userContext && gate < internalContext)) {
+    throw new Error("support schema readiness must be checked before every database-backed operation");
+  }
+  if (!runtime.includes("return reply(supportUnavailablePayload(), 503);")) {
+    throw new Error("support schema not ready must return a 503 fallback");
+  }
+});
