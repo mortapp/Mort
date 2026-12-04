@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_mort/core/security/verification_intake_policy.dart';
+import 'package:flutter_mort/data/models/mission_pilot.dart';
 
 void main() {
   group('canCollectVerificationDocuments', () {
@@ -67,5 +68,17 @@ void main() {
         isFalse,
       );
     });
+
+  group('DocumentCollectionReadiness fail-closed default', () {
+    test('missing readiness backend cannot enable collection', () {
+      final readiness = DocumentCollectionReadiness.unavailable;
+      expect(readiness.ready, isFalse);
+      expect(readiness.realDocumentCollectionEnabled, isFalse);
+      expect(readiness.clientCanEnable, isFalse);
+      expect(readiness.passedGateCount, 0);
+      expect(readiness.requiredGateCount, greaterThan(0));
+      expect(readiness.remainingGateKeys, contains('verification_intake_not_configured'));
+    });
+  });
   });
 }
