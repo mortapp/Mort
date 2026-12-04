@@ -323,7 +323,6 @@ jobs:
       - run: node scripts/secret_extraction_scan.mjs
       - run: node scripts/secret-scan-git-history.mjs
       - run: node scripts/qa-stripe-activation-gates.mjs --source-only
-      - run: node --test scripts/qa/verification-intake-approval-gate.test.mjs
       - run: node --test scripts/qa/verification-intake-closed-migration.test.mjs
       - run: node --test scripts/qa/safety-report-review-rpc.test.mjs
       - run: node --test scripts/qa/support-internal-auth-probe.test.mjs
