@@ -178,8 +178,6 @@ void main() {
     expect(find.textContaining('Verification: Approved'), findsOneWidget);
   });
 
-
-
   testWidgets(
     'legacy runtime flag cannot advertise document collection without second approval',
     (tester) async {
