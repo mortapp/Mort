@@ -1,3 +1,4 @@
+import '../../core/security/verification_intake_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +77,7 @@ class ReleaseDiagnosticsScreen extends ConsumerWidget {
                 ),
                 _DiagnosticRow(
                   label: 'Real ID collection',
-                  value: _enabled(status['real_document_collection'] == true),
+                  value: _enabled(canCollectVerificationDocuments(status)),
                 ),
                 _DiagnosticRow(
                   label: 'Job payments not processed',
