@@ -8,11 +8,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
-import '../core/security/verification_intake_policy.dart';
 import '../core/config/app_config.dart';
 import '../core/errors/mort_error.dart';
 import '../core/errors/user_facing_error.dart';
 import '../core/money/mort_service_fee.dart';
+import '../core/security/verification_intake_policy.dart';
 import '../core/theme/mort_colors.dart';
 import '../core/theme/mort_spacing.dart';
 import '../core/theme/mort_tokens.dart';
