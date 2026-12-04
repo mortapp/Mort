@@ -1,13 +1,26 @@
 # Internal blocker status — 3 December 2026
 
-| Item | Source state | Production |
-|---|---|---|
-| Staff role `blocked_until` | `20261203150000` on `main`. | Applied in the SQL editor. Recorded as version `20261203150000`. |
-| Verification intake | `20261204003000_close_verification_intake_until_second_approval.sql` on `main`. Adds `verification_intake_approved` default false, a case-insert trigger, and a restrictive Storage policy. It does not rewrite live status functions. | Not applied until the SQL editor run below succeeds. `real_document_collection` stays unchanged. |
-| Support | Website [PR #48](https://github.com/mortapp/mort-web/pull/48) removes queries against the missing `support_tickets` table. Edge Function `SUPPORT_SCHEMA_READY` exists only on integration branch. | Do not create `support_internal_authorize()` by itself. That would let deployed functions pass the missing-RPC failure and then hit the missing tables. Do not deploy support functions until the canonical schema exists. |
-| PR #148 parity | Draft, 400+ commits. Exact-head CI was still running. One replica function-name mismatch is still unidentified. | Not merged. Do not invent a function or edit the expected fingerprint to force a pass. |
-| Password guard | Source and baseline migration are on `main`. | Not applied. |
-| Stripe | Controls inspected disabled. | Leave them false. |
-| Backups, legal, mobile | Still external. | No restore, no store submission, no live payments. |
+Current evidence-based status for the MORT launch gate. Production catalog observations in this document were read-only. The owner separately applied migrations `20261203150000` and `20261204003000` through the SQL editor/migration process; the integration work did not perform those production applies.
 
-External gates that code cannot close: counsel approval, Stripe's written under-18 decision, moderator staffing, Apple and Google review, a proven backup restore.
+| Item | Current source / production state | Remaining work |
+|---|---|---|
+| Guardian optionality and privacy | Guardian Mode remains optional, teen-controlled, mutually consented and unlinkable. Migrations `20261203142405` and `20261203143819` are applied in production. | Complete current-schema hosted Guardian regression; retain per-gig-only approval. |
+| Staff role hardening | `20261203150000_harden_staff_role_active_status.sql` is recorded as applied. Live `private.has_staff_role()` checks active account status and `blocked_until`. | **Production ACL defect:** catalog ACL grants helper EXECUTE only to `postgres`; authenticated lacks EXECUTE while 21 RLS policies call the helper. Pending forward-only `20261204010000_restore_authenticated_staff_role_helper_execute.sql` grants EXECUTE to authenticated and retains the anon denial. |
+| Verification intake | Owner-applied `20261204003000_close_verification_intake_until_second_approval.sql` is in the live ledger. Live `verification_intake_approved=false`; case-insert trigger and restrictive Storage INSERT policy are present and verified. | Keep approval false. Legacy `get_release_mode_status()` / `get_runtime_feature_status()` still report `real_document_collection=true`; database write paths are nevertheless closed by the trigger and restrictive Storage policy. Pending `20261204020000_harden_verification_evidence_account_eligibility.sql` adds teen/adult role, account status, age and confirmed-email checks before any future approval. |
+| Support service | Production has no canonical support tables/RPCs required by the repository's ticket/chatbot system. Deployed Edge Functions do not include the integration `SUPPORT_SCHEMA_READY` guard and still call absent support authorization contracts. Website `main` still queries missing `support_tickets`. | Keep support disabled. Merge/deploy website PR #48's email/Safety Center fallback; recover/reconcile the canonical support schema/RPC chain before deploying guarded Edge Functions. Do not create parallel ticket tables or deploy only `support_internal_authorize()`. |
+| Safety report review | Pending source migration `20261203230000_admin_safety_report_review_rpc.sql` adds authenticated `SECURITY INVOKER` wrapper and staff-authorized, atomic audit update. | Keep website `MORT_ADMIN_REPORT_REVIEW_ENABLED=false` until applied and independently tested. |
+| Account-deletion receipt | Pending `20261203240000_account_deletion_receipt_invoker_wrapper.sql` moves the SECURITY DEFINER implementation into non-PostgREST `receipt_api` behind a public invoker wrapper. | Apply only after review and regression; no real deletion request. |
+| Password guard | Client/Edge/source work exists; server password attestation migration remains pending and Supabase Auth leaked-password protection is disabled. | Complete shipped-client adoption, Vault secret, recovery regression, and native leaked-password protection through authorized release process. |
+| Account deletion lifecycle | Processor/scheduler infrastructure exists. | Complete populated QA drill for retention, Storage, Auth and restore/cancel behavior. No production deletion. |
+| Stripe | Financial controls remain disabled; Connect and under-18 recipient architecture is not approved for live activation. | Keep live payments and payouts disabled pending sandbox evidence and written provider/legal approval. |
+| Backups / disaster recovery | Isolated backup/restore tooling and encrypted archives are in source. | Obtain protected credentials/reviewer approval and pass verified isolated restore; never restore over production. |
+| Android / iOS | Existing Android AAB remains untouched. Device QA, signing and store evidence are incomplete. | Complete Android/iOS device QA, signed artifacts, Apple signing/TestFlight and registered MORT AdMob App ID. |
+
+## Release controls
+
+- No production migration, Supabase function deployment, Vercel production deployment, or production environment-variable change was performed by this integration work.
+- No live Stripe activation, payout, destructive restore, account deletion or app-store submission is authorized.
+- Live release mode remains `production_public`, public marketplace is enabled, maintenance is off and legacy `real_document_collection=true`; keep `verification_intake_approved=false`.
+- Production migration ledger currently contains 140 entries, latest `20261204003000`. The 21 later 2026-11-24 through 2026-11-29 ledger entries still need exact source-to-ledger reconciliation against the pinned baseline; timestamp/name mismatch alone does not prove a missing SQL source.
+- Pinned 2026-11-16 replica function fingerprint is reconciled to 163 entries; aggregate hash matches. This does not certify the later production ledger.
+- Mobile consolidated [PR #148](https://github.com/mortapp/Mort/pull/148) and website consolidated [PR #48](https://github.com/mortapp/mort-web/pull/48) remain drafts. Neither is deployment authorization.
