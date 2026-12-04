@@ -12,14 +12,14 @@ as $function$
     (
       select jsonb_build_object(
         'ok', true,
-        'real_document_collection', control.real_document_collection,
-        'verification_intake_approved', control.verification_intake_approved,
-        'maintenance_mode', control.maintenance_mode,
+        'real_document_collection', coalesce(control.real_document_collection, false),
+        'verification_intake_approved', coalesce(control.verification_intake_approved, false),
+        'maintenance_mode', coalesce(control.maintenance_mode, true),
         'document_collection_enabled',
           (
-            control.real_document_collection
-            and control.verification_intake_approved
-            and not control.maintenance_mode
+            coalesce(control.real_document_collection, false)
+            and coalesce(control.verification_intake_approved, false)
+            and not coalesce(control.maintenance_mode, true)
           )
       )
       from public.mort_release_control as control
