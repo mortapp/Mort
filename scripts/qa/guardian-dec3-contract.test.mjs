@@ -19,10 +19,20 @@ const pending = fs.readFileSync(path.join(baseline, 'PENDING_PRODUCTION_APPROVAL
 const guardianPolicy = fs.readFileSync(path.join(root, 'docs/architecture/GUARDIAN_MODE_REQUIRED_DECISION_2026-12-03.md'), 'utf8');
 const jobApproval = fs.readFileSync(path.join(generic, '20261101013000_require_active_guardian_for_job_approval.sql'), 'utf8');
 
-test('production-only guardian and staff migrations stay out of the generic local chain', () => {
-  for (const file of [helperFile, guardianFile, probesFile, staffFile]) {
+test('production-only Guardian migrations stay out of the generic chain while staff hardening is shared', () => {
+  for (const file of [helperFile, guardianFile, probesFile]) {
     assert.equal(fs.existsSync(path.join(generic, file)), false, file + ' must stay in production-baseline chain');
   }
+  assert.equal(
+    fs.existsSync(path.join(generic, staffFile)),
+    true,
+    'the blocked-until staff-role migration must also be present in the generic clean-reset chain',
+  );
+  assert.equal(
+    fs.readFileSync(path.join(generic, staffFile), 'utf8'),
+    staff,
+    'generic and production-baseline staff migration sources must remain identical',
+  );
 });
 
 test('applied production guardian migrations are replayed in the production replica', () => {
@@ -44,11 +54,13 @@ test('legacy guardian consent and private probe helpers remain client-inaccessib
   assert.match(guardian, /private\.is_eligible_guardian_of/);
 });
 
-test('staff helper uses active account status and is pending approval', () => {
+test('staff helper requires active and unblocked status with explicit authenticated RLS execution', () => {
+  assert.match(staff, /add column if not exists blocked_until timestamptz/);
   assert.match(staff, /profile\.account_status = 'active'/);
-  assert.doesNotMatch(staff, /profile\.blocked_until/);
+  assert.match(staff, /profile\.blocked_until is null or profile\.blocked_until < now\(\)/);
   assert.match(staff, /set search_path = ''/);
-  assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\) to authenticated/);
+  assert.match(staff, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon, authenticated/);
+  assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/);
   assert.match(pending, /20261203150000_harden_staff_role_active_status\.sql/);
 });
 
