@@ -19,10 +19,25 @@ const eligibilityBaselinePath = fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/20261204020000_harden_verification_evidence_account_eligibility.sql',
   import.meta.url,
 ));
+const statusGenericPath = fileURLToPath(new URL(
+  '../../supabase/migrations/20261204030000_publish_effective_verification_intake_status.sql',
+  import.meta.url,
+));
+const statusBaselinePath = fileURLToPath(new URL(
+  '../../supabase/production-baseline-migrations/20261204030000_publish_effective_verification_intake_status.sql',
+  import.meta.url,
+));
+const mobileRepositoryPath = fileURLToPath(new URL(
+  '../../flutter_mort/lib/data/repositories/mission_pilot_repository.dart',
+  import.meta.url,
+));
 const generic = readFileSync(genericPath, 'utf8');
 const baseline = readFileSync(baselinePath, 'utf8');
 const eligibilityGeneric = readFileSync(eligibilityGenericPath, 'utf8');
 const eligibilityBaseline = readFileSync(eligibilityBaselinePath, 'utf8');
+const statusGeneric = readFileSync(statusGenericPath, 'utf8');
+const statusBaseline = readFileSync(statusBaselinePath, 'utf8');
+const mobileRepository = readFileSync(mobileRepositoryPath, 'utf8');
 const appliedLedger = readFileSync(fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt',
   import.meta.url,
@@ -90,4 +105,33 @@ test('owner-applied verification close is recorded as applied, not pending', () 
   assert.doesNotMatch(pendingLedger, /20261204003000_close_verification_intake_until_second_approval\.sql/);
   assert.match(pendingLedger, /20261204020000_harden_verification_evidence_account_eligibility\.sql/);
   assert.doesNotMatch(pendingLedger, /20261122153000_guard_verification_document_intake\.sql/);
+});
+
+
+test('effective verification status RPC is invoker-only and false by default', () => {
+  assert.equal(statusGeneric, statusBaseline);
+  assert.match(statusGeneric, /create or replace function public\.get_verification_intake_status_v1\(\)/i);
+  assert.match(statusGeneric, /security invoker\s+set search_path = ''/i);
+  assert.match(statusGeneric, /control\.real_document_collection/i);
+  assert.match(statusGeneric, /control\.verification_intake_approved/i);
+  assert.match(statusGeneric, /not control\.maintenance_mode/i);
+  assert.match(statusGeneric, /'document_collection_enabled', false/i);
+  assert.match(
+    statusGeneric,
+    /revoke all on function public\.get_verification_intake_status_v1\(\)\s+from public, anon/i,
+  );
+  assert.match(
+    statusGeneric,
+    /grant execute on function public\.get_verification_intake_status_v1\(\)\s+to authenticated/i,
+  );
+});
+
+test('mobile runtime state fails closed when effective intake RPC is absent or not approved', () => {
+  assert.match(mobileRepository, /client\.rpc\('get_verification_intake_status_v1'\)/);
+  assert.match(mobileRepository, /'verification_intake_approved': false/);
+  assert.match(mobileRepository, /'document_collection_enabled': false/);
+  assert.match(
+    mobileRepository,
+    /intakeStatus\['verification_intake_approved'\] == true\s*&&\s*intakeStatus\['document_collection_enabled'\] == true/,
+  );
 });
