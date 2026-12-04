@@ -58,7 +58,7 @@ test('legacy guardian consent and private probe helpers remain client-inaccessib
 test('staff helper requires active and unblocked status with explicit authenticated RLS execution', () => {
   assert.match(staff, /add column if not exists blocked_until timestamptz/);
   assert.match(staff, /profile\.account_status = 'active'/);
-  assert.match(staff, /profile\.blocked_until is null or profile\.blocked_until < now\(\)/);
+  assert.match(staff, /profile\.blocked_until\s+is null\s+or profile\.blocked_until\s+< now\(\)/);
   assert.match(staff, /set search_path = ''/);
   assert.match(staff, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon, authenticated/);
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/);
