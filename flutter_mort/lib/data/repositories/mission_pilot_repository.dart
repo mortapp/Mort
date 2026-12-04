@@ -7,7 +7,25 @@ class MissionPilotRepository extends RepositoryBase {
       client.rpc('get_release_mode_status'),
       client.rpc('get_runtime_feature_status'),
     ]);
-    return {...missionMap(results[0]), ...missionMap(results[1])};
+    Map<String, dynamic> intakeStatus;
+    try {
+      final result = await client.rpc('get_verification_intake_status_v1');
+      intakeStatus = missionMap(result);
+    } catch (_) {
+      // This RPC is intentionally additive. Older production schemas must
+      // remain fail-closed instead of trusting the legacy runtime flag.
+      intakeStatus = const {
+        'verification_intake_approved': false,
+        'document_collection_enabled': false,
+      };
+    }
+    return {
+      ...missionMap(results[0]),
+      ...missionMap(results[1]),
+      'verification_intake_approved':
+          intakeStatus['verification_intake_approved'] == true &&
+          intakeStatus['document_collection_enabled'] == true,
+    };
   }
 
   Future<MissionPilotDashboard> dashboard() async {
