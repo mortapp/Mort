@@ -9,6 +9,19 @@ const migrationPath = path.resolve(
 );
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const executableSql = migration.replace(/^--.*$/gm, '');
+const aclRepairPath = path.resolve(
+  import.meta.dirname,
+  '../../supabase/production-baseline-migrations/20261204010000_restore_authenticated_staff_role_helper_execute.sql',
+);
+const aclRepair = fs.readFileSync(aclRepairPath, 'utf8');
+const appliedLedger = fs.readFileSync(
+  path.resolve(import.meta.dirname, '../../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt'),
+  'utf8',
+);
+const pendingLedger = fs.readFileSync(
+  path.resolve(import.meta.dirname, '../../supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt'),
+  'utf8',
+);
 const fixedNow = Date.parse('2026-12-03T12:00:00.000Z');
 
 function hasStaffRole({ uid, profile, assignedRoles, requiredRoles, now = fixedNow }) {
@@ -77,4 +90,24 @@ test('staff-role check is caller-bound, least-privilege, and uses a fixed search
     /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/i,
   );
   assert.doesNotMatch(migration, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to anon/i);
+});
+
+
+test('already-applied staff hardening is recorded as applied, not pending', () => {
+  assert.match(appliedLedger, /20261203150000_harden_staff_role_active_status\.sql/);
+  assert.doesNotMatch(pendingLedger, /20261203150000_harden_staff_role_active_status\.sql/);
+  assert.match(pendingLedger, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
+});
+
+test('forward ACL repair allows authenticated RLS evaluation but keeps anon denied', () => {
+  assert.match(
+    aclRepair,
+    /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon/i,
+  );
+  assert.match(
+    aclRepair,
+    /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/i,
+  );
+  assert.doesNotMatch(aclRepair, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to anon/i);
+  assert.doesNotMatch(aclRepair, /create or replace function private\.has_staff_role/i);
 });
