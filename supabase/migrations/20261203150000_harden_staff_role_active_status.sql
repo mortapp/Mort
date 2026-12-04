@@ -1,6 +1,13 @@
 -- Require an active, unblocked profile before any staff role can authorize a protected operation.
+-- Production drifted: public.profiles had account_status but not blocked_until.
+-- The column is nullable, so existing rows stay unblocked until a moderator sets it.
 -- This is intentionally forward-only; it does not modify role assignments.
--- Applied after the 2026-12-03 guardian and FK-index migrations.
+alter table public.profiles
+  add column if not exists blocked_until timestamptz;
+
+comment on column public.profiles.blocked_until is
+  'Access is denied while this timestamp is in the future. Null means not time-blocked.';
+
 create or replace function private.has_staff_role(required_roles public.mort_role[]) returns boolean
   language sql
   stable
