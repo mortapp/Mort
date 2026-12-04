@@ -6,5 +6,5 @@
 bool canCollectVerificationDocuments(Map<String, dynamic> status) {
   return status['real_document_collection'] == true &&
       status['verification_intake_approved'] == true &&
-      status['maintenance_mode'] != true;
+      status['maintenance_mode'] == false;
 }
