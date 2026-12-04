@@ -1,4 +1,3 @@
-import '../../core/security/verification_intake_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../core/config/app_config.dart';
 import '../../core/observability/diagnostics_export.dart';
 import '../../core/observability/product_analytics.dart';
+import '../../core/security/verification_intake_policy.dart';
 import '../../core/theme/mort_colors.dart';
 import '../../core/theme/mort_spacing.dart';
 import '../../core/widgets/mort_widgets.dart';
