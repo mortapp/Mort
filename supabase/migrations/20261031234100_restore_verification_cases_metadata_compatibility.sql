@@ -59,6 +59,29 @@ with check (
   and reviewed_at is null
 );
 
+-- The recovery baseline contains private.user_roles but the generic
+-- migration chain restores this helper later in 20261114169900. Create the
+-- exact least-privilege helper before this early RLS policy references it.
+create or replace function private.has_staff_role(required_roles public.mort_role[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from private.user_roles ur
+    where ur.user_id = (select auth.uid())
+      and ur.role = any(required_roles)
+  );
+$function$;
+
+revoke all on function private.has_staff_role(public.mort_role[])
+  from public, anon;
+grant execute on function private.has_staff_role(public.mort_role[])
+  to authenticated, service_role;
+
 drop policy if exists verification_select_owner_or_staff on public.verification_cases;
 create policy verification_select_owner_or_staff
 on public.verification_cases
