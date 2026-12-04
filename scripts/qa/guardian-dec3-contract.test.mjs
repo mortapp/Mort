@@ -18,6 +18,7 @@ const applied = fs.readFileSync(path.join(baseline, 'APPLIED_PRODUCTION_MIGRATIO
 const pending = fs.readFileSync(path.join(baseline, 'PENDING_PRODUCTION_APPROVAL.txt'), 'utf8');
 const guardianPolicy = fs.readFileSync(path.join(root, 'docs/architecture/GUARDIAN_MODE_REQUIRED_DECISION_2026-12-03.md'), 'utf8');
 const jobApproval = fs.readFileSync(path.join(generic, '20261101013000_require_active_guardian_for_job_approval.sql'), 'utf8');
+const guardianAccess = fs.readFileSync(path.join(generic, '20261101004500_require_active_guardian_for_teen_access.sql'), 'utf8');
 
 test('production-only Guardian migrations stay out of the generic chain while staff hardening is shared', () => {
   for (const file of [helperFile, guardianFile, probesFile]) {
@@ -176,4 +177,21 @@ test('Guardian Mode stays optional; approval is scoped to individual jobs', () =
   assert.match(guardian, /create or replace function public\.unlink_guardian\(p_link_id uuid\)/);
   assert.match(guardian, /set guardian_setup_status = 'not_started'/);
   assert.doesNotMatch(guardian, /set account_status = 'suspended'/);
+});
+
+
+test('Guardian invite RPC changes return type with an explicit drop and safe grants', () => {
+  const drop = guardianAccess.indexOf('drop function if exists public.accept_guardian_invite(text)');
+  const create = guardianAccess.indexOf('CREATE FUNCTION public.accept_guardian_invite(p_invite_code text)');
+  assert.ok(drop >= 0, 'the old JSONB-returning function must be dropped before changing its return type');
+  assert.ok(create > drop, 'UUID-returning function must be created after the drop');
+  assert.match(guardianAccess.slice(create), /RETURNS uuid/i);
+  assert.match(
+    guardianAccess,
+    /revoke all on function public\.accept_guardian_invite\(text\) from public, anon/i,
+  );
+  assert.match(
+    guardianAccess,
+    /grant execute on function public\.accept_guardian_invite\(text\) to authenticated, service_role/i,
+  );
 });
