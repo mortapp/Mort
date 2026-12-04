@@ -60,14 +60,23 @@ test('the applied Storage gate is restrictive and caller-folder scoped', () => {
   assert.match(generic, /select auth\.uid\(\)/i);
 });
 
-test('forward eligibility hardening checks account role, status, age and confirmed email', () => {
+test('forward eligibility hardening uses a narrow definer helper for private auth data', () => {
   assert.equal(eligibilityGeneric, eligibilityBaseline);
+  assert.match(
+    eligibilityGeneric,
+    /create or replace function private\.can_collect_my_verification_evidence\(\)[\s\S]*?security definer\s+set search_path = ''/i,
+  );
   assert.match(eligibilityGeneric, /profile\.role::text in \('teen', 'adult'\)/i);
   assert.match(eligibilityGeneric, /profile\.account_status in \('pending', 'active'\)/i);
   assert.match(eligibilityGeneric, /profile\.date_of_birth is not null/i);
   assert.match(eligibilityGeneric, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 13/i);
   assert.match(eligibilityGeneric, /account\.email_confirmed_at is not null/i);
+  assert.match(eligibilityGeneric, /control\.verification_intake_approved/i);
+  assert.match(eligibilityGeneric, /revoke all on function private\.can_collect_my_verification_evidence\(\)\s+from public, anon/i);
+  assert.match(eligibilityGeneric, /grant execute on function private\.can_collect_my_verification_evidence\(\)\s+to authenticated/i);
   assert.match(eligibilityGeneric, /as restrictive\s+for insert\s+to authenticated/i);
+  assert.match(eligibilityGeneric, /\(select private\.can_collect_my_verification_evidence\(\)\)/i);
+  assert.doesNotMatch(eligibilityGeneric, /with check \([\s\S]*?join auth\.users/i);
 });
 
 test('migration preserves live release status RPC bodies', () => {
