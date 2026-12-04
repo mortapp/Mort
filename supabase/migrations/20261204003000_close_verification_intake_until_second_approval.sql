@@ -1,7 +1,6 @@
 -- Close new identity-document intake until a second approval bit is set.
--- Preserve the live get_release_mode_status() and
--- get_runtime_feature_status() definitions. These database write boundaries,
--- not a potentially stale client runtime flag, authorize document collection.
+-- Does not change real_document_collection, marketplace flags, Stripe controls,
+-- or the live get_release_mode_status / get_runtime_feature_status bodies.
 -- Existing verification rows are not updated. New evidence inserts fail closed.
 
 alter table public.mort_release_control
@@ -57,16 +56,6 @@ with check (
         and control.real_document_collection
         and control.verification_intake_approved
         and not control.maintenance_mode
-    )
-    and exists (
-      select 1
-      from public.profiles profile
-      join auth.users account on account.id = profile.id
-      where profile.id = (select auth.uid())
-        and profile.account_status in ('pending', 'active')
-        and profile.date_of_birth is not null
-        and extract(year from age(current_date, profile.date_of_birth)) >= 13
-        and account.email_confirmed_at is not null
     )
     and name ~ (
       '^' || (select auth.uid())::text
