@@ -1,28 +1,37 @@
--- Reconcile the staff-role helper to the deployed production schema.
--- public.profiles has account_status but does not have blocked_until.
--- Suspended/closed staff are denied by account_status; do not invent a second
--- restriction field in this migration.
---
--- IMPORTANT: authenticated EXECUTE is required because current production RLS
--- and Storage policies call this helper directly. The helper is intentionally
--- SECURITY DEFINER but only tests the caller's own auth.uid() and role rows.
+-- Require an active, unblocked profile before any staff role can authorize
+-- a protected operation. The field is nullable: existing profiles remain
+-- unblocked until a moderator applies a temporary restriction.
+alter table public.profiles
+  add column if not exists blocked_until timestamptz;
+
+comment on column public.profiles.blocked_until is
+  'Access is denied while this timestamp is in the future. Null means not time-blocked.';
+
 create or replace function private.has_staff_role(required_roles public.mort_role[])
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $function$
   select exists (
     select 1
     from private.user_roles ur
     join public.profiles profile on profile.id = ur.user_id
     where (select auth.uid()) is not null
       and ur.user_id = (select auth.uid())
-      and ur.role::text = any(required_roles::text[])
+      and ur.role = any(required_roles)
       and profile.account_status = 'active'
+      and (
+        profile.blocked_until is null
+        or profile.blocked_until < now()
+      )
   );
-$$;
+$function$;
 
-revoke all on function private.has_staff_role(public.mort_role[]) from public, anon;
-grant execute on function private.has_staff_role(public.mort_role[]) to authenticated;
+-- This helper is invoked by authenticated RLS and Storage policies. Never
+-- expose it to anon or PUBLIC.
+revoke all on function private.has_staff_role(public.mort_role[])
+  from public, anon, authenticated;
+grant execute on function private.has_staff_role(public.mort_role[])
+  to authenticated;
