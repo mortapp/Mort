@@ -11,8 +11,18 @@ const baselinePath = fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/20261204003000_close_verification_intake_until_second_approval.sql',
   import.meta.url,
 ));
+const eligibilityGenericPath = fileURLToPath(new URL(
+  '../../supabase/migrations/20261204020000_harden_verification_evidence_account_eligibility.sql',
+  import.meta.url,
+));
+const eligibilityBaselinePath = fileURLToPath(new URL(
+  '../../supabase/production-baseline-migrations/20261204020000_harden_verification_evidence_account_eligibility.sql',
+  import.meta.url,
+));
 const generic = readFileSync(genericPath, 'utf8');
 const baseline = readFileSync(baselinePath, 'utf8');
+const eligibilityGeneric = readFileSync(eligibilityGenericPath, 'utf8');
+const eligibilityBaseline = readFileSync(eligibilityBaselinePath, 'utf8');
 
 test('generic and production-baseline verification intake migrations are identical', () => {
   assert.equal(generic, baseline);
@@ -33,17 +43,23 @@ test('new evidence-bearing verification cases are denied until the second approv
   );
 });
 
-test('Storage gate is restrictive, caller-owned, age-eligible and email-confirmed', () => {
+test('the applied Storage gate is restrictive and caller-folder scoped', () => {
   assert.match(
     generic,
     /create policy mort_verification_evidence_intake_gate on storage\.objects\s+as restrictive\s+for insert\s+to authenticated/i,
   );
-  assert.match(generic, /profile\.account_status in \('pending', 'active'\)/i);
-  assert.match(generic, /profile\.date_of_birth is not null/i);
-  assert.match(generic, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 13/i);
-  assert.match(generic, /account\.email_confirmed_at is not null/i);
   assert.match(generic, /name ~ \(/i);
   assert.match(generic, /select auth\.uid\(\)/i);
+});
+
+test('forward eligibility hardening checks account role, status, age and confirmed email', () => {
+  assert.equal(eligibilityGeneric, eligibilityBaseline);
+  assert.match(eligibilityGeneric, /profile\.role::text in \('teen', 'adult'\)/i);
+  assert.match(eligibilityGeneric, /profile\.account_status in \('pending', 'active'\)/i);
+  assert.match(eligibilityGeneric, /profile\.date_of_birth is not null/i);
+  assert.match(eligibilityGeneric, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 13/i);
+  assert.match(eligibilityGeneric, /account\.email_confirmed_at is not null/i);
+  assert.match(eligibilityGeneric, /as restrictive\s+for insert\s+to authenticated/i);
 });
 
 test('migration preserves live release status RPC bodies', () => {
