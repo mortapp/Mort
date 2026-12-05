@@ -25,12 +25,15 @@ create table private.stripe_guardian_payment_authorizations (
     check (status <> 'active' or (guardian_accepted_at is not null and guardian_consent_text_sha256 is not null and revoked_at is null)),
   constraint stripe_guardian_payment_authorization_revoked_check
     check (status <> 'revoked' or revoked_at is not null),
-  unique (teen_user_id, guardian_user_id, environment, consent_version)
 );
 
 create unique index stripe_guardian_payment_auth_active_teen_env
   on private.stripe_guardian_payment_authorizations(teen_user_id, environment)
   where status = 'active';
+
+create unique index stripe_guardian_payment_auth_pending_version
+  on private.stripe_guardian_payment_authorizations(teen_user_id, guardian_user_id, environment, consent_version)
+  where status in ('teen_requested','active');
 
 create table private.stripe_guardian_recipient_mappings (
   id uuid primary key default gen_random_uuid(),
@@ -109,6 +112,19 @@ begin
     raise exception 'sandbox_provider_qa_not_approved';
   end if;
 
+  select * into auth_record from private.stripe_guardian_payment_authorizations
+   where teen_user_id = auth.uid()
+     and guardian_user_id = link.guardian_user_id
+     and environment = p_environment
+     and consent_version = consent_version
+     and status in ('teen_requested','active')
+   order by created_at desc limit 1;
+  if auth_record.id is not null then
+    return jsonb_build_object('ok', true, 'existing', true,
+      'authorization_id', auth_record.id, 'status', auth_record.status,
+      'consent_version', auth_record.consent_version);
+  end if;
+
   insert into private.stripe_guardian_payment_authorizations(
     teen_user_id, guardian_user_id, guardian_link_id, environment, consent_version,
     teen_consent_text_sha256, status, teen_requested_at, updated_at
@@ -120,20 +136,6 @@ begin
     ), 'sha256'), 'hex'),
     'teen_requested', now(), now()
   )
-  on conflict (teen_user_id, guardian_user_id, environment, consent_version)
-  do update set status = case
-      when private.stripe_guardian_payment_authorizations.status = 'revoked' then 'teen_requested'
-      else private.stripe_guardian_payment_authorizations.status end,
-    teen_requested_at = case
-      when private.stripe_guardian_payment_authorizations.status = 'revoked' then now()
-      else private.stripe_guardian_payment_authorizations.teen_requested_at end,
-    guardian_accepted_at = case
-      when private.stripe_guardian_payment_authorizations.status = 'revoked' then null
-      else private.stripe_guardian_payment_authorizations.guardian_accepted_at end,
-    guardian_accepted_by = case
-      when private.stripe_guardian_payment_authorizations.status = 'revoked' then null
-      else private.stripe_guardian_payment_authorizations.guardian_accepted_by end,
-    revoked_at = null, revoked_by = null, updated_at = now()
   returning * into auth_record;
 
   insert into private.stripe_financial_audit_events(
