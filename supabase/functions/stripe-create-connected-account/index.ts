@@ -62,7 +62,6 @@ Deno.serve(async (request: Request) => {
         idempotencyKey: `test:guardian-owned-connect:${context.user.id}`,
       });
       if (
-        account.livemode !== false ||
         !/^acct_[A-Za-z0-9]+$/.test(account.id) ||
         account.type !== "express" ||
         account.business_type !== "individual" ||
