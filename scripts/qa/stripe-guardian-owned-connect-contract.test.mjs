@@ -36,6 +36,9 @@ test('legacy teen-owned onboarding documentation is explicitly superseded', () =
 test('payment authorization is separate, private, revocable, and mutually consented', () => {
   assert.match(migration, /create table private\.stripe_guardian_payment_authorizations/i);
   assert.match(migration, /create table private\.stripe_guardian_recipient_mappings/i);
+  assert.match(migration, /consent_text_sha256 text not null check \(consent_text_sha256 ~ '\^\[a-f0-9\]\{64\}\$'\),/i);
+  assert.match(migration, /status text not null default 'teen_requested'/i);
+  assert.match(migration, /I confirm I am \{teen_name\}’s legal guardian and at least 18 years old/i);
   assert.match(migration, /alter table private\.stripe_guardian_payment_authorizations force row level security/i);
   assert.match(migration, /alter table private\.stripe_guardian_recipient_mappings force row level security/i);
   assert.match(migration, /public\.guardian_links/i);
@@ -106,6 +109,9 @@ test('teen requests setup; guardian accepts and opens Stripe onboarding in Flutt
   assert.match(screens, /Review and authorize/);
   assert.match(screens, /createConnectedAccount\(teenId: teenId\)/);
   assert.match(screens, /requestGuardianPaymentSetup\(guardianLinkId\)/);
+  assert.match(screens, /Future<bool> _confirmTeenPaymentSetup\(\)/);
+  assert.match(screens, /I am asking my linked guardian to set up a Stripe connected account/i);
+  assert.match(screens, /Send request/);
   assert.match(router, /'\/guardian\/stripe-payment-setup'/);
   assert.match(router, /const GuardianStripePaymentSetupScreen\(\)/);
 });
