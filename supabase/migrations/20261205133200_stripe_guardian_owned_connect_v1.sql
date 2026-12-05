@@ -842,3 +842,338 @@ end;
 $$;
 revoke all on function public.get_my_stripe_guardian_payment_setup_options() from public, anon;
 grant execute on function public.get_my_stripe_guardian_payment_setup_options() to authenticated;
+
+
+-- Funding quotes must evaluate the currently authorized guardian-owned account.
+create or replace function public.stripe_server_create_job_funding_quote_v1(
+  p_payer_id uuid,
+  p_contract_id uuid,
+  p_request_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_now timestamptz := clock_timestamp();
+  v_control private.stripe_runtime_controls%rowtype;
+  v_environment text;
+  v_contract public.job_contracts%rowtype;
+  v_job public.jobs%rowtype;
+  v_obligation public.job_payment_obligations%rowtype;
+  v_payer public.profiles%rowtype;
+  v_worker public.profiles%rowtype;
+  v_fee_policy private.stripe_financial_policy_versions%rowtype;
+  v_fair record;
+  v_account private.stripe_connected_accounts%rowtype;
+  v_readiness text;
+  v_fee integer;
+  v_request_hash text;
+  v_existing private.stripe_job_funding_quotes%rowtype;
+  v_quote private.stripe_job_funding_quotes%rowtype;
+  v_quote_id uuid := gen_random_uuid();
+  v_superseded_id uuid;
+begin
+  perform private.require_stripe_service_role();
+  if p_payer_id is null or p_contract_id is null or p_request_id is null then
+    raise exception 'funding_quote_identifiers_required';
+  end if;
+  select * into v_control from private.stripe_runtime_controls where singleton for share;
+  v_environment := private.stripe_environment_for_mode(v_control.mode);
+  if v_environment is null then raise exception 'stripe_mode_disabled'; end if;
+  if not v_control.stripe_payments_enabled or not v_control.stripe_job_funding_enabled then
+    raise exception 'stripe_job_funding_disabled';
+  end if;
+  if v_environment = 'live' and (
+    not v_control.stripe_live_mode_enabled or not v_control.live_owner_approved
+  ) then
+    raise exception 'stripe_live_disabled';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    v_environment || ':' || p_payer_id::text || ':' || p_contract_id::text, 0
+  ));
+  v_request_hash := encode(extensions.digest(
+    convert_to(jsonb_build_object('contract_id', p_contract_id)::text, 'utf8'), 'sha256'
+  ), 'hex');
+  select * into v_existing
+  from private.stripe_job_funding_quotes
+  where environment = v_environment and payer_id = p_payer_id and request_id = p_request_id;
+  if v_existing.id is not null then
+    if v_existing.request_payload_sha256 <> v_request_hash then
+      raise exception 'funding_quote_request_conflict';
+    end if;
+    return private.job_funding_quote_dto_v1(v_existing) || jsonb_build_object('idempotent', true);
+  end if;
+
+  select * into v_contract from public.job_contracts where id = p_contract_id for share;
+  if v_contract.id is null or v_contract.adult_id is null or v_contract.adult_id <> p_payer_id then
+    raise exception 'adult_contract_party_required' using errcode = '42501';
+  end if;
+  if v_contract.status <> 'active' or v_contract.active_version_id is null then
+    raise exception 'active_contract_required';
+  end if;
+  select * into v_job from public.jobs where id = v_contract.job_id for share;
+  if v_job.id is null or v_job.poster_id <> p_payer_id then
+    raise exception 'fundable_job_required';
+  end if;
+  select * into v_payer from public.profiles where id = v_contract.adult_id;
+  select * into v_worker from public.profiles where id = v_contract.teen_id;
+  if v_payer.id is null or v_worker.id is null
+     or v_payer.role <> 'adult' or v_worker.role <> 'teen'
+     or v_payer.account_status <> 'active' or v_worker.account_status <> 'active' then
+    raise exception 'eligible_contract_parties_required';
+  end if;
+  if v_environment = 'test' and (not v_payer.is_test_account or not v_worker.is_test_account) then
+    raise exception 'sandbox_test_contract_required';
+  end if;
+  select * into v_obligation
+  from public.job_payment_obligations
+  where contract_id = v_contract.id
+    and contract_version_id = v_contract.active_version_id
+  for share;
+  if v_obligation.id is null or v_obligation.amount_cents <= 0
+     or v_obligation.obligated_poster_id <> p_payer_id
+     or v_obligation.worker_id <> v_contract.teen_id then
+    raise exception 'fundable_obligation_required';
+  end if;
+  if v_obligation.currency_code <> v_control.currency_code then
+    raise exception 'funding_quote_currency_mismatch';
+  end if;
+
+  select * into v_fee_policy
+  from private.resolve_financial_policy_v1(
+    v_environment, 'service_fee', v_obligation.currency_code, 'global', v_now
+  );
+  if v_fee_policy.id is null then raise exception 'service_fee_policy_missing'; end if;
+  select * into v_fair
+  from private.evaluate_fair_pay_v1(
+    v_obligation.amount_cents, v_environment, v_obligation.currency_code,
+    v_job.category, v_now
+  );
+  if not v_fair.may_continue then raise exception 'fair_pay_rejected'; end if;
+
+  v_fee := private.calculate_mort_service_fee_v1(v_obligation.amount_cents, v_fee_policy.id);
+  if v_obligation.amount_cents + v_fee > 100000000 then
+    raise exception 'payment_amount_limit_exceeded';
+  end if;
+
+  v_account := private.stripe_connected_account_for_teen(v_contract.teen_id, v_environment);
+  v_readiness := case
+    when v_account.id is null then 'NOT_STARTED'
+    when v_account.onboarding_status in ('restricted', 'disconnected')
+      or v_account.requirements_status = 'restricted' then 'RESTRICTED'
+    when v_account.onboarding_status = 'action_required'
+      or v_account.requirements_status in ('currently_due', 'past_due') then 'ACTION_REQUIRED'
+    when v_account.onboarding_status = 'complete'
+      and v_account.details_submitted and v_account.payouts_enabled
+      and v_account.transfers_capability_status = 'active'
+      and v_account.requirements_status = 'satisfied'
+      and v_account.guardian_requirement_status = 'provider_managed_satisfied'
+      then 'READY_FOR_TRANSFER'
+    else 'PENDING'
+  end;
+
+  update private.stripe_job_funding_quotes
+  set state = 'EXPIRED', expired_at = v_now
+  where environment = v_environment
+    and payer_id = p_payer_id
+    and contract_version_id = v_contract.active_version_id
+    and state = 'ACTIVE'
+    and expires_at <= v_now;
+
+  update private.stripe_job_funding_quotes
+  set state = 'SUPERSEDED', superseded_at = v_now
+  where environment = v_environment
+    and payer_id = p_payer_id
+    and contract_version_id = v_contract.active_version_id
+    and state = 'ACTIVE'
+  returning id into v_superseded_id;
+
+  insert into private.stripe_job_funding_quotes (
+    id, environment, payer_id, worker_id, job_id, contract_id,
+    contract_version_id, obligation_id, base_pay_cents, service_fee_cents,
+    authoritative_total_cents, currency_code, financial_policy_version_id,
+    fair_pay_policy_version_id, fair_pay_decision, connected_account_id,
+    connected_account_readiness, payment_eligibility, provider_availability,
+    request_id, request_payload_sha256, state, created_at, expires_at
+  ) values (
+    v_quote_id, v_environment, p_payer_id, v_contract.teen_id, v_contract.job_id,
+    v_contract.id, v_contract.active_version_id, v_obligation.id,
+    v_obligation.amount_cents, v_fee, v_obligation.amount_cents + v_fee,
+    v_obligation.currency_code, v_fee_policy.id, v_fair.policy_version_id,
+    v_fair.decision, v_account.id, v_readiness,
+    v_readiness = 'READY_FOR_TRANSFER', 'NOT_CHECKED', p_request_id,
+    v_request_hash, 'ACTIVE', v_now,
+    v_now + pg_catalog.make_interval(secs => v_fee_policy.quote_ttl_seconds)
+  ) returning * into v_quote;
+
+  if v_superseded_id is not null then
+    update private.stripe_job_funding_quotes
+    set superseded_by_quote_id = v_quote.id
+    where id = v_superseded_id;
+  end if;
+  return private.job_funding_quote_dto_v1(v_quote) || jsonb_build_object('idempotent', false);
+end;
+$$;
+
+-- Financial operations require an active teen-to-guardian mapping before an
+-- execution claim is issued.
+create or replace function public.stripe_server_load_resolution_for_execution(
+  p_actor_id uuid,
+  p_resolution_id uuid,
+  p_environment text,
+  p_request_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_control private.stripe_runtime_controls%rowtype;
+  v_resolution private.stripe_payment_resolutions%rowtype;
+  v_payment private.stripe_job_payment_intents%rowtype;
+  v_account private.stripe_connected_accounts%rowtype;
+begin
+  perform private.require_stripe_service_role();
+  if not private.has_stripe_financial_role(p_actor_id, array['payment_operations']) then raise exception 'payment_operations_role_required'; end if;
+  select * into v_control from private.stripe_runtime_controls where singleton for share;
+  if p_environment <> private.stripe_environment_for_mode(v_control.mode) or p_environment <> 'test' then raise exception 'stripe_live_disabled'; end if;
+  if not v_control.stripe_transfers_enabled or not v_control.payouts_approved then raise exception 'stripe_transfers_disabled'; end if;
+  select * into v_resolution from private.stripe_payment_resolutions where id = p_resolution_id and environment = p_environment for update;
+  if v_resolution.id is null then raise exception 'payment_resolution_not_found'; end if;
+  if v_resolution.reviewer_id = p_actor_id then raise exception 'reviewer_financial_operator_separation_required'; end if;
+  if v_resolution.status = 'completed' then
+    return jsonb_build_object('ok', true, 'replayed', true, 'resolution_id', v_resolution.id, 'status', v_resolution.status);
+  end if;
+  if v_resolution.status not in ('reviewed_pending_financial_execution', 'financial_execution_started', 'provider_processing') then raise exception 'payment_resolution_not_executable'; end if;
+  if v_resolution.execution_request_id is not null and v_resolution.execution_request_id <> p_request_id then raise exception 'resolution_execution_already_claimed'; end if;
+  if v_resolution.refund_amount_cents > 0 and not v_control.stripe_refunds_enabled then raise exception 'stripe_refunds_disabled'; end if;
+  if v_resolution.dispute_id is not null and exists (
+    select 1 from public.payment_disputes dispute where dispute.id = v_resolution.dispute_id and dispute.status not in ('resolved_payment_recommended', 'resolved_partial_payment_recommended')
+  ) then raise exception 'resolution_changed_or_reopened'; end if;
+  select * into v_payment from private.stripe_job_payment_intents where id = v_resolution.payment_intent_id for update;
+  if v_payment.status not in ('funded', 'disputed', 'transfer_pending') then raise exception 'payment_state_blocks_resolution'; end if;
+  v_account := private.stripe_connected_account_for_teen(v_payment.teen_id, p_environment);
+  if v_account.id is not null and (
+    v_account.onboarding_status <> 'complete' or not v_account.payouts_enabled
+    or v_account.transfers_capability_status <> 'active'
+    or v_account.requirements_status <> 'satisfied'
+  ) then v_account := null; end if;
+  if v_account.id is null then raise exception 'eligible_connected_account_required'; end if;
+  update private.stripe_payment_resolutions set
+    status = 'financial_execution_started', financial_operator_id = p_actor_id,
+    execution_request_id = p_request_id, updated_at = now()
+  where id = v_resolution.id returning * into v_resolution;
+  insert into private.stripe_financial_audit_events(actor_id, environment, event_type, subject_type, subject_id, safe_reason_code, field_names)
+  values (p_actor_id, p_environment, 'resolution_execution_claimed', 'stripe_payment_resolution', v_resolution.id, 'server_resolution_loaded', array['financial_operator_id', 'execution_request_id']);
+  return jsonb_build_object(
+    'ok', true, 'replayed', false, 'resolution_id', v_resolution.id,
+    'transfer_amount_cents', v_resolution.transfer_amount_cents,
+    'refund_amount_cents', v_resolution.refund_amount_cents,
+    'currency_code', v_resolution.currency_code,
+    'provider_connected_account_id', v_account.provider_account_id,
+    'provider_source_charge_id', v_payment.provider_charge_id,
+    'provider_payment_intent_id', v_payment.provider_payment_intent_id,
+    'transfer_idempotency_key', v_resolution.transfer_idempotency_key,
+    'refund_idempotency_key', v_resolution.refund_idempotency_key
+  );
+end;
+$$;
+
+-- Provider results must remain reconcilable against the historical destination
+-- even if a guardian revokes authorization after a transfer has already started.
+create or replace function public.stripe_server_record_resolution_result(
+  p_resolution_id uuid,
+  p_environment text,
+  p_provider_transfer_id text,
+  p_provider_refund_id text,
+  p_provider_status text,
+  p_safe_failure_code text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_resolution private.stripe_payment_resolutions%rowtype;
+  v_payment private.stripe_job_payment_intents%rowtype;
+  v_account private.stripe_connected_accounts%rowtype;
+  v_status text;
+begin
+  perform private.require_stripe_service_role();
+  select * into v_resolution from private.stripe_payment_resolutions where id = p_resolution_id and environment = p_environment for update;
+  if v_resolution.id is null then raise exception 'payment_resolution_not_found'; end if;
+  if v_resolution.status = 'completed' then return jsonb_build_object('ok', true, 'replayed', true, 'status', v_resolution.status); end if;
+  if v_resolution.status not in ('financial_execution_started', 'provider_processing') then raise exception 'resolution_execution_not_claimed'; end if;
+  select * into v_payment from private.stripe_job_payment_intents where id = v_resolution.payment_intent_id for update;
+  -- Keep historical mapping lookup so a transfer already executed at Stripe
+  -- can still be reconciled if guardian authorization was revoked mid-flight.
+  select connected.* into v_account
+    from private.stripe_guardian_recipient_mappings mapping
+    join private.stripe_connected_accounts connected
+      on connected.id = mapping.connected_account_id
+     and connected.user_id = mapping.guardian_user_id
+     and connected.environment = mapping.environment
+   where mapping.teen_user_id = v_payment.teen_id
+     and mapping.environment = p_environment
+   order by mapping.created_at desc
+   limit 1;
+  if v_resolution.transfer_amount_cents > 0 and p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then raise exception 'provider_transfer_reference_required'; end if;
+  if v_resolution.refund_amount_cents > 0 and p_provider_refund_id !~ '^re_[A-Za-z0-9]+$' then raise exception 'provider_refund_reference_required'; end if;
+  v_status := case p_provider_status when 'succeeded' then 'completed' when 'processing' then 'provider_processing' else 'failed' end;
+  if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
+    insert into private.stripe_job_transfers(
+      payment_intent_id, connected_account_id, environment, amount_cents, currency_code,
+      provider_transfer_id, provider_source_charge_id, idempotency_key, eligibility_path, status, transferred_at
+    ) values (
+      v_payment.id, v_account.id, p_environment, v_resolution.transfer_amount_cents, v_resolution.currency_code,
+      p_provider_transfer_id, v_payment.provider_charge_id, v_resolution.transfer_idempotency_key,
+      v_resolution.eligibility_path, 'paid', now()
+    ) on conflict (payment_intent_id) do update set
+      provider_transfer_id = coalesce(private.stripe_job_transfers.provider_transfer_id, excluded.provider_transfer_id),
+      status = 'paid', transferred_at = coalesce(private.stripe_job_transfers.transferred_at, now()), updated_at = now();
+  end if;
+  if p_provider_status = 'succeeded' and v_resolution.refund_amount_cents > 0 then
+    insert into private.stripe_job_refunds(payment_intent_id, requested_by, environment, amount_cents, provider_refund_id, idempotency_key, reason_code, status)
+    values (v_payment.id, v_resolution.financial_operator_id, p_environment, v_resolution.refund_amount_cents, p_provider_refund_id, v_resolution.refund_idempotency_key, 'reviewed_partial_resolution', 'succeeded')
+    on conflict (environment, idempotency_key) do update set provider_refund_id = excluded.provider_refund_id, status = 'succeeded', updated_at = now();
+  end if;
+  update private.stripe_payment_resolutions set
+    status = v_status, provider_transfer_id = p_provider_transfer_id,
+    provider_refund_id = p_provider_refund_id, safe_failure_code = left(p_safe_failure_code, 120),
+    executed_at = case when v_status = 'completed' then now() else executed_at end, updated_at = now()
+  where id = v_resolution.id returning * into v_resolution;
+  if v_status = 'completed' then
+    update private.stripe_job_payment_intents set status = case when v_resolution.refund_amount_cents > 0 then 'partially_refunded' else 'transferred' end, updated_at = now() where id = v_payment.id;
+    update public.job_contracts set status = 'completed', closed_at = now() where id = v_resolution.contract_id;
+    update public.applications set status = 'completed', updated_at = now() where id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.jobs set status = 'closed', updated_at = now() where id = (select job_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_arrival_handshakes set execution_state = 'completed', updated_at = now() where application_id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_payment_obligations set status = 'due', became_due_at = coalesce(became_due_at, now()) where id = v_payment.obligation_id and status in ('pending_release', 'disputed');
+    if v_resolution.dispute_id is not null then
+      insert into public.payment_dispute_timeline(dispute_id, actor_id, event_type, event_summary)
+      values (v_resolution.dispute_id, v_resolution.financial_operator_id, 'provider_resolution_completed', 'The approved server resolution completed through the payment provider.');
+    end if;
+  end if;
+  insert into private.stripe_financial_audit_events(actor_id, environment, event_type, subject_type, subject_id, safe_reason_code, field_names)
+  values (v_resolution.financial_operator_id, p_environment, 'resolution_provider_result', 'stripe_payment_resolution', v_resolution.id, v_status, array['status', 'provider_transfer_id', 'provider_refund_id']);
+  return jsonb_build_object('ok', true, 'replayed', false, 'resolution_id', v_resolution.id, 'status', v_resolution.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  to service_role;
+revoke all on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  to service_role;
+revoke all on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  to service_role;
