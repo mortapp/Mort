@@ -258,7 +258,7 @@ export async function observe(
     }
     case "account": {
       const item = await stripe.accounts.retrieve(id);
-      validate(item, id, environment);
+      if (item.id !== id) throw new Error("stripe_account_reference_mismatch");
       const currentlyDue = item.requirements?.currently_due ?? [];
       const pastDue = item.requirements?.past_due ?? [];
       const pendingVerification = item.requirements?.pending_verification ?? [];
