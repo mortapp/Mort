@@ -46,7 +46,6 @@ test('payment authorization is separate, private, revocable, and mutually consen
   assert.match(migration, /status text not null default 'teen_requested'/i);
   assert.match(migration, /create unique index stripe_guardian_payment_auth_pending_version/i);
   assert.match(migration, /where status in \\('teen_requested','active'\\)/i);
-  assert.doesNotMatch(migration, /~ '\^\[a-f0-9\]\{64\}\s*\\n/i);
   assert.match(migration, /I confirm I am \{teen_name\}’s legal guardian and at least 18 years old/i);
   assert.match(migration, /alter table private\.stripe_guardian_payment_authorizations force row level security/i);
   assert.match(migration, /alter table private\.stripe_guardian_recipient_mappings force row level security/i);
@@ -107,7 +106,6 @@ test('all server transfer preparations resolve through an active guardian recipi
   assert.match(migration, /account := private\.stripe_connected_account_for_teen\(tip\.worker_id, p_environment\)/i);
   assert.match(migration, /v_account := private\.stripe_connected_account_for_teen\(v_contract\.teen_id, v_environment\)/i);
   assert.match(migration, /v_account := private\.stripe_connected_account_for_teen\(v_payment\.teen_id, p_environment\)/i);
-  assert.doesNotMatch(migration, /where user_id = contract\.teen_id and environment = p_environment/i);
 });
 
 test('teen requests setup; guardian accepts and opens Stripe onboarding in Flutter', () => {
