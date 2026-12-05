@@ -114,8 +114,8 @@ The Stripe support email describes separate charges and transfers. This remains 
 ## 7. Current state and explicit non-actions
 
 - PR #148 is the single integration target and remains a draft.
-- The current branch contains a teen-keyed Accounts v2 recipient proposal; this ADR supersedes it as the target architecture pending provider confirmation.
+- The current branch's teen-keyed Accounts v2 recipient proposal is superseded. PR #148 now contains a PR-only migration and code path for guardian-owned Express accounts, separate payment authorization, teen recipient mapping, and server-side transfer resolution. It has not yet passed isolated migration replay or provider sandbox QA.
 - Production Stripe controls were previously observed disabled. Recheck immediately before any future change.
 - Do not deploy migrations or Edge Functions, change production flags, create real connected accounts, charge customers, transfer funds, or pay out funds as part of this work.
 - Existing Android AAB remains untouched.
-- The production connected-account schema currently keys records by `user_id` and does not yet represent a distinct guardian owner plus teen recipient mapping. That schema gap must be addressed before any live onboarding.
+- Production still uses the prior `user_id`-keyed schema and has not been changed. PR #148's proposed migration adds the guardian payment authorization and teen recipient mapping. It remains unmerged, unapplied, undeployed, and unverified until exact-head CI, isolated migration replay, sandbox QA, and provider/legal review pass.
