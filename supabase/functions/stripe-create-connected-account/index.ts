@@ -1,4 +1,3 @@
-import Stripe from "npm:stripe@23.2.0";
 import {
   assertUuid,
   authenticate,
