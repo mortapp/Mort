@@ -1,89 +1,86 @@
-import { authenticate, json, options, requireRateLimit, runtime, safeError } from "../_shared/stripe.ts";
-import { requireSandboxConnect } from "../_shared/stripe_sandbox_connect.ts";
+import {
+  assertUuid,
+  authenticate,
+  json,
+  options,
+  readJson,
+  requireRateLimit,
+  runtime,
+  safeError,
+} from "../_shared/stripe.ts";
 
-type V2Requirement = {
-  description?: string;
-  minimum_deadline?: { status?: string };
-};
-
-type V2RecipientAccount = {
-  id: string;
-  livemode: boolean;
-  identity?: { country?: string };
-  defaults?: { currency?: string };
-  configuration?: {
-    recipient?: {
-      capabilities?: {
-        stripe_balance?: {
-          stripe_transfers?: { status?: string };
-          payouts?: { status?: string };
-        };
-      };
-    };
-  };
-  requirements?: { entries?: V2Requirement[] };
-};
+function requirementsStatus(account: {
+  requirements?: {
+    currently_due?: string[];
+    past_due?: string[];
+    pending_verification?: string[];
+    eventually_due?: string[];
+  } | null;
+}) {
+  const requirements = account.requirements;
+  if ((requirements?.past_due?.length ?? 0) > 0) return "past_due";
+  if ((requirements?.currently_due?.length ?? 0) > 0) return "currently_due";
+  if ((requirements?.pending_verification?.length ?? 0) > 0) return "pending_verification";
+  if ((requirements?.eventually_due?.length ?? 0) > 0) return "eventually_due";
+  return "satisfied";
+}
 
 function capabilityStatus(value: string | undefined) {
   if (value === "active" || value === "pending" || value === "inactive") return value;
-  if (value === "restricted" || value === "rejected") return "restricted";
+  if (value === "rejected" || value === "unrequested") return "restricted";
   return "inactive";
-}
-
-function requirementsStatus(entries: V2Requirement[]) {
-  const statuses = entries.map((entry) => entry.minimum_deadline?.status);
-  if (statuses.includes("past_due")) return "past_due";
-  if (statuses.includes("currently_due")) return "currently_due";
-  if (statuses.includes("pending_verification")) return "pending_verification";
-  if (statuses.includes("eventually_due")) return "eventually_due";
-  return "satisfied";
 }
 
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
   if (preflight) return preflight;
   if (request.method !== "POST") return json({ ok: false, code: "post_required" }, 405);
+
   try {
     const context = await authenticate(request);
-    await requireRateLimit(context, "stripe_connected_account_status");
-    // Reading Connect onboarding state must remain possible while payment
-    // collection is disabled. The database RPC still enforces the sandbox
-    // provider approval and connected-onboarding controls.
+    await requireRateLimit(context, "stripe_guardian_connected_account_status");
+    const payload = await readJson<{ teen_id?: unknown }>(request);
+    const teenId = assertUuid(payload.teen_id, "teen_id");
+
     const stripeRuntime = await runtime(context, false, true);
-    requireSandboxConnect(stripeRuntime);
-
-    const { data: prepared, error: prepareError } = await context.serviceClient.rpc(
-      "stripe_server_prepare_connected_account",
-      { p_user_id: context.user.id, p_environment: stripeRuntime.environment },
-    );
-    if (prepareError) throw prepareError;
-    if (!prepared.provider_account_id) return json({ ok: true, status: "not_started" });
-
-    const account = await stripeRuntime.stripe.v2.core.accounts.retrieve(
-      prepared.provider_account_id,
-      { include: ["configuration.recipient", "identity", "requirements", "defaults"] },
-    ) as unknown as V2RecipientAccount;
-
-    if (account.id !== prepared.provider_account_id || account.livemode !== false) {
-      return json({ ok: false, code: "stripe_connect_sandbox_response_mismatch" }, 502);
+    if (stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test") {
+      return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
     }
 
-    const entries = account.requirements?.entries ?? [];
-    const requirementState = requirementsStatus(entries);
-    const transfers = capabilityStatus(
-      account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status,
+    const { data: prepared, error: prepareError } = await context.serviceClient.rpc(
+      "stripe_server_prepare_guardian_connected_account",
+      {
+        p_guardian_user_id: context.user.id,
+        p_teen_user_id: teenId,
+        p_environment: stripeRuntime.environment,
+      },
     );
-    const payouts = capabilityStatus(
-      account.configuration?.recipient?.capabilities?.stripe_balance?.payouts?.status,
-    );
-    const onboardingStatus =
-      transfers === "restricted" || payouts === "restricted"
-        ? "restricted"
-        : requirementState === "past_due" || requirementState === "currently_due"
-        ? "action_required"
-        : transfers === "active" && payouts === "active"
-        ? "complete"
-        : "in_progress";
+    if (prepareError) throw prepareError;
+    if (!prepared?.provider_account_id) return json({ ok: true, status: "not_started" });
+
+    const account = await stripeRuntime.stripe.accounts.retrieve(prepared.provider_account_id);
+    if (
+      account.id !== prepared.provider_account_id ||
+      account.livemode !== false ||
+      account.type !== "express" ||
+      account.business_type !== "individual"
+    ) {
+      throw new Error("stripe_guardian_account_response_mismatch");
+    }
+
+    const requirements = requirementsStatus(account);
+    const transfers = capabilityStatus(account.capabilities?.transfers);
+    const payoutsEnabled = account.payouts_enabled === true;
+    const detailsSubmitted = account.details_submitted === true;
+    const ready = detailsSubmitted && payoutsEnabled && transfers === "active" &&
+      requirements === "satisfied";
+    const onboardingStatus = ready
+      ? "complete"
+      : requirements === "past_due" || transfers === "restricted"
+      ? "restricted"
+      : requirements === "currently_due"
+      ? "action_required"
+      : "in_progress";
 
     const { error: recordError } = await context.serviceClient.rpc(
       "stripe_server_record_connected_account_status",
@@ -91,21 +88,17 @@ Deno.serve(async (request: Request) => {
         p_provider_account_id: account.id,
         p_environment: stripeRuntime.environment,
         p_onboarding_status: onboardingStatus,
-        p_details_submitted: !["currently_due", "past_due"].includes(requirementState),
-        p_charges_enabled: false,
-        p_payouts_enabled: payouts === "active",
+        p_details_submitted: detailsSubmitted,
+        p_charges_enabled: account.charges_enabled === true,
+        p_payouts_enabled: payoutsEnabled,
         p_transfers_capability_status: transfers,
-        p_requirements_status: requirementState,
-        p_guardian_requirement_status: entries.some((entry) =>
-          /guardian/i.test(entry.description ?? "")
-        ) ? "provider_managed_required" : "provider_managed_unknown",
-        p_disabled_reason_code: requirementState === "past_due"
-          ? "requirements_past_due"
-          : transfers === "restricted" || payouts === "restricted"
-          ? "recipient_capability_restricted"
-          : null,
-        p_country: account.identity?.country?.toUpperCase() ?? null,
-        p_default_currency: account.defaults?.currency?.toUpperCase() ?? null,
+        p_requirements_status: requirements,
+        p_guardian_requirement_status: ready
+          ? "provider_managed_satisfied"
+          : "provider_managed_required",
+        p_disabled_reason_code: account.requirements?.disabled_reason ?? null,
+        p_country: account.country?.toUpperCase() ?? null,
+        p_default_currency: account.default_currency?.toUpperCase() ?? null,
       },
     );
     if (recordError) throw recordError;
@@ -114,7 +107,7 @@ Deno.serve(async (request: Request) => {
       "get_my_stripe_payout_status",
     );
     if (statusError) throw statusError;
-    return json({ ok: true, ...status });
+    return json({ ok: true, ...status, account_owner: "guardian" });
   } catch (error) {
     return safeError(error);
   }
