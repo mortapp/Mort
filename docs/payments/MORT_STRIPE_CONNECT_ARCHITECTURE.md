@@ -2,7 +2,7 @@
 
 > **Architecture update (2026-12-04):** the existing user-keyed connected-account mapping and teen-recipient account proposal are not the target for new onboarding. The implementation target is a legally guardian-owned connected account, with a distinct payment-specific authorization and teen-to-guardian mapping. See [MORT Stripe guardian-owned Connect decision](MORT_STRIPE_GUARDIAN_OWNED_CONNECT_DECISION_2026-12-04.md). Do not create new teen-owned connected accounts or enable live money movement based on this legacy design.
 
-Environment-specific provider IDs are stored in `private` tables with forced RLS. The current table is keyed by one MORT user per connected account; it must be redesigned to represent the legal guardian owner separately from the teen marketplace recipient before the new model can be used. Account creation and Account Link generation occur in authenticated Edge Functions; return and refresh origins must match a server allowlist.
+Environment-specific provider IDs are stored in `private` tables with forced RLS. The existing table remains keyed by `user_id`, now explicitly representing the legal guardian account owner. PR-only migration `20261205133200_stripe_guardian_owned_connect_v1.sql` adds a separate payment-specific guardian authorization and teen-to-guardian recipient mapping. Until that migration is reviewed, replayed on an isolated database, and deployed through the approved release process, production remains on the prior schema and no guardian-owned onboarding is available. Account creation and Account Link generation occur in authenticated Edge Functions; return and refresh origins must match a server allowlist.
 
 Job funding is implemented around separate charges and transfers:
 
