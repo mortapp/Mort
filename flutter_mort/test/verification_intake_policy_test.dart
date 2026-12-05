@@ -14,16 +14,19 @@ void main() {
       );
     });
 
-    test('explicit false second approval keeps document collection disabled', () {
-      expect(
-        canCollectVerificationDocuments({
-          'real_document_collection': true,
-          'verification_intake_approved': false,
-          'maintenance_mode': false,
-        }),
-        isFalse,
-      );
-    });
+    test(
+      'explicit false second approval keeps document collection disabled',
+      () {
+        expect(
+          canCollectVerificationDocuments({
+            'real_document_collection': true,
+            'verification_intake_approved': false,
+            'maintenance_mode': false,
+          }),
+          isFalse,
+        );
+      },
+    );
 
     test('approval cannot override the legacy document collection switch', () {
       expect(
@@ -57,16 +60,19 @@ void main() {
       );
     });
 
-    test('collection is available only with both switches and no maintenance', () {
-      expect(
-        canCollectVerificationDocuments({
-          'real_document_collection': true,
-          'verification_intake_approved': true,
-          'maintenance_mode': false,
-        }),
-        isTrue,
-      );
-    });
+    test(
+      'collection is available only with both switches and no maintenance',
+      () {
+        expect(
+          canCollectVerificationDocuments({
+            'real_document_collection': true,
+            'verification_intake_approved': true,
+            'maintenance_mode': false,
+          }),
+          isTrue,
+        );
+      },
+    );
 
     test('truthy non-boolean values do not enable document collection', () {
       expect(
