@@ -592,3 +592,71 @@ grant execute on function public.stripe_server_prepare_settlement_transfer_v1(uu
   to service_role;
 grant execute on function public.stripe_server_prepare_tip_transfer_v1(uuid,text)
   to service_role;
+
+create or replace function public.stripe_server_prepare_transfer(
+  p_contract_id uuid, p_environment text, p_eligibility_path text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  control private.stripe_runtime_controls%rowtype;
+  contract public.job_contracts%rowtype;
+  payment private.stripe_job_payment_intents%rowtype;
+  account private.stripe_connected_accounts%rowtype;
+  existing private.stripe_job_transfers%rowtype;
+  active_dispute boolean;
+  active_nonpayment_dispute boolean;
+  idem text;
+begin
+  perform private.require_stripe_service_role();
+  select * into control from private.stripe_runtime_controls where singleton for share;
+  if p_environment <> private.stripe_environment_for_mode(control.mode) then raise exception 'stripe_environment_mismatch'; end if;
+  if not control.stripe_transfers_enabled or not control.payouts_approved then raise exception 'stripe_transfers_disabled'; end if;
+  if p_environment = 'live' and (not control.stripe_live_mode_enabled or not control.live_owner_approved) then raise exception 'stripe_live_disabled'; end if;
+  if p_eligibility_path not in ('mutual_completion_confirmed', 'completion_confirmed_after_review', 'completion_without_code_approved', 'partial_completion_approved', 'authorized_safety_exit_payment') then raise exception 'invalid_transfer_eligibility_path'; end if;
+  select * into contract from public.job_contracts where id = p_contract_id for share;
+  if contract.id is null or contract.status <> 'completed' then raise exception 'completed_contract_required'; end if;
+  select * into payment from private.stripe_job_payment_intents
+    where contract_id = contract.id and environment = p_environment order by created_at desc limit 1 for update;
+  if payment.id is null or payment.status <> 'funded' or payment.provider_charge_id is null then raise exception 'funded_payment_required'; end if;
+
+  account := private.stripe_connected_account_for_teen(contract.teen_id, p_environment);
+  if account.id is null or not account.payouts_enabled
+     or account.transfers_capability_status <> 'active'
+     or account.onboarding_status <> 'complete'
+     or account.requirements_status <> 'satisfied'
+  then raise exception 'eligible_guardian_connected_account_required'; end if;
+
+  select exists(select 1 from private.stripe_job_disputes dispute
+    where dispute.payment_intent_id = payment.id and dispute.status not in ('won', 'closed'))
+    into active_dispute;
+  select exists(select 1 from public.payment_disputes dispute
+    where dispute.contract_id = contract.id and dispute.status not in ('resolved', 'closed', 'dismissed'))
+    into active_nonpayment_dispute;
+  if active_dispute or active_nonpayment_dispute then raise exception 'active_dispute_blocks_transfer'; end if;
+  if exists(select 1 from private.stripe_job_refunds refund
+    where refund.payment_intent_id = payment.id and refund.status = 'succeeded')
+  then raise exception 'refund_blocks_transfer'; end if;
+
+  select * into existing from private.stripe_job_transfers where payment_intent_id = payment.id;
+  idem := p_environment || ':job:' || contract.id::text || ':transfer:1';
+  return jsonb_build_object(
+    'ok', true, 'existing', existing.id is not null, 'transfer_record_id', existing.id,
+    'provider_transfer_id', existing.provider_transfer_id,
+    'payment_record_id', payment.id, 'provider_source_charge_id', payment.provider_charge_id,
+    'provider_connected_account_id', account.provider_account_id,
+    'guardian_user_id', account.user_id, 'teen_user_id', contract.teen_id,
+    'amount_cents', payment.earnings_amount_cents, 'currency_code', payment.currency_code,
+    'transfer_group', payment.transfer_group, 'idempotency_key', idem,
+    'eligibility_path', p_eligibility_path
+  );
+end;
+$$;
+
+revoke all on function public.stripe_server_prepare_transfer(uuid,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_prepare_transfer(uuid,text,text)
+  to service_role;
