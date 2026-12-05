@@ -13,6 +13,7 @@ create table private.stripe_guardian_payment_authorizations (
   consent_version text not null check (char_length(consent_version) between 8 and 120),
   consent_text_sha256 text not null check (consent_text_sha256 ~ '^[a-f0-9]{64}$'),
   status text not null default 'teen_requested' check (status in ('teen_requested','active','revoked','review_required')),
+  teen_requested_at timestamptz not null default now(),
   guardian_accepted_at timestamptz,
   guardian_accepted_by uuid references auth.users(id) on delete restrict,
   revoked_at timestamptz,
