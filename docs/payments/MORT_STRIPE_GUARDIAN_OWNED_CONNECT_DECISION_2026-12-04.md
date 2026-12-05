@@ -35,6 +35,7 @@ Implement a private, RLS-isolated mapping with these logical records (exact SQL 
 
 ### Guardian payment authorization
 - Teen user ID.
+- `guardian_user_id`: the verified adult account owner and payment-consent actor.
 - Guardian user ID.
 - Guardian's verified adult status and identity-review reference (store status/reference only; do not store SSN, bank credentials, or identity-document images in MORT).
 - Explicit payment-specific authorization version, immutable consent text/version, accepted timestamp, actor, and evidence source.
