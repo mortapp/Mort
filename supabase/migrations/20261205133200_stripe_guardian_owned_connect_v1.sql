@@ -11,7 +11,8 @@ create table private.stripe_guardian_payment_authorizations (
   guardian_link_id uuid not null references public.guardian_links(id) on delete restrict,
   environment text not null check (environment in ('test','live')),
   consent_version text not null check (char_length(consent_version) between 8 and 120),
-  teen_consent_text_sha256 text not null check (teen_consent_text_sha256 ~ '^[a-f0-9]{64}
+  teen_consent_text_sha256 text not null check (char_length(teen_consent_text_sha256) = 64 and teen_consent_text_sha256 ~ '^[a-f0-9]{64}'),
+  guardian_consent_text_sha256 text check (guardian_consent_text_sha256 is null or (char_length(guardian_consent_text_sha256) = 64 and guardian_consent_text_sha256 ~ '^[a-f0-9]{64}')),
   status text not null default 'teen_requested' check (status in ('teen_requested','active','revoked','review_required')),
   teen_requested_at timestamptz not null default now(),
   guardian_accepted_at timestamptz,
