@@ -10,6 +10,7 @@ const decision = read('docs/payments/MORT_STRIPE_GUARDIAN_OWNED_CONNECT_DECISION
 const onboarding = read('docs/payments/MORT_STRIPE_CONNECTED_ONBOARDING.md');
 const architecture = read('docs/payments/MORT_STRIPE_CONNECT_ARCHITECTURE.md');
 const migration = read('supabase/migrations/20261205133200_stripe_guardian_owned_connect_v1.sql');
+const guardianInviteMigration = read('supabase/migrations/20261101004000_guardian_invite_codes_table.sql');
 const createAccount = read('supabase/functions/stripe-create-connected-account/index.ts');
 const onboardingLink = read('supabase/functions/stripe-create-onboarding-link/index.ts');
 const accountStatus = read('supabase/functions/stripe-get-connected-account-status/index.ts');
