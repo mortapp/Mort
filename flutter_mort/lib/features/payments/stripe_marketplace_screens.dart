@@ -71,7 +71,8 @@ class _StripePayoutSetupScreenState
   }
 
   Future<void> _revokePaymentAuthorization(String authorizationId) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed =
+        await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Revoke payment authorization?'),
@@ -99,7 +100,8 @@ class _StripePayoutSetupScreenState
           .revokeGuardianPaymentSetup(authorizationId);
       if (!mounted) return;
       setState(() {
-        _notice = 'Payment authorization revoked. Future transfers are blocked.';
+        _notice =
+            'Payment authorization revoked. Future transfers are blocked.';
         _reload();
       });
     } catch (error) {
@@ -229,7 +231,8 @@ class _StripePayoutSetupScreenState
                   MortCard(color: MortColors.cardAlt, child: Text(_notice!)),
                 ],
                 const SizedBox(height: MortSpacing.sm),
-                if (recipient['authorization_id'] is String && status != 'revoked')
+                if (recipient['authorization_id'] is String &&
+                    status != 'revoked')
                   MortButton(
                     label: 'Revoke payment authorization',
                     icon: Icons.block_outlined,
@@ -237,8 +240,8 @@ class _StripePayoutSetupScreenState
                     onPressed: _busy
                         ? null
                         : () => _revokePaymentAuthorization(
-                              recipient['authorization_id'] as String,
-                            ),
+                            recipient['authorization_id'] as String,
+                          ),
                   ),
                 MortButton(
                   label: 'Refresh setup status',
@@ -312,7 +315,8 @@ class _GuardianStripePaymentSetupScreenState
   Future<void> _revokeSetup(Map<String, dynamic> row) async {
     final authorizationId = row['authorization_id']?.toString() ?? '';
     if (authorizationId.isEmpty || _busy) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed =
+        await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Revoke teen payment authorization?'),
@@ -340,7 +344,8 @@ class _GuardianStripePaymentSetupScreenState
           .revokeGuardianPaymentSetup(authorizationId);
       if (!mounted) return;
       setState(() {
-        _notice = 'Payment authorization revoked. Future transfers are blocked.';
+        _notice =
+            'Payment authorization revoked. Future transfers are blocked.';
         _reload();
       });
     } catch (error) {
