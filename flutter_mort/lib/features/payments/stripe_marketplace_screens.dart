@@ -64,7 +64,7 @@ class _StripePayoutSetupScreenState
         _reload();
       });
     } catch (error) {
-      if (mounted) _notice = userFacingError(error);
+      if (mounted) setState(() => _notice = userFacingError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -282,7 +282,7 @@ class _GuardianStripePaymentSetupScreenState
         _reload();
       });
     } catch (error) {
-      if (mounted) _notice = userFacingError(error);
+      if (mounted) setState(() => _notice = userFacingError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
