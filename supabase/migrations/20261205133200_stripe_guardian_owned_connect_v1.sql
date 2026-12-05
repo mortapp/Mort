@@ -8,7 +8,7 @@ create table private.stripe_guardian_payment_authorizations (
   id uuid primary key default gen_random_uuid(),
   teen_user_id uuid not null references auth.users(id) on delete restrict,
   guardian_user_id uuid not null references auth.users(id) on delete restrict,
-  guardian_link_id uuid not null references public.guardian_links(id) on delete restrict,
+  guardian_link_id uuid not null references public.guardian_connections(id) on delete restrict,
   environment text not null check (environment in ('test','live')),
   consent_version text not null check (char_length(consent_version) between 8 and 120),
   teen_consent_text_sha256 text not null check (char_length(teen_consent_text_sha256) = 64 and teen_consent_text_sha256 ~ '^[a-f0-9]{64}'),
