@@ -401,6 +401,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         role: UserRole.guardian,
       ),
       _guarded(
+        '/guardian/stripe-payment-setup',
+        const GuardianStripePaymentSetupScreen(),
+        role: UserRole.guardian,
+      ),
+      _guarded(
         '/guardian/approvals',
         const ApplicationListScreen(view: ApplicationView.guardian),
         role: UserRole.guardian,
