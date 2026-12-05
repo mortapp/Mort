@@ -796,6 +796,7 @@ begin
       when authorization.status = 'review_required' then 'review_required'
       else 'not_started' end,
     'payment_authorization_status', authorization.status,
+    'authorization_id', authorization.id,
     'guardian_consent_pending', authorization.status = 'teen_requested',
     'recipient_ready', coalesce(
       account.onboarding_status = 'complete'
@@ -873,6 +874,22 @@ begin
     'teen_display_name', coalesce(nullif(btrim(teen.display_name), ''), 'MORT teen'),
     'consent_version', authorization.consent_version,
     'needs_consent', authorization.status = 'teen_requested',
+    'recipient_ready', exists (
+      select 1
+        from private.stripe_guardian_recipient_mappings mapping
+        join private.stripe_connected_accounts connected
+          on connected.id = mapping.connected_account_id
+         and connected.user_id = guardian_id
+         and connected.environment = mapping.environment
+       where mapping.authorization_id = authorization.id
+         and mapping.status = 'active'
+         and mapping.revoked_at is null
+         and connected.onboarding_status = 'complete'
+         and connected.details_submitted
+         and connected.payouts_enabled
+         and connected.transfers_capability_status = 'active'
+         and connected.requirements_status = 'satisfied'
+    ),
     'requested_at', authorization.teen_requested_at
   ) order by authorization.teen_requested_at), '[]'::jsonb)
   into result
@@ -888,25 +905,6 @@ begin
   where authorization.guardian_user_id = guardian_id
     and authorization.status in ('teen_requested','active')
     and authorization.revoked_at is null
-    and (
-      authorization.status = 'teen_requested'
-      or not exists (
-        select 1
-          from private.stripe_guardian_recipient_mappings mapping
-          join private.stripe_connected_accounts connected
-            on connected.id = mapping.connected_account_id
-           and connected.user_id = guardian_id
-           and connected.environment = mapping.environment
-         where mapping.authorization_id = authorization.id
-           and mapping.status = 'active'
-           and mapping.revoked_at is null
-           and connected.onboarding_status = 'complete'
-           and connected.details_submitted
-           and connected.payouts_enabled
-           and connected.transfers_capability_status = 'active'
-           and connected.requirements_status = 'satisfied'
-      )
-    )
     and authorization.environment = (
       select private.stripe_environment_for_mode(mode)
       from private.stripe_runtime_controls where singleton
