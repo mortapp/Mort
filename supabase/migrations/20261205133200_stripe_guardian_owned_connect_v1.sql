@@ -354,6 +354,15 @@ begin
       and lower(split_part(teen_auth.email, '@', 2)) = 'qa.mortapp.org'
   ) then raise exception 'sandbox_test_account_required'; end if;
 
+  -- Do not share one guardian-owned Stripe account across multiple teen
+  -- providers until Stripe has explicitly approved that exact arrangement.
+  if exists (
+    select 1 from private.stripe_guardian_recipient_mappings mapping
+     where mapping.guardian_user_id = p_guardian_user_id
+       and mapping.environment = p_environment
+       and mapping.teen_user_id <> p_teen_user_id
+  ) then raise exception 'guardian_multi_teen_account_mapping_not_approved'; end if;
+
   select * into account from private.stripe_connected_accounts
    where user_id = p_guardian_user_id and environment = p_environment;
   return jsonb_build_object(
