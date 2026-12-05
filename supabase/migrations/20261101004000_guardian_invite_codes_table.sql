@@ -3,7 +3,7 @@
 -- missing its foundation before 20261101004500_require_active_guardian_for_teen_access.
 create table if not exists private.guardian_invite_codes (
   id uuid primary key default gen_random_uuid(),
-  guardian_link_id uuid not null references public.guardian_links(id) on delete cascade,
+  guardian_link_id uuid not null references public.guardian_connections(id) on delete cascade,
   teen_user_id uuid not null references auth.users(id) on delete cascade,
   code_sha256 text not null unique
     check (code_sha256 ~ '^[a-f0-9]{64}$'),
