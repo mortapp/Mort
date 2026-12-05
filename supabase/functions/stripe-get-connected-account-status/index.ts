@@ -11,10 +11,10 @@ import {
 
 function requirementsStatus(account: {
   requirements?: {
-    currently_due?: string[];
-    past_due?: string[];
-    pending_verification?: string[];
-    eventually_due?: string[];
+    currently_due?: string[] | null;
+    past_due?: string[] | null;
+    pending_verification?: string[] | null;
+    eventually_due?: string[] | null;
   } | null;
 }) {
   const requirements = account.requirements;
