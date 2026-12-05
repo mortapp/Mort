@@ -42,6 +42,10 @@ test('payment authorization is separate, private, revocable, and mutually consen
   assert.match(migration, /char_length\(guardian_consent_text_sha256\) = 64/i);
   assert.match(migration, /teen_consent_text_sha256, status, teen_requested_at/i);
   assert.match(migration, /guardian_consent_text_sha256 = encode\(extensions\.digest/i);
+  assert.match(migration, /create unique index stripe_guardian_payment_auth_pending_version/i);
+  assert.match(migration, /payment_auth\\.guardian_consent_text_sha256 is not null/i);
+  assert.match(migration, /link\\.status = 'active'/i);
+  assert.match(migration, /recipient_ready/i);
   assert.match(migration, /I am asking my linked guardian to set up a Stripe connected account/i);
   assert.match(migration, /status text not null default 'teen_requested'/i);
   assert.match(migration, /create unique index stripe_guardian_payment_auth_pending_version/i);
