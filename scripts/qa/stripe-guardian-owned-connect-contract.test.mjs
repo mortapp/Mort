@@ -54,6 +54,8 @@ test('payment authorization is separate, private, revocable, and mutually consen
   assert.match(migration, /alter table private\.stripe_guardian_payment_authorizations force row level security/i);
   assert.match(migration, /alter table private\.stripe_guardian_recipient_mappings force row level security/i);
   assert.match(migration, /public\.guardian_links/i);
+  assert.match(migration, /references public\.guardian_connections\(id\)/i);
+  assert.doesNotMatch(migration, /references public\.guardian_links\(id\)/i);
   assert.match(migration, /teen_consent_at is not null/i);
   assert.match(migration, /guardian_consent_at is not null/i);
   assert.match(migration, /public\.request_stripe_guardian_payment_setup/i);
