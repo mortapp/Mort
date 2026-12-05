@@ -61,14 +61,23 @@ const defaults = {
   },
   accounts: {
     id: ids.account,
-    livemode: false,
-    identity: { country: "US", entity_type: "individual" },
-    defaults: { currency: "usd" },
-    configuration: {
-      recipient: {
-        capabilities: {
-          stripe_balance: {
-            payouts: { status: "active", status_details: [] },
+    type: "express",
+    business_type: "individual",
+    country: "US",
+    default_currency: "usd",
+    details_submitted: true,
+    charges_enabled: false,
+    payouts_enabled: true,
+    capabilities: { transfers: "active" },
+    requirements: {
+      currently_due: [],
+      past_due: [],
+      pending_verification: [],
+      eventually_due: [],
+      disabled_reason: null,
+    },
+  },
+  payouts: { status: "active", status_details: [] },
             stripe_transfers: { status: "active", status_details: [] },
           },
         },
@@ -90,27 +99,17 @@ function provider(
   overrides: Partial<Record<Resource, Record<string, unknown>>> = {},
 ) {
   const calls: { name: string; args: unknown[] }[] = [];
-  const values = Object.entries(defaults)
-    .filter(([name]) => name !== "accounts")
-    .map(([name, value]) => [name, {
+  const values = Object.entries(defaults).map(([name, value]) => [
+    name,
+    {
       retrieve(...args: unknown[]) {
         calls.push({ name, args });
         return Promise.resolve({ ...value, ...overrides[name as Resource] });
       },
-    }]);
-  const account = { ...defaults.accounts, ...overrides.accounts };
-  const v2 = {
-    core: {
-      accounts: {
-        retrieve(...args: unknown[]) {
-          calls.push({ name: "accountsV2", args });
-          return Promise.resolve(account);
-        },
-      },
     },
-  };
+  ]);
   return {
-    stripe: { ...Object.fromEntries(values), v2 } as Parameters<typeof observe>[0],
+    stripe: Object.fromEntries(values) as Parameters<typeof observe>[0],
     calls,
   };
 }
@@ -258,7 +257,7 @@ Deno.test("payout failure is read under the Connect account and keeps its safe r
   }]);
 });
 
-Deno.test("Accounts v2 Connect status is read from recipient capabilities and requirements", async () => {
+Deno.test("Express Connect status is read from guardian-owned account capabilities and requirements", async () => {
   const target = targetFor(
     event("account.updated", ids.account, ids.account),
     "connect",
@@ -270,82 +269,42 @@ Deno.test("Accounts v2 Connect status is read from recipient capabilities and re
   assert.equal(activeResult.transfers, "active");
   assert.equal(activeResult.country, "US");
   assert.equal(activeResult.currency, "USD");
-  assert.deepEqual(active.calls[0].args, [
-    ids.account,
-    { include: ["configuration.recipient", "identity", "requirements", "defaults"] },
-  ]);
+  assert.deepEqual(active.calls[0].args, [ids.account]);
 
   const pending = provider({
     accounts: {
       requirements: {
-        entries: [{
-          description: "relationship.legal_guardian",
-          minimum_deadline: { status: "eventually_due" },
-        }],
+        currently_due: [],
+        past_due: [],
+        pending_verification: ["individual.verification.document"],
+        eventually_due: [],
+        disabled_reason: null,
       },
-      configuration: {
-        recipient: {
-          capabilities: {
-            stripe_balance: {
-              payouts: {
-                status: "pending",
-                status_details: [{ code: "requirements_pending_verification" }],
-              },
-              stripe_transfers: {
-                status: "pending",
-                status_details: [{ code: "requirements_pending_verification" }],
-              },
-            },
-          },
-        },
-      },
+      capabilities: { transfers: "pending" },
+      payouts_enabled: false,
     },
   });
   const restricted = provider({
     accounts: {
       requirements: {
-        entries: [{ description: "identity.individual.id_numbers.us_ssn_last_4", minimum_deadline: { status: "past_due" } }],
+        currently_due: [],
+        past_due: ["individual.id_number"],
+        pending_verification: [],
+        eventually_due: [],
+        disabled_reason: "requirements.past_due",
       },
-      configuration: {
-        recipient: {
-          capabilities: {
-            stripe_balance: {
-              payouts: { status: "restricted", status_details: [{ code: "requirements_past_due" }] },
-              stripe_transfers: { status: "restricted", status_details: [{ code: "requirements_past_due" }] },
-            },
-          },
-        },
-      },
+      capabilities: { transfers: "inactive" },
+      payouts_enabled: false,
     },
   });
-  assert.equal(
-    (await observe(pending.stripe, target, "test", "account.updated")).state,
-    "in_progress",
-  );
-  assert.equal(
-    (await observe(pending.stripe, target, "test", "account.updated")).requirements,
-    "pending_verification",
-  );
-  assert.equal(
-    (await observe(pending.stripe, target, "test", "account.updated")).guardian,
-    "provider_managed_required",
-  );
+  const pendingResult = await observe(pending.stripe, target, "test", "account.updated");
+  assert.equal(pendingResult.state, "in_progress");
+  assert.equal(pendingResult.requirements, "pending_verification");
+  assert.equal(pendingResult.guardian, "provider_managed_required");
   const restrictedResult = await observe(restricted.stripe, target, "test", "account.updated");
   assert.equal(restrictedResult.state, "restricted");
   assert.equal(restrictedResult.requirements, "past_due");
-  assert.equal(restrictedResult.disabled, "requirements_past_due");
-});
-
-Deno.test("Accounts v2 account.updated rejects a live account in sandbox mode", async () => {
-  const target = targetFor(
-    event("account.updated", ids.account, ids.account),
-    "connect",
-  )!;
-  const { stripe } = provider({ accounts: { livemode: true } });
-  await assert.rejects(
-    () => observe(stripe, target, "test", "account.updated"),
-    /provider_account_mismatch/,
-  );
+  assert.equal(restrictedResult.disabled, "requirements.past_due");
 });
 
 Deno.test("misrouted and malformed objects are rejected before a resource lookup", () => {
