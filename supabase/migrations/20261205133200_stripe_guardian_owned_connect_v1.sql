@@ -660,3 +660,107 @@ revoke all on function public.stripe_server_prepare_transfer(uuid,text,text)
   from public, anon, authenticated;
 grant execute on function public.stripe_server_prepare_transfer(uuid,text,text)
   to service_role;
+
+-- Teen-facing status is deliberately read-only and omits guardian KYC/bank data.
+create or replace function public.get_my_stripe_recipient_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  teen_id uuid := auth.uid();
+  environment text;
+  authorization private.stripe_guardian_payment_authorizations%rowtype;
+  mapping private.stripe_guardian_recipient_mappings%rowtype;
+  account private.stripe_connected_accounts%rowtype;
+begin
+  if teen_id is null then raise exception 'authentication_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles where id = teen_id and role = 'teen') then
+    raise exception 'teen_account_required' using errcode = '42501';
+  end if;
+  select private.stripe_environment_for_mode(mode) into environment
+    from private.stripe_runtime_controls where singleton;
+  select * into authorization from private.stripe_guardian_payment_authorizations
+   where teen_user_id = teen_id and environment = environment
+   order by created_at desc limit 1;
+  select * into mapping from private.stripe_guardian_recipient_mappings
+   where teen_user_id = teen_id and environment = environment and status = 'active'
+     and revoked_at is null;
+  if mapping.id is not null then
+    select * into account from private.stripe_connected_accounts
+     where id = mapping.connected_account_id and user_id = mapping.guardian_user_id
+       and environment = mapping.environment;
+  end if;
+  return jsonb_build_object(
+    'status', case
+      when mapping.id is not null and account.id is not null then account.onboarding_status
+      when authorization.status = 'teen_requested' then 'guardian_consent_pending'
+      when authorization.status = 'revoked' then 'revoked'
+      when authorization.status = 'review_required' then 'review_required'
+      else 'not_started' end,
+    'payment_authorization_status', authorization.status,
+    'guardian_consent_pending', authorization.status = 'teen_requested',
+    'recipient_ready', coalesce(
+      account.onboarding_status = 'complete'
+      and account.details_submitted
+      and account.payouts_enabled
+      and account.transfers_capability_status = 'active'
+      and account.requirements_status = 'satisfied', false
+    ),
+    'provider', 'stripe'
+  );
+end;
+$$;
+
+create or replace function public.get_my_pending_stripe_guardian_payment_setups()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare guardian_id uuid := auth.uid(); result jsonb;
+begin
+  if guardian_id is null then raise exception 'authentication_required' using errcode = '42501'; end if;
+  if not exists (
+    select 1 from public.profiles
+     where id = guardian_id and role = 'guardian' and account_status = 'active'
+       and date_of_birth is not null
+       and date_of_birth <= (current_date - interval '18 years')::date
+  ) then raise exception 'verified_adult_guardian_required' using errcode = '42501'; end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'authorization_id', authorization.id,
+    'teen_user_id', teen.id,
+    'teen_display_name', coalesce(nullif(btrim(teen.display_name), ''), 'MORT teen'),
+    'consent_version', authorization.consent_version,
+    'requested_at', authorization.teen_requested_at
+  ) order by authorization.teen_requested_at), '[]'::jsonb)
+  into result
+  from private.stripe_guardian_payment_authorizations authorization
+  join public.profiles teen on teen.id = authorization.teen_user_id
+  join public.guardian_links link
+    on link.id = authorization.guardian_link_id
+   and link.teen_user_id = authorization.teen_user_id
+   and link.guardian_user_id = guardian_id
+   and link.status = 'active'
+   and link.teen_consent_at is not null
+   and link.guardian_consent_at is not null
+  where authorization.guardian_user_id = guardian_id
+    and authorization.status = 'teen_requested'
+    and authorization.guardian_accepted_at is null
+    and authorization.revoked_at is null
+    and authorization.environment = (
+      select private.stripe_environment_for_mode(mode)
+      from private.stripe_runtime_controls where singleton
+    );
+  return jsonb_build_object('ok', true, 'pending', result);
+end;
+$$;
+
+revoke all on function public.get_my_stripe_recipient_status() from public, anon;
+revoke all on function public.get_my_pending_stripe_guardian_payment_setups() from public, anon;
+grant execute on function public.get_my_stripe_recipient_status() to authenticated;
+grant execute on function public.get_my_pending_stripe_guardian_payment_setups() to authenticated;
