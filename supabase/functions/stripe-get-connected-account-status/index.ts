@@ -61,7 +61,6 @@ Deno.serve(async (request: Request) => {
     const account = await stripeRuntime.stripe.accounts.retrieve(prepared.provider_account_id);
     if (
       account.id !== prepared.provider_account_id ||
-      account.livemode !== false ||
       account.type !== "express" ||
       account.business_type !== "individual"
     ) {
