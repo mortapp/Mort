@@ -778,6 +778,22 @@ begin
   return jsonb_build_object(
     'status', case
       when mapping.id is not null and account.id is not null and not exists (
+        select 1 from private.stripe_guardian_payment_authorizations payment_auth
+        join public.guardian_links link
+          on link.id = payment_auth.guardian_link_id
+         and link.teen_user_id = payment_auth.teen_user_id
+         and link.guardian_user_id = payment_auth.guardian_user_id
+         and link.status = 'active'
+         and link.teen_consent_at is not null
+         and link.guardian_consent_at is not null
+        where payment_auth.id = mapping.authorization_id
+          and payment_auth.status = 'active'
+          and payment_auth.guardian_accepted_at is not null
+          and payment_auth.teen_consent_text_sha256 is not null
+          and payment_auth.guardian_consent_text_sha256 is not null
+          and payment_auth.revoked_at is null
+      ) then 'review_required'
+      when mapping.id is not null and account.id is not null and not exists (
         select 1 from public.profiles guardian
          where guardian.id = mapping.guardian_user_id
            and guardian.role = 'guardian' and guardian.account_status = 'active'
@@ -839,6 +855,22 @@ begin
            and teen.role = 'teen' and teen.account_status = 'active'
            and teen.date_of_birth > (current_date - interval '18 years')::date
            and teen.date_of_birth <= (current_date - interval '13 years')::date
+      )
+      and exists (
+        select 1 from private.stripe_guardian_payment_authorizations payment_auth
+        join public.guardian_links link
+          on link.id = payment_auth.guardian_link_id
+         and link.teen_user_id = payment_auth.teen_user_id
+         and link.guardian_user_id = payment_auth.guardian_user_id
+         and link.status = 'active'
+         and link.teen_consent_at is not null
+         and link.guardian_consent_at is not null
+        where payment_auth.id = mapping.authorization_id
+          and payment_auth.status = 'active'
+          and payment_auth.guardian_accepted_at is not null
+          and payment_auth.teen_consent_text_sha256 is not null
+          and payment_auth.guardian_consent_text_sha256 is not null
+          and payment_auth.revoked_at is null
       ), false
     ),
     'provider', 'stripe'
