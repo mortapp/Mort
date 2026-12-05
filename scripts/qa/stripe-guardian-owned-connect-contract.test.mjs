@@ -90,6 +90,8 @@ test('all server transfer preparations resolve through an active guardian recipi
   assert.match(migration, /account := private\.stripe_connected_account_for_teen\(contract\.teen_id, p_environment\)/i);
   assert.match(migration, /account := private\.stripe_connected_account_for_teen\(payment\.teen_id, p_environment\)/i);
   assert.match(migration, /account := private\.stripe_connected_account_for_teen\(tip\.worker_id, p_environment\)/i);
+  assert.match(migration, /v_account := private\.stripe_connected_account_for_teen\(v_contract\.teen_id, v_environment\)/i);
+  assert.match(migration, /v_account := private\.stripe_connected_account_for_teen\(v_payment\.teen_id, p_environment\)/i);
   assert.doesNotMatch(migration, /where user_id = contract\.teen_id and environment = p_environment/i);
 });
 
