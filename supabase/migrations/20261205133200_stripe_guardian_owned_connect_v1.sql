@@ -764,3 +764,36 @@ revoke all on function public.get_my_stripe_recipient_status() from public, anon
 revoke all on function public.get_my_pending_stripe_guardian_payment_setups() from public, anon;
 grant execute on function public.get_my_stripe_recipient_status() to authenticated;
 grant execute on function public.get_my_pending_stripe_guardian_payment_setups() to authenticated;
+
+create or replace function public.get_my_stripe_guardian_payment_setup_options()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare result jsonb;
+begin
+  if auth.uid() is null then raise exception 'authentication_required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'teen' and account_status = 'active') then
+    raise exception 'teen_account_required' using errcode = '42501';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'guardian_link_id', link.id,
+    'guardian_user_id', link.guardian_user_id,
+    'guardian_display_name', coalesce(nullif(btrim(guardian.display_name), ''), 'Guardian')
+  ) order by link.created_at), '[]'::jsonb)
+  into result
+  from public.guardian_links link
+  join public.profiles guardian on guardian.id = link.guardian_user_id
+  where link.teen_user_id = auth.uid()
+    and link.status = 'active'
+    and link.teen_consent_at is not null
+    and link.guardian_consent_at is not null
+    and guardian.role = 'guardian'
+    and guardian.account_status = 'active';
+  return jsonb_build_object('ok', true, 'guardians', result);
+end;
+$$;
+revoke all on function public.get_my_stripe_guardian_payment_setup_options() from public, anon;
+grant execute on function public.get_my_stripe_guardian_payment_setup_options() to authenticated;
