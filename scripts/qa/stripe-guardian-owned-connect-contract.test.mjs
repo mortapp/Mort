@@ -21,7 +21,7 @@ const router = read('flutter_mort/lib/core/routing/app_router.dart');
 test('guardian-owned Connect decision separates payment consent from optional Guardian Mode', () => {
   assert.match(decision, /payment-specific authorization/i);
   assert.match(decision, /must not be repurposed/i);
-  assert.match(decision, /Guardian Mode link is not payment authorization/i);
+  assert.match(decision, /Guardian Mode link is not payment consent/i);
   assert.match(decision, /guardian_user_id/i);
   assert.match(decision, /teen-to-guardian recipient mapping/i);
 });
@@ -112,7 +112,7 @@ test('Connect remains sandbox-only and live controls are not enabled by this mig
   assert.match(onboardingLink, /stripeRuntime\.mode !== "sandbox"/);
   assert.match(accountStatus, /stripeRuntime\.mode !== "sandbox"/);
   assert.match(migration, /not control\.stripe_live_mode_enabled or not control\.live_owner_approved/i);
-  assert.match(decision, /No production migration, Edge Function deployment/i);
+  assert.match(decision, /Do not deploy migrations or Edge Functions/i);
 });
 
 test('funds held in the platform balance are not described as escrow', () => {
