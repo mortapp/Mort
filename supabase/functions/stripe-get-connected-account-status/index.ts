@@ -38,7 +38,7 @@ Deno.serve(async (request: Request) => {
 
   try {
     const context = await authenticate(request);
-    await requireRateLimit(context, "stripe_guardian_connected_account_status");
+    await requireRateLimit(context, "stripe_connected_account_status");
     const payload = await readJson<{ teen_id?: unknown }>(request);
     const teenId = assertUuid(payload.teen_id, "teen_id");
 
