@@ -52,8 +52,10 @@ test('guardian must be an active verified adult before acceptance or account pre
   assert.match(migration, /guardian\.role <> 'guardian'/i);
   assert.ok(migration.includes("guardian.date_of_birth > (current_date - interval '18 years')"));
   assert.match(migration, /guardian\.verification_status <> 'approved'/i);
+  assert.ok(migration.includes("verification_type = 'identity'"));
+  assert.ok(migration.includes("verification_type = 'age'"));
   assert.match(migration, /verification\.status = 'verified'/i);
-  assert.match(migration, /verification\.age_band = 'adult_18_plus'/i);
+  assert.match(migration, /public\\.verification_cases/i);
   assert.match(migration, /verified_guardian_identity_required/i);
 });
 
