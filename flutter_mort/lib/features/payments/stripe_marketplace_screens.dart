@@ -29,6 +29,7 @@ class _StripePayoutSetupScreenState
     extends ConsumerState<StripePayoutSetupScreen> {
   late Future<Map<String, dynamic>> _load;
   bool _busy = false;
+  String? _selectedGuardianLinkId;
   String? _notice;
 
   @override
@@ -39,43 +40,15 @@ class _StripePayoutSetupScreenState
 
   void _reload() {
     _load = Future.wait([
-      ref.read(stripeMarketplaceRepositoryProvider).runtimeStatus(),
-      ref.read(stripeMarketplaceRepositoryProvider).payoutStatus(),
-    ]).then((values) => {'runtime': values[0], 'payout': values[1]});
-  }
-
-  Future<void> _startOnboarding() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _notice = null;
+      ref.read(stripeMarketplaceRepositoryProvider).teenRecipientStatus(),
+      ref.read(stripeMarketplaceRepositoryProvider).guardianPaymentSetupOptions(),
+    ]).then((values) => {
+      'recipient': values[0],
+      'guardians': values[1],
     });
-    try {
-      final repository = ref.read(stripeMarketplaceRepositoryProvider);
-      await repository.createConnectedAccount();
-      final origin = AppConfig.publicWebOrigin;
-      final link = await repository.createOnboardingLink(
-        returnUrl: '$origin/stripe/onboarding-return',
-        refreshUrl: '$origin/stripe/onboarding-refresh',
-      );
-      final uri = safeStripeConnectUri(
-        link['onboarding_url']?.toString() ?? '',
-      );
-      if (uri == null) {
-        throw StateError('Invalid Stripe onboarding URL.');
-      }
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened) throw StateError('Could not open Stripe onboarding.');
-      _notice =
-          'Stripe onboarding opened in your browser. Return here and refresh status after finishing.';
-    } catch (error) {
-      _notice = userFacingError(error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
-  Future<void> _synchronize() async {
+  Future<void> _requestGuardianSetup(String guardianLinkId) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -84,11 +57,15 @@ class _StripePayoutSetupScreenState
     try {
       await ref
           .read(stripeMarketplaceRepositoryProvider)
-          .synchronizePayoutStatus();
+          .requestGuardianPaymentSetup(guardianLinkId);
       if (!mounted) return;
-      setState(_reload);
+      setState(() {
+        _notice =
+            'Request sent. Your guardian must accept the separate payment authorization and complete Stripe onboarding. You cannot open or own the connected account yourself.';
+        _reload();
+      });
     } catch (error) {
-      _notice = userFacingError(error);
+      if (mounted) _notice = userFacingError(error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -100,9 +77,13 @@ class _StripePayoutSetupScreenState
       children: [
         const MortHeader(
           eyebrow: 'Teen earnings',
-          title: 'Stripe payout setup',
+          title: 'Guardian payout setup',
           subtitle:
-              'Stripe-hosted onboarding handles payout details and any provider-required guardian steps. MORT does not collect bank credentials or Stripe identity documents.',
+              'Your guardian must own and complete the Stripe connected account. Your MORT teen profile and gig history remain yours.',
+        ),
+        const MortSafetyBanner(
+          message:
+              'This payment authorization is separate from optional Guardian Mode. It does not give a guardian unrestricted access to your MORT account, messages, or private activity.',
         ),
         FutureBuilder<Map<String, dynamic>>(
           future: _load,
@@ -112,13 +93,16 @@ class _StripePayoutSetupScreenState
             }
             if (snapshot.hasError) {
               return MortErrorState(
-                title: 'Payout status unavailable',
+                title: 'Payout setup unavailable',
                 message: userFacingError(snapshot.error),
               );
             }
-            final runtime = snapshot.data?['runtime'] as Map<String, dynamic>;
-            final payout = snapshot.data?['payout'] as Map<String, dynamic>;
-            final enabled = runtime['connected_onboarding_enabled'] == true;
+            final recipient =
+                snapshot.data?['recipient'] as Map<String, dynamic>? ?? {};
+            final guardians =
+                snapshot.data?['guardians'] as List<Map<String, dynamic>>? ??
+                    const [];
+            final status = recipient['status']?.toString() ?? 'not_started';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -127,51 +111,268 @@ class _StripePayoutSetupScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       MortBadge(
-                        label: _label(payout['status'] ?? 'not_started'),
-                        color: payout['payouts_enabled'] == true
+                        label: status.replaceAll('_', ' '),
+                        color: recipient['recipient_ready'] == true
                             ? MortColors.accent
                             : MortColors.warning,
                       ),
                       const SizedBox(height: MortSpacing.sm),
                       Text(
-                        payout['payouts_enabled'] == true
-                            ? 'Stripe reports this payout account can receive payouts.'
-                            : enabled
-                            ? 'Finish the Stripe-hosted requirements before a transfer can be requested.'
-                            : 'Sandbox onboarding is currently off. No payout account can be created.',
+                        recipient['recipient_ready'] == true
+                            ? 'Your guardian-owned Stripe account is ready for server-side transfer eligibility checks.'
+                            : status == 'guardian_consent_pending'
+                            ? 'Your request is waiting for your guardian to accept.'
+                            : 'No teen-owned Stripe account can be created. A guardian must complete the setup.',
                       ),
-                      if (payout['guardian_requirement_status'] != null)
-                        Text(
-                          'Provider guardian status: ${_label(payout['guardian_requirement_status'])}',
-                        ),
                     ],
                   ),
                 ),
-                const SizedBox(height: MortSpacing.sm),
-                MortButton(
-                  label: 'Open Stripe-hosted onboarding',
-                  icon: Icons.open_in_new,
-                  onPressed: enabled && !_busy ? _startOnboarding : null,
-                ),
-                const SizedBox(height: MortSpacing.sm),
-                MortButton(
-                  label: 'Refresh payout status',
-                  icon: Icons.refresh,
-                  style: MortButtonStyle.secondary,
-                  onPressed: enabled && !_busy ? _synchronize : null,
-                ),
+                const SizedBox(height: MortSpacing.md),
+                if (guardians.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    value: _selectedGuardianLinkId,
+                    decoration: const InputDecoration(
+                      labelText: 'Choose your linked guardian',
+                    ),
+                    items: guardians.map((guardian) {
+                      final id = guardian['guardian_link_id']?.toString() ?? '';
+                      final name =
+                          guardian['guardian_display_name']?.toString() ??
+                              'Guardian';
+                      return DropdownMenuItem(value: id, child: Text(name));
+                    }).toList(),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(
+                              () => _selectedGuardianLinkId = value,
+                            ),
+                  ),
+                  const SizedBox(height: MortSpacing.sm),
+                  MortButton(
+                    label: 'Request payment setup',
+                    icon: Icons.send_outlined,
+                    busy: _busy,
+                    onPressed: _selectedGuardianLinkId == null
+                        ? null
+                        : () => _requestGuardianSetup(
+                              _selectedGuardianLinkId!,
+                            ),
+                  ),
+                ] else
+                  const MortCard(
+                    child: Text(
+                      'You do not have an active, mutually consented guardian link. Guardian Mode remains optional for MORT use, but Stripe payout setup requires a separate verified guardian authorization.',
+                    ),
+                  ),
                 if (_notice != null) ...[
                   const SizedBox(height: MortSpacing.sm),
                   MortCard(color: MortColors.cardAlt, child: Text(_notice!)),
                 ],
                 const SizedBox(height: MortSpacing.sm),
-                const MortSafetyBanner(
-                  message:
-                      'Guardian Mode in MORT is optional and separate from any guardian or age requirement Stripe may apply to a payout account.',
+                MortButton(
+                  label: 'Refresh setup status',
+                  icon: Icons.refresh,
+                  style: MortButtonStyle.secondary,
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                            _notice = null;
+                            _reload();
+                          }),
                 ),
               ],
             );
           },
+        ),
+      ],
+    );
+  }
+}
+
+class GuardianStripePaymentSetupScreen extends ConsumerStatefulWidget {
+  const GuardianStripePaymentSetupScreen({super.key});
+
+  @override
+  ConsumerState<GuardianStripePaymentSetupScreen> createState() =>
+      _GuardianStripePaymentSetupScreenState();
+}
+
+class _GuardianStripePaymentSetupScreenState
+    extends ConsumerState<GuardianStripePaymentSetupScreen> {
+  late Future<List<Map<String, dynamic>>> _load;
+  bool _busy = false;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _load = ref
+        .read(stripeMarketplaceRepositoryProvider)
+        .pendingGuardianPaymentSetups();
+  }
+
+  Future<bool> _confirmPaymentAuthorization(String teenName) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Authorize guardian-owned Stripe setup?'),
+            content: Text(
+              'You are confirming that you are the legal guardian and are at least 18. You authorize MORT to associate $teenName’s marketplace earnings with a Stripe connected account opened in your own legal name. You must complete Stripe’s identity and payout onboarding truthfully. This is separate from optional Guardian Mode. You may revoke this MORT authorization; future transfers will then be blocked. Do not continue unless you understand and accept these responsibilities.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Not now'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Accept and continue'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _continueSetup(Map<String, dynamic> row) async {
+    if (_busy) return;
+    final teenId = row['teen_user_id']?.toString() ?? '';
+    final authorizationId = row['authorization_id']?.toString() ?? '';
+    final consentVersion = row['consent_version']?.toString() ?? '';
+    final teenName = row['teen_display_name']?.toString() ?? 'your teen';
+    if (teenId.isEmpty || authorizationId.isEmpty || consentVersion.isEmpty) {
+      setState(() => _notice = 'The payment authorization record is incomplete.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
+    try {
+      final repository = ref.read(stripeMarketplaceRepositoryProvider);
+      if (row['needs_consent'] == true) {
+        final accepted = await _confirmPaymentAuthorization(teenName);
+        if (!accepted) return;
+        await repository.acceptGuardianPaymentSetup(
+          authorizationId: authorizationId,
+          consentVersion: consentVersion,
+        );
+      }
+
+      await repository.createConnectedAccount(teenId: teenId);
+      final origin = AppConfig.publicWebOrigin;
+      final link = await repository.createOnboardingLink(
+        teenId: teenId,
+        returnUrl: '$origin/stripe/onboarding-return',
+        refreshUrl: '$origin/stripe/onboarding-refresh',
+      );
+      final uri = safeStripeConnectUri(
+        link['onboarding_url']?.toString() ?? '',
+      );
+      if (uri == null) throw StateError('Invalid Stripe onboarding URL.');
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) throw StateError('Could not open Stripe onboarding.');
+      if (!mounted) return;
+      setState(() {
+        _notice =
+            'Stripe onboarding opened. Complete it in your own legal name, then return here to refresh status.';
+        _reload();
+      });
+    } catch (error) {
+      if (mounted) _notice = userFacingError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MortScreen(
+      children: [
+        const MortHeader(
+          eyebrow: 'Guardian payments',
+          title: 'Teen payout authorizations',
+          subtitle:
+              'Only requests initiated by a linked teen appear here. You own the Stripe connected account and complete Stripe-hosted onboarding yourself.',
+        ),
+        const MortSafetyBanner(
+          message:
+              'This authorization is not Guardian Mode consent. Stripe identity documents, SSN details, and bank credentials are collected by Stripe, not MORT.',
+        ),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _load,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const MortSkeletonCard();
+            }
+            if (snapshot.hasError) {
+              return MortErrorState(
+                title: 'Payment requests unavailable',
+                message: userFacingError(snapshot.error),
+              );
+            }
+            final rows = snapshot.data ?? const [];
+            if (rows.isEmpty) {
+              return const MortCard(
+                child: Text(
+                  'No guardian payment setup requests need your attention.',
+                ),
+              );
+            }
+            return Column(
+              children: rows.map((row) {
+                final name =
+                    row['teen_display_name']?.toString() ?? 'MORT teen';
+                final needsConsent = row['needs_consent'] == true;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: MortSpacing.sm),
+                  child: MortCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: MortSpacing.xs),
+                        Text(
+                          needsConsent
+                              ? 'The teen requested a guardian-owned payout account. Your explicit payment authorization is required.'
+                              : 'You authorized this setup. Complete or resume Stripe onboarding to finish account verification.',
+                        ),
+                        const SizedBox(height: MortSpacing.sm),
+                        MortButton(
+                          label: needsConsent
+                              ? 'Review and authorize'
+                              : 'Continue Stripe onboarding',
+                          icon: Icons.open_in_new,
+                          busy: _busy,
+                          onPressed: _busy ? null : () => _continueSetup(row),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+        if (_notice != null) ...[
+          const SizedBox(height: MortSpacing.sm),
+          MortCard(color: MortColors.cardAlt, child: Text(_notice!)),
+        ],
+        MortButton(
+          label: 'Refresh requests',
+          icon: Icons.refresh,
+          style: MortButtonStyle.secondary,
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                    _notice = null;
+                    _reload();
+                  }),
         ),
       ],
     );
