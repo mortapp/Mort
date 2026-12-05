@@ -62,6 +62,7 @@ test('guardian must be an active verified adult before acceptance or account pre
 test('Stripe account is owned by the guardian, never provisioned from teen identity', () => {
   assert.match(migration, /values \(\s*p_guardian_user_id, p_environment, p_provider_account_id/i);
   assert.match(migration, /connected\.user_id = mapping\.guardian_user_id/i);
+  assert.match(migration, /guardian_multi_teen_account_mapping_not_approved/i);
   assert.match(createAccount, /type: "express"/);
   assert.match(createAccount, /business_type: "individual"/);
   assert.match(createAccount, /email: context\.user\.email/);
