@@ -768,6 +768,27 @@ begin
   end if;
   return jsonb_build_object(
     'status', case
+      when mapping.id is not null and account.id is not null and not exists (
+        select 1 from public.profiles guardian
+         where guardian.id = mapping.guardian_user_id
+           and guardian.role = 'guardian' and guardian.account_status = 'active'
+           and guardian.verification_status = 'approved'
+           and guardian.date_of_birth <= (current_date - interval '18 years')::date
+           and exists (
+             select 1 from public.verification_cases verification
+              where verification.user_id = guardian.id
+                and verification.verification_type = 'identity'
+                and verification.status = 'verified'
+                and (verification.expires_at is null or verification.expires_at > now())
+           )
+           and exists (
+             select 1 from public.verification_cases verification
+              where verification.user_id = guardian.id
+                and verification.verification_type = 'age'
+                and verification.status = 'verified'
+                and (verification.expires_at is null or verification.expires_at > now())
+           )
+      ) then 'review_required'
       when mapping.id is not null and account.id is not null then account.onboarding_status
       when authorization.status = 'teen_requested' then 'guardian_consent_pending'
       when authorization.status = 'revoked' then 'revoked'
@@ -780,7 +801,21 @@ begin
       and account.details_submitted
       and account.payouts_enabled
       and account.transfers_capability_status = 'active'
-      and account.requirements_status = 'satisfied', false
+      and account.requirements_status = 'satisfied'
+      and exists (
+        select 1 from public.profiles guardian
+         where guardian.id = mapping.guardian_user_id
+           and guardian.role = 'guardian' and guardian.account_status = 'active'
+           and guardian.verification_status = 'approved'
+           and guardian.date_of_birth <= (current_date - interval '18 years')::date
+      )
+      and exists (
+        select 1 from public.profiles teen
+         where teen.id = mapping.teen_user_id
+           and teen.role = 'teen' and teen.account_status = 'active'
+           and teen.date_of_birth > (current_date - interval '18 years')::date
+           and teen.date_of_birth <= (current_date - interval '13 years')::date
+      ), false
     ),
     'provider', 'stripe'
   );
