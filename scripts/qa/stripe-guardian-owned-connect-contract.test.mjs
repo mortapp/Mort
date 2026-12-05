@@ -55,7 +55,7 @@ test('guardian must be an active verified adult before acceptance or account pre
   assert.ok(migration.includes("verification_type = 'identity'"));
   assert.ok(migration.includes("verification_type = 'age'"));
   assert.match(migration, /verification\.status = 'verified'/i);
-  assert.match(migration, /public\\.verification_cases/i);
+  assert.ok(migration.includes('public.verification_cases'));
   assert.match(migration, /verified_guardian_identity_required/i);
 });
 
