@@ -199,6 +199,10 @@ jobs:
       - run: flutter pub get
       - name: Show exact formatter output for changed profile contract tests
         run: dart format --output=show test/profile_persistence_contract_test.dart test/video_profile_job_hardening_test.dart
+      - name: Show formatter diff for Stripe payment screens
+        run: |
+          dart format --output=show lib/features/payments/stripe_marketplace_screens.dart > /tmp/stripe-screen-formatted.dart
+          diff -u lib/features/payments/stripe_marketplace_screens.dart /tmp/stripe-screen-formatted.dart || true
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub test/features/payment_os_integration_test.dart
