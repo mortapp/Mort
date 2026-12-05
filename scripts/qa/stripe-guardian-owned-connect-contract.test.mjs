@@ -50,7 +50,7 @@ test('payment authorization is separate, private, revocable, and mutually consen
 
 test('guardian must be an active verified adult before acceptance or account preparation', () => {
   assert.match(migration, /guardian\.role <> 'guardian'/i);
-  assert.match(migration, /guardian\.date_of_birth <=? \(current_date - interval '18 years'\)/i);
+  assert.match(migration, /guardian\\.date_of_birth > \\(current_date - interval '18 years'\\)/i);
   assert.match(migration, /guardian\.verification_status <> 'approved'/i);
   assert.match(migration, /verification\.status = 'verified'/i);
   assert.match(migration, /verification\.age_band = 'adult_18_plus'/i);
