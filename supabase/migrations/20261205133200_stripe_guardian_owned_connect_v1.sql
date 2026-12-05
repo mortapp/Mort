@@ -174,6 +174,16 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required' using errcode = '42501';
   end if;
+  if guardian.verification_status <> 'approved' or not exists (
+    select 1 from public.identity_verifications verification
+     where verification.user_id = guardian.id
+       and verification.account_role = 'guardian'
+       and verification.status = 'verified'
+       and verification.age_band = 'adult_18_plus'
+       and (verification.expires_at is null or verification.expires_at > now())
+  ) then
+    raise exception 'verified_guardian_identity_required' using errcode = '42501';
+  end if;
   if teen.id is null or teen.role <> 'teen' or teen.account_status <> 'active'
      or teen.date_of_birth is null
      or date_part('year', age(current_date, teen.date_of_birth)) < 13
@@ -286,6 +296,14 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required';
   end if;
+  if guardian.verification_status <> 'approved' or not exists (
+    select 1 from public.identity_verifications verification
+     where verification.user_id = guardian.id
+       and verification.account_role = 'guardian'
+       and verification.status = 'verified'
+       and verification.age_band = 'adult_18_plus'
+       and (verification.expires_at is null or verification.expires_at > now())
+  ) then raise exception 'verified_guardian_identity_required'; end if;
   if teen.id is null or teen.role <> 'teen' or teen.account_status <> 'active' then
     raise exception 'eligible_teen_required';
   end if;
@@ -727,8 +745,16 @@ begin
   if not exists (
     select 1 from public.profiles
      where id = guardian_id and role = 'guardian' and account_status = 'active'
+       and verification_status = 'approved'
        and date_of_birth is not null
        and date_of_birth <= (current_date - interval '18 years')::date
+  ) or not exists (
+    select 1 from public.identity_verifications verification
+     where verification.user_id = guardian_id
+       and verification.account_role = 'guardian'
+       and verification.status = 'verified'
+       and verification.age_band = 'adult_18_plus'
+       and (verification.expires_at is null or verification.expires_at > now())
   ) then raise exception 'verified_adult_guardian_required' using errcode = '42501'; end if;
 
   select coalesce(jsonb_agg(jsonb_build_object(
