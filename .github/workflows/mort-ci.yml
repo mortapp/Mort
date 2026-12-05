@@ -203,6 +203,8 @@ jobs:
         run: |
           dart format --output=show lib/features/payments/stripe_marketplace_screens.dart > /tmp/stripe-screen-formatted.dart
           diff -u lib/features/payments/stripe_marketplace_screens.dart /tmp/stripe-screen-formatted.dart || true
+      - name: Show guardian payment screen formatter output
+        run: dart format --output=show lib/features/payments/stripe_marketplace_screens.dart
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub test/features/payment_os_integration_test.dart
