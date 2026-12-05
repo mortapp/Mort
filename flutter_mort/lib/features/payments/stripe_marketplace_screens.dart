@@ -47,8 +47,33 @@ class _StripePayoutSetupScreenState
     ]).then((values) => {'recipient': values[0], 'guardians': values[1]});
   }
 
+  Future<bool> _confirmTeenPaymentSetup() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Request guardian payout setup?'),
+            content: const Text(
+              'I am asking my linked guardian to set up a Stripe connected account in their own legal name so eligible MORT gig earnings can be transferred to that account. I understand this is separate from optional Guardian Mode, my guardian must review and explicitly accept the payment authorization, and my guardian—not me—will complete Stripe identity and bank verification. I can revoke this payment setup request in MORT.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Not now'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Send request'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _requestGuardianSetup(String guardianLinkId) async {
     if (_busy) return;
+    final confirmed = await _confirmTeenPaymentSetup();
+    if (!confirmed || !mounted) return;
     setState(() {
       _busy = true;
       _notice = null;
