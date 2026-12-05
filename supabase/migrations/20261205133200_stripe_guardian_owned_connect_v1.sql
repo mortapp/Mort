@@ -762,6 +762,7 @@ begin
     'teen_user_id', teen.id,
     'teen_display_name', coalesce(nullif(btrim(teen.display_name), ''), 'MORT teen'),
     'consent_version', authorization.consent_version,
+    'needs_consent', authorization.status = 'teen_requested',
     'requested_at', authorization.teen_requested_at
   ) order by authorization.teen_requested_at), '[]'::jsonb)
   into result
@@ -775,9 +776,27 @@ begin
    and link.teen_consent_at is not null
    and link.guardian_consent_at is not null
   where authorization.guardian_user_id = guardian_id
-    and authorization.status = 'teen_requested'
-    and authorization.guardian_accepted_at is null
+    and authorization.status in ('teen_requested','active')
     and authorization.revoked_at is null
+    and (
+      authorization.status = 'teen_requested'
+      or not exists (
+        select 1
+          from private.stripe_guardian_recipient_mappings mapping
+          join private.stripe_connected_accounts connected
+            on connected.id = mapping.connected_account_id
+           and connected.user_id = guardian_id
+           and connected.environment = mapping.environment
+         where mapping.authorization_id = authorization.id
+           and mapping.status = 'active'
+           and mapping.revoked_at is null
+           and connected.onboarding_status = 'complete'
+           and connected.details_submitted
+           and connected.payouts_enabled
+           and connected.transfers_capability_status = 'active'
+           and connected.requirements_status = 'satisfied'
+      )
+    )
     and authorization.environment = (
       select private.stripe_environment_for_mode(mode)
       from private.stripe_runtime_controls where singleton
