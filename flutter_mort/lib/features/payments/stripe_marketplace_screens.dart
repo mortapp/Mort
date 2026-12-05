@@ -221,7 +221,7 @@ class _GuardianStripePaymentSetupScreenState
           builder: (dialogContext) => AlertDialog(
             title: const Text('Authorize guardian-owned Stripe setup?'),
             content: Text(
-              'I confirm I am $teenName’s legal guardian and at least 18 years old. I authorize MORT to associate the teen marketplace earnings with a Stripe Express connected account opened in my own legal name. I will provide accurate identity and payout details directly to Stripe and accept the applicable Stripe connected account agreement. MORT may use this account as the recipient destination for eligible transfers for the teen completed marketplace gigs. This authorization is separate from optional Guardian Mode and may be revoked in MORT, which blocks future transfers but does not reverse transfers already sent.',
+              'I confirm I am $teenName’s legal guardian and at least 18 years old. I authorize MORT to associate the teen marketplace earnings with a Stripe Express connected account opened in my own legal name. I will provide accurate identity and payout details directly to Stripe and accept the applicable Stripe connected account agreement. I understand Stripe pays out to the bank account attached to my guardian-owned connected account; MORT records the teen marketplace earnings separately, and I am responsible for handling the teen funds in accordance with applicable law. MORT may use this account as the recipient destination for eligible transfers for the teen completed marketplace gigs. This authorization is separate from optional Guardian Mode and may be revoked in MORT, which blocks future transfers but does not reverse transfers already sent.',
             ),
             actions: [
               TextButton(
