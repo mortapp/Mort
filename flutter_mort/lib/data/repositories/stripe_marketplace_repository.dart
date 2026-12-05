@@ -46,10 +46,7 @@ class StripeMarketplaceRepository extends RepositoryBase {
     return _map(
       await client.rpc(
         'request_stripe_guardian_payment_setup',
-        params: {
-          'p_guardian_link_id': guardianLinkId,
-          'p_environment': 'test',
-        },
+        params: {'p_guardian_link_id': guardianLinkId, 'p_environment': 'test'},
       ),
     );
   }
