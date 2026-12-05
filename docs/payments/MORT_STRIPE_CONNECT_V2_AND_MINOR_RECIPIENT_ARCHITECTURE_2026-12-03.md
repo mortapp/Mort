@@ -1,3 +1,5 @@
+> **Superseded as the MORT account-ownership target on 2026-12-04.** This earlier proposal's teen-owned recipient configuration is not the implementation target following Stripe support's written guardian-ownership guidance. Do not use it to provision new teen accounts. The new decision is [MORT Stripe guardian-owned Connect decision](MORT_STRIPE_GUARDIAN_OWNED_CONNECT_DECISION_2026-12-04.md). Retain this document only as historical design context; any Accounts v2 recipient configuration must be revalidated against the guardian-owner model and confirmed by Stripe.
+
 # MORT Stripe Connect v2 and minor-recipient architecture
 
 **Status: architecture decision required; no Stripe onboarding or financial controls are enabled.**  
