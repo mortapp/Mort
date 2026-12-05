@@ -17,7 +17,7 @@ Deno.serve(async (request: Request) => {
 
   try {
     const context = await authenticate(request);
-    await requireRateLimit(context, "stripe_guardian_onboarding_link");
+    await requireRateLimit(context, "stripe_onboarding_link");
     const payload = await readJson<{
       teen_id?: unknown;
       return_url?: unknown;
@@ -67,7 +67,7 @@ Deno.serve(async (request: Request) => {
       linkUrl?.origin !== "https://connect.stripe.com" ||
       linkUrl.username || linkUrl.password
     ) {
-      throw new Error("stripe_guardian_onboarding_link_response_mismatch");
+      throw new Error("stripe_onboarding_link_response_mismatch");
     }
 
     const { error: recordError } = await context.serviceClient.rpc(
