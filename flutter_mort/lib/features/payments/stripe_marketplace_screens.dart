@@ -41,11 +41,10 @@ class _StripePayoutSetupScreenState
   void _reload() {
     _load = Future.wait([
       ref.read(stripeMarketplaceRepositoryProvider).teenRecipientStatus(),
-      ref.read(stripeMarketplaceRepositoryProvider).guardianPaymentSetupOptions(),
-    ]).then((values) => {
-      'recipient': values[0],
-      'guardians': values[1],
-    });
+      ref
+          .read(stripeMarketplaceRepositoryProvider)
+          .guardianPaymentSetupOptions(),
+    ]).then((values) => {'recipient': values[0], 'guardians': values[1]});
   }
 
   Future<void> _requestGuardianSetup(String guardianLinkId) async {
@@ -101,7 +100,7 @@ class _StripePayoutSetupScreenState
                 snapshot.data?['recipient'] as Map<String, dynamic>? ?? {};
             final guardians =
                 snapshot.data?['guardians'] as List<Map<String, dynamic>>? ??
-                    const [];
+                const [];
             final status = recipient['status']?.toString() ?? 'not_started';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,14 +137,13 @@ class _StripePayoutSetupScreenState
                       final id = guardian['guardian_link_id']?.toString() ?? '';
                       final name =
                           guardian['guardian_display_name']?.toString() ??
-                              'Guardian';
+                          'Guardian';
                       return DropdownMenuItem(value: id, child: Text(name));
                     }).toList(),
                     onChanged: _busy
                         ? null
-                        : (value) => setState(
-                              () => _selectedGuardianLinkId = value,
-                            ),
+                        : (value) =>
+                              setState(() => _selectedGuardianLinkId = value),
                   ),
                   const SizedBox(height: MortSpacing.sm),
                   MortButton(
@@ -154,9 +152,7 @@ class _StripePayoutSetupScreenState
                     busy: _busy,
                     onPressed: _selectedGuardianLinkId == null
                         ? null
-                        : () => _requestGuardianSetup(
-                              _selectedGuardianLinkId!,
-                            ),
+                        : () => _requestGuardianSetup(_selectedGuardianLinkId!),
                   ),
                 ] else
                   const MortCard(
@@ -176,9 +172,9 @@ class _StripePayoutSetupScreenState
                   onPressed: _busy
                       ? null
                       : () => setState(() {
-                            _notice = null;
-                            _reload();
-                          }),
+                          _notice = null;
+                          _reload();
+                        }),
                 ),
               ],
             );
@@ -245,7 +241,9 @@ class _GuardianStripePaymentSetupScreenState
     final consentVersion = row['consent_version']?.toString() ?? '';
     final teenName = row['teen_display_name']?.toString() ?? 'your teen';
     if (teenId.isEmpty || authorizationId.isEmpty || consentVersion.isEmpty) {
-      setState(() => _notice = 'The payment authorization record is incomplete.');
+      setState(
+        () => _notice = 'The payment authorization record is incomplete.',
+      );
       return;
     }
 
@@ -335,7 +333,10 @@ class _GuardianStripePaymentSetupScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: Theme.of(context).textTheme.titleMedium),
+                        Text(
+                          name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                         const SizedBox(height: MortSpacing.xs),
                         Text(
                           needsConsent
@@ -370,9 +371,9 @@ class _GuardianStripePaymentSetupScreenState
           onPressed: _busy
               ? null
               : () => setState(() {
-                    _notice = null;
-                    _reload();
-                  }),
+                  _notice = null;
+                  _reload();
+                }),
         ),
       ],
     );
