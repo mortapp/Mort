@@ -229,7 +229,7 @@ class _StripePayoutSetupScreenState
                   MortCard(color: MortColors.cardAlt, child: Text(_notice!)),
                 ],
                 const SizedBox(height: MortSpacing.sm),
-                if (recipient['authorization_id'] is String)
+                if (recipient['authorization_id'] is String && status != 'revoked')
                   MortButton(
                     label: 'Revoke payment authorization',
                     icon: Icons.block_outlined,
