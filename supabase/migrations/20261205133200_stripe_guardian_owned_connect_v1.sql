@@ -174,14 +174,21 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required' using errcode = '42501';
   end if;
-  if guardian.verification_status <> 'approved' or not exists (
-    select 1 from public.identity_verifications verification
-     where verification.user_id = guardian.id
-       and verification.account_role = 'guardian'
-       and verification.status = 'verified'
-       and verification.age_band = 'adult_18_plus'
-       and (verification.expires_at is null or verification.expires_at > now())
-  ) then
+  if guardian.verification_status <> 'approved'
+     or not exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'identity'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     )
+     or not exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'age'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     ) then
     raise exception 'verified_guardian_identity_required' using errcode = '42501';
   end if;
   if teen.id is null or teen.role <> 'teen' or teen.account_status <> 'active'
@@ -296,14 +303,21 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required';
   end if;
-  if guardian.verification_status <> 'approved' or not exists (
-    select 1 from public.identity_verifications verification
-     where verification.user_id = guardian.id
-       and verification.account_role = 'guardian'
-       and verification.status = 'verified'
-       and verification.age_band = 'adult_18_plus'
-       and (verification.expires_at is null or verification.expires_at > now())
-  ) then raise exception 'verified_guardian_identity_required'; end if;
+  if guardian.verification_status <> 'approved'
+     or not exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'identity'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     )
+     or not exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'age'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     ) then raise exception 'verified_guardian_identity_required'; end if;
   if teen.id is null or teen.role <> 'teen' or teen.account_status <> 'active' then
     raise exception 'eligible_teen_required';
   end if;
@@ -749,11 +763,16 @@ begin
        and date_of_birth is not null
        and date_of_birth <= (current_date - interval '18 years')::date
   ) or not exists (
-    select 1 from public.identity_verifications verification
+    select 1 from public.verification_cases verification
      where verification.user_id = guardian_id
-       and verification.account_role = 'guardian'
+       and verification.verification_type = 'identity'
        and verification.status = 'verified'
-       and verification.age_band = 'adult_18_plus'
+       and (verification.expires_at is null or verification.expires_at > now())
+  ) or not exists (
+    select 1 from public.verification_cases verification
+     where verification.user_id = guardian_id
+       and verification.verification_type = 'age'
+       and verification.status = 'verified'
        and (verification.expires_at is null or verification.expires_at > now())
   ) then raise exception 'verified_adult_guardian_required' using errcode = '42501'; end if;
 
