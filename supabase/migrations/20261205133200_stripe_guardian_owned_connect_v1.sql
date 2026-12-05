@@ -81,7 +81,7 @@ declare
   link public.guardian_links%rowtype;
   control private.stripe_runtime_controls%rowtype;
   auth_record private.stripe_guardian_payment_authorizations%rowtype;
-  consent_version constant text := 'mort_guardian_connect_v2_2026-12-05';
+  v_consent_version constant text := 'mort_guardian_connect_v2_2026-12-05';
 begin
   if auth.uid() is null then raise exception 'authentication_required' using errcode = '42501'; end if;
   select * into teen from public.profiles where id = auth.uid();
@@ -112,11 +112,11 @@ begin
     raise exception 'sandbox_provider_qa_not_approved';
   end if;
 
-  select * into auth_record from private.stripe_guardian_payment_authorizations
+  select * into auth_record from private.stripe_guardian_payment_authorizations authorization
    where teen_user_id = auth.uid()
      and guardian_user_id = link.guardian_user_id
      and environment = p_environment
-     and consent_version = consent_version
+     and authorization.consent_version = v_consent_version
      and status in ('teen_requested','active')
    order by created_at desc limit 1;
   if auth_record.id is not null then
@@ -129,7 +129,7 @@ begin
     teen_user_id, guardian_user_id, guardian_link_id, environment, consent_version,
     teen_consent_text_sha256, status, teen_requested_at, updated_at
   ) values (
-    auth.uid(), link.guardian_user_id, link.id, p_environment, consent_version,
+    auth.uid(), link.guardian_user_id, link.id, p_environment, v_consent_version,
     encode(extensions.digest(convert_to(
       'I am asking my linked guardian to set up a Stripe connected account in their own legal name so eligible MORT gig earnings can be transferred to that account. I understand this is separate from optional Guardian Mode, my guardian must review and explicitly accept the payment authorization, and my guardian—not me—will complete Stripe identity and bank verification. I can revoke this payment setup request in MORT.',
       'utf8'
