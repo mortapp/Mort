@@ -69,7 +69,7 @@ test('new evidence-bearing verification cases are denied until the second approv
 test('the applied Storage gate is restrictive and caller-folder scoped', () => {
   assert.match(
     generic,
-    /create policy mort_verification_evidence_intake_gate on storage\.objects\s+as restrictive\s+for insert\s+to authenticated/i,
+    /create policy mort_verification_evidence_intake_gate\\s+on storage\\.objects\\s+as restrictive\\s+for insert\\s+to authenticated/i,
   );
   assert.match(generic, /name ~ \(/i);
   assert.match(generic, /select auth\.uid\(\)/i);
