@@ -70,6 +70,45 @@ class _StripePayoutSetupScreenState
         false;
   }
 
+  Future<void> _revokePaymentAuthorization(String authorizationId) async {
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Revoke payment authorization?'),
+            content: const Text(
+              'This blocks future transfers to the guardian-owned Stripe account. It does not reverse transfers already sent or close the guardian’s Stripe account.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Keep authorization'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Revoke'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(stripeMarketplaceRepositoryProvider)
+          .revokeGuardianPaymentSetup(authorizationId);
+      if (!mounted) return;
+      setState(() {
+        _notice = 'Payment authorization revoked. Future transfers are blocked.';
+        _reload();
+      });
+    } catch (error) {
+      if (mounted) setState(() => _notice = userFacingError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _requestGuardianSetup(String guardianLinkId) async {
     if (_busy) return;
     final confirmed = await _confirmTeenPaymentSetup();
@@ -190,6 +229,17 @@ class _StripePayoutSetupScreenState
                   MortCard(color: MortColors.cardAlt, child: Text(_notice!)),
                 ],
                 const SizedBox(height: MortSpacing.sm),
+                if (recipient['authorization_id'] is String)
+                  MortButton(
+                    label: 'Revoke payment authorization',
+                    icon: Icons.block_outlined,
+                    style: MortButtonStyle.secondary,
+                    onPressed: _busy
+                        ? null
+                        : () => _revokePaymentAuthorization(
+                              recipient['authorization_id'] as String,
+                            ),
+                  ),
                 MortButton(
                   label: 'Refresh setup status',
                   icon: Icons.refresh,
@@ -257,6 +307,47 @@ class _GuardianStripePaymentSetupScreenState
           ),
         ) ??
         false;
+  }
+
+  Future<void> _revokeSetup(Map<String, dynamic> row) async {
+    final authorizationId = row['authorization_id']?.toString() ?? '';
+    if (authorizationId.isEmpty || _busy) return;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Revoke teen payment authorization?'),
+            content: const Text(
+              'This blocks future transfers to your connected account. It does not reverse transfers already sent or close your Stripe account.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Keep authorization'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Revoke'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(stripeMarketplaceRepositoryProvider)
+          .revokeGuardianPaymentSetup(authorizationId);
+      if (!mounted) return;
+      setState(() {
+        _notice = 'Payment authorization revoked. Future transfers are blocked.';
+        _reload();
+      });
+    } catch (error) {
+      if (mounted) setState(() => _notice = userFacingError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _continueSetup(Map<String, dynamic> row) async {
@@ -376,6 +467,13 @@ class _GuardianStripePaymentSetupScreenState
                           icon: Icons.open_in_new,
                           busy: _busy,
                           onPressed: _busy ? null : () => _continueSetup(row),
+                        ),
+                        const SizedBox(height: MortSpacing.xs),
+                        MortButton(
+                          label: 'Revoke payment authorization',
+                          icon: Icons.block_outlined,
+                          style: MortButtonStyle.secondary,
+                          onPressed: _busy ? null : () => _revokeSetup(row),
                         ),
                       ],
                     ),
