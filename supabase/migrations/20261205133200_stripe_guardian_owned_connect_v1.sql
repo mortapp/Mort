@@ -8,7 +8,7 @@ create table private.stripe_guardian_payment_authorizations (
   id uuid primary key default gen_random_uuid(),
   teen_user_id uuid not null references auth.users(id) on delete restrict,
   guardian_user_id uuid not null references auth.users(id) on delete restrict,
-  guardian_link_id uuid not null references public.guardian_connections(id) on delete restrict,
+  guardian_link_id uuid not null,
   environment text not null check (environment in ('test','live')),
   consent_version text not null check (char_length(consent_version) between 8 and 120),
   teen_consent_text_sha256 text not null check (char_length(teen_consent_text_sha256) = 64 and teen_consent_text_sha256 ~ '^[a-f0-9]{64}'),
@@ -26,6 +26,32 @@ create table private.stripe_guardian_payment_authorizations (
   constraint stripe_guardian_payment_authorization_revoked_check
     check (status <> 'revoked' or revoked_at is not null),
 );
+
+do $$
+declare
+  guardian_link_relation regclass;
+begin
+  select case
+    when link_table.relkind in ('r','p') then 'public.guardian_links'::regclass
+    when connection_table.relkind in ('r','p') then 'public.guardian_connections'::regclass
+    else null
+  end
+  into guardian_link_relation
+  from (select 1) seed
+  left join pg_class link_table
+    on link_table.oid = to_regclass('public.guardian_links')
+  left join pg_class connection_table
+    on connection_table.oid = to_regclass('public.guardian_connections');
+  if guardian_link_relation is null then
+    raise exception 'guardian_link_base_table_required';
+  end if;
+  execute format(
+    'alter table private.stripe_guardian_payment_authorizations add constraint stripe_guardian_payment_authorizations_guardian_link_fk foreign key (guardian_link_id) references %s(id) on delete RESTRICT',
+    guardian_link_relation
+  );
+end;
+$$;
+
 
 create unique index stripe_guardian_payment_auth_active_teen_env
   on private.stripe_guardian_payment_authorizations(teen_user_id, environment)
