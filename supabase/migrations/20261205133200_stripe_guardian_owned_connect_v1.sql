@@ -808,6 +808,20 @@ begin
            and guardian.role = 'guardian' and guardian.account_status = 'active'
            and guardian.verification_status = 'approved'
            and guardian.date_of_birth <= (current_date - interval '18 years')::date
+           and exists (
+             select 1 from public.verification_cases verification
+              where verification.user_id = guardian.id
+                and verification.verification_type = 'identity'
+                and verification.status = 'verified'
+                and (verification.expires_at is null or verification.expires_at > now())
+           )
+           and exists (
+             select 1 from public.verification_cases verification
+              where verification.user_id = guardian.id
+                and verification.verification_type = 'age'
+                and verification.status = 'verified'
+                and (verification.expires_at is null or verification.expires_at > now())
+           )
       )
       and exists (
         select 1 from public.profiles teen
