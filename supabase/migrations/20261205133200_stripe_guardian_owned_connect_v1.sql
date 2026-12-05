@@ -671,7 +671,7 @@ set search_path = ''
 as $$
 declare
   teen_id uuid := auth.uid();
-  environment text;
+  v_environment text;
   authorization private.stripe_guardian_payment_authorizations%rowtype;
   mapping private.stripe_guardian_recipient_mappings%rowtype;
   account private.stripe_connected_accounts%rowtype;
@@ -680,13 +680,13 @@ begin
   if not exists (select 1 from public.profiles where id = teen_id and role = 'teen') then
     raise exception 'teen_account_required' using errcode = '42501';
   end if;
-  select private.stripe_environment_for_mode(mode) into environment
+  select private.stripe_environment_for_mode(mode) into v_environment
     from private.stripe_runtime_controls where singleton;
   select * into authorization from private.stripe_guardian_payment_authorizations
-   where teen_user_id = teen_id and environment = environment
+   where teen_user_id = teen_id and private.stripe_guardian_payment_authorizations.environment = v_environment
    order by created_at desc limit 1;
   select * into mapping from private.stripe_guardian_recipient_mappings
-   where teen_user_id = teen_id and environment = environment and status = 'active'
+   where teen_user_id = teen_id and private.stripe_guardian_recipient_mappings.environment = v_environment and status = 'active'
      and revoked_at is null;
   if mapping.id is not null then
     select * into account from private.stripe_connected_accounts
