@@ -512,10 +512,36 @@ begin
      and link.status = 'active'
      and link.teen_consent_at is not null
      and link.guardian_consent_at is not null
+    join public.profiles guardian
+      on guardian.id = mapping.guardian_user_id
+     and guardian.role = 'guardian'
+     and guardian.account_status = 'active'
+     and guardian.verification_status = 'approved'
+     and guardian.date_of_birth <= (current_date - interval '18 years')::date
+    join public.profiles teen
+      on teen.id = mapping.teen_user_id
+     and teen.role = 'teen'
+     and teen.account_status = 'active'
+     and teen.date_of_birth > (current_date - interval '18 years')::date
+     and teen.date_of_birth <= (current_date - interval '13 years')::date
    where mapping.teen_user_id = p_teen_user_id
      and mapping.environment = p_environment
      and mapping.status = 'active'
      and mapping.revoked_at is null
+     and exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'identity'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     )
+     and exists (
+       select 1 from public.verification_cases verification
+        where verification.user_id = guardian.id
+          and verification.verification_type = 'age'
+          and verification.status = 'verified'
+          and (verification.expires_at is null or verification.expires_at > now())
+     )
    limit 1;
   return account;
 end;
