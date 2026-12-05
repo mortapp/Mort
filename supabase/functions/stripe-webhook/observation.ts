@@ -48,7 +48,7 @@ type Provider = Pick<
   | "transfers"
   | "refunds"
   | "payouts"
-  | "v2"
+  | "accounts"
 >;
 
 export function targetFor(event: Stripe.Event, source: Source) {
@@ -257,73 +257,50 @@ export async function observe(
       };
     }
     case "account": {
-      const item = await stripe.v2.core.accounts.retrieve(id, {
-        include: ["configuration.recipient", "identity", "requirements", "defaults"],
-      });
-      if (item.id !== id || item.livemode !== (environment === "live")) {
-        throw new Error("provider_account_mismatch");
-      }
-      const entries = item.requirements?.entries ?? [];
-      const statuses = entries.map((entry) => entry.minimum_deadline?.status);
-      const recipient = item.configuration?.recipient?.capabilities?.stripe_balance;
-      const transferStatus = recipient?.stripe_transfers?.status ?? "inactive";
-      const payoutStatus = recipient?.payouts?.status ?? "inactive";
-      const statusDetails = [
-        ...(recipient?.stripe_transfers?.status_details ?? []),
-        ...(recipient?.payouts?.status_details ?? []),
-      ];
-      const pendingVerification = statusDetails.some((detail) =>
-        detail.code === "requirements_pending_verification"
-      );
-      const requirements = statuses.includes("past_due")
+      const item = await stripe.accounts.retrieve(id);
+      validate(item, id, environment);
+      const currentlyDue = item.requirements?.currently_due ?? [];
+      const pastDue = item.requirements?.past_due ?? [];
+      const pendingVerification = item.requirements?.pending_verification ?? [];
+      const eventuallyDue = item.requirements?.eventually_due ?? [];
+      const requirements = pastDue.length > 0
         ? "past_due"
-        : statuses.includes("currently_due")
+        : currentlyDue.length > 0
         ? "currently_due"
-        : pendingVerification
+        : pendingVerification.length > 0
         ? "pending_verification"
-        : statuses.includes("eventually_due")
+        : eventuallyDue.length > 0
         ? "eventually_due"
         : "satisfied";
-      const transfers = ["active", "pending", "inactive"].includes(transferStatus)
-        ? transferStatus
+      const rawTransfers = item.capabilities?.transfers ?? "inactive";
+      const transfers = ["active", "pending", "inactive"].includes(rawTransfers)
+        ? rawTransfers
         : "restricted";
-      const payouts = payoutStatus === "active";
-      const disabled = statusDetails.find((detail) =>
-        detail.code !== "requirements_pending_verification" &&
-        detail.code !== "determining_status"
-      )?.code ??
-        (transfers === "restricted" || payoutStatus === "restricted" || payoutStatus === "rejected"
-          ? "recipient_capability_restricted"
-          : requirements === "past_due"
-          ? "requirements_past_due"
-          : null);
-      const ready = payouts && transfers === "active" && requirements === "satisfied";
-      const guardianRequired = entries.some((entry) =>
-        /guardian/i.test(entry.description ?? "")
-      );
+      const payouts = item.payouts_enabled === true;
+      const ready = item.details_submitted === true && payouts &&
+        transfers === "active" && requirements === "satisfied";
       return {
         ...base,
         state: ready
           ? "complete"
-          : disabled || requirements === "past_due"
+          : requirements === "past_due" || transfers === "restricted"
           ? "restricted"
           : requirements === "currently_due"
           ? "action_required"
           : "in_progress",
-        submitted: !["currently_due", "past_due"].includes(requirements),
-        charges: false,
+        submitted: item.details_submitted === true,
+        charges: item.charges_enabled === true,
         payouts,
         transfers,
         requirements,
-        guardian: guardianRequired
-          ? "provider_managed_required"
-          : "provider_managed_unknown",
-        disabled,
-        country: item.identity?.country?.toUpperCase() ?? null,
-        currency: item.defaults?.currency?.toUpperCase() ?? null,
+        guardian: ready
+          ? "provider_managed_satisfied"
+          : "provider_managed_required",
+        disabled: item.requirements?.disabled_reason ?? null,
+        country: item.country?.toUpperCase() ?? null,
+        currency: item.default_currency?.toUpperCase() ?? null,
       };
-    }
-  }
+    }  }
 }
 
 function ref(value: unknown): string | null {
