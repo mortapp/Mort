@@ -21,6 +21,80 @@ class StripeMarketplaceRepository extends RepositoryBase {
     return _map(await client.rpc('get_my_stripe_payout_status'));
   }
 
+  Future<Map<String, dynamic>> teenRecipientStatus() async {
+    requireUserId();
+    return _map(await client.rpc('get_my_stripe_recipient_status'));
+  }
+
+  Future<List<Map<String, dynamic>>> guardianPaymentSetupOptions() async {
+    requireUserId();
+    final response = _map(
+      await client.rpc('get_my_stripe_guardian_payment_setup_options'),
+    );
+    final guardians = response['guardians'];
+    if (guardians is! List) return const [];
+    return guardians
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> requestGuardianPaymentSetup(
+    String guardianLinkId,
+  ) async {
+    requireUserId();
+    return _map(
+      await client.rpc(
+        'request_stripe_guardian_payment_setup',
+        params: {
+          'p_guardian_link_id': guardianLinkId,
+          'p_environment': 'test',
+        },
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> pendingGuardianPaymentSetups() async {
+    requireUserId();
+    final response = _map(
+      await client.rpc('get_my_pending_stripe_guardian_payment_setups'),
+    );
+    final pending = response['pending'];
+    if (pending is! List) return const [];
+    return pending
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> acceptGuardianPaymentSetup({
+    required String authorizationId,
+    required String consentVersion,
+  }) async {
+    requireUserId();
+    return _map(
+      await client.rpc(
+        'accept_stripe_guardian_payment_setup',
+        params: {
+          'p_authorization_id': authorizationId,
+          'p_consent_version': consentVersion,
+        },
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> revokeGuardianPaymentSetup(
+    String authorizationId,
+  ) async {
+    requireUserId();
+    return _map(
+      await client.rpc(
+        'revoke_stripe_guardian_payment_setup',
+        params: {'p_authorization_id': authorizationId},
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> fundingPreview(String contractId) async {
     requireUserId();
     return _map(
@@ -94,22 +168,37 @@ class StripeMarketplaceRepository extends RepositoryBase {
         },
       );
 
-  Future<Map<String, dynamic>> createConnectedAccount() {
-    return _invoke('stripe-create-connected-account');
+  Future<Map<String, dynamic>> createConnectedAccount({
+    required String teenId,
+  }) {
+    return _invoke(
+      'stripe-create-connected-account',
+      body: {'teen_id': teenId},
+    );
   }
 
   Future<Map<String, dynamic>> createOnboardingLink({
+    required String teenId,
     required String returnUrl,
     required String refreshUrl,
   }) {
     return _invoke(
       'stripe-create-onboarding-link',
-      body: {'return_url': returnUrl, 'refresh_url': refreshUrl},
+      body: {
+        'teen_id': teenId,
+        'return_url': returnUrl,
+        'refresh_url': refreshUrl,
+      },
     );
   }
 
-  Future<Map<String, dynamic>> synchronizePayoutStatus() {
-    return _invoke('stripe-get-connected-account-status');
+  Future<Map<String, dynamic>> synchronizePayoutStatus({
+    required String teenId,
+  }) {
+    return _invoke(
+      'stripe-get-connected-account-status',
+      body: {'teen_id': teenId},
+    );
   }
 
   Future<MortFundingQuote> createFundingQuote({
