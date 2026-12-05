@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../core/config/app_config.dart';
 import '../../core/observability/diagnostics_export.dart';
 import '../../core/observability/product_analytics.dart';
+import '../../core/security/verification_intake_policy.dart';
 import '../../core/theme/mort_colors.dart';
 import '../../core/theme/mort_spacing.dart';
 import '../../core/widgets/mort_widgets.dart';
@@ -76,7 +77,7 @@ class ReleaseDiagnosticsScreen extends ConsumerWidget {
                 ),
                 _DiagnosticRow(
                   label: 'Real ID collection',
-                  value: _enabled(status['real_document_collection'] == true),
+                  value: _enabled(canCollectVerificationDocuments(status)),
                 ),
                 _DiagnosticRow(
                   label: 'Job payments not processed',

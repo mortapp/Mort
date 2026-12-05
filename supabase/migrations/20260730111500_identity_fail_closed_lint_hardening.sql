@@ -1,3 +1,52 @@
+-- Compatibility helper for historical schema replay.
+-- Early local migrations run before the current guardian_links column names
+-- exist. Read the row as JSON so this helper fails closed until the modern
+-- guardian-link schema is present; the final 2026-12-03 migration replaces it
+-- with the canonical, indexed SQL implementation.
+
+create or replace function private.is_eligible_guardian_of(
+  p_guardian uuid,
+  p_teen uuid
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_eligible boolean := false;
+begin
+  if to_regclass('public.guardian_links') is null
+     or to_regclass('public.profiles') is null
+     or to_regclass('auth.users') is null then
+    return false;
+  end if;
+
+  select exists (
+    select 1
+    from public.guardian_links gl
+    join public.profiles gp on gp.id = p_guardian
+    join auth.users au on au.id = p_guardian
+    where (to_jsonb(gl)->>'guardian_user_id')::uuid = p_guardian
+      and (to_jsonb(gl)->>'teen_user_id')::uuid = p_teen
+      and to_jsonb(gl)->>'status' = 'active'
+      and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+      and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
+      and to_jsonb(gp)->>'role' = 'guardian'
+      and to_jsonb(gp)->>'account_status' = 'active'
+      and nullif(to_jsonb(gp)->>'date_of_birth', '') is not null
+      and extract(year from age(current_date, (to_jsonb(gp)->>'date_of_birth')::date)) >= 18
+      and nullif(to_jsonb(au)->>'email_confirmed_at', '') is not null
+  ) into v_eligible;
+
+  return coalesce(v_eligible, false);
+end;
+$function$;
+
+revoke all on function private.is_eligible_guardian_of(uuid, uuid)
+  from public, anon, authenticated;
+
 -- Keep compatibility RPCs fail-closed while explicitly consuming legacy inputs.
 
 create or replace function public.start_identity_verification(

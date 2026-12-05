@@ -1,15 +1,19 @@
 # Stripe Connect Architecture
 
-Environment-specific provider IDs are stored in `private` tables with forced RLS. One user may have one connected-account record per environment. Account creation and Account Link generation occur in authenticated Edge Functions; return and refresh origins must match a server allowlist.
+> **Architecture update (2026-12-04):** the existing user-keyed connected-account mapping and teen-recipient account proposal are not the target for new onboarding. The implementation target is a legally guardian-owned connected account, with a distinct payment-specific authorization and teen-to-guardian mapping. See [MORT Stripe guardian-owned Connect decision](MORT_STRIPE_GUARDIAN_OWNED_CONNECT_DECISION_2026-12-04.md). Do not create new teen-owned connected accounts or enable live money movement based on this legacy design.
 
-Job funding uses separate charges and transfers:
+Environment-specific provider IDs are stored in `private` tables with forced RLS. The current table is keyed by one MORT user per connected account; it must be redesigned to represent the legal guardian owner separately from the teen marketplace recipient before the new model can be used. Account creation and Account Link generation occur in authenticated Edge Functions; return and refresh origins must match a server allowlist.
 
-1. Accepted immutable contract version creates a payment obligation.
-2. Server computes earnings, service fee, total, currency, transfer group, and idempotency key.
-3. Adult presents Stripe PaymentSheet.
-4. Signed webhook marks funding state.
-5. Completion and dispute gates determine transfer eligibility.
-6. Server creates at most one transfer for the payment intent.
-7. Webhooks and reconciliation synchronize transfer/payout/refund/dispute state.
+Job funding is implemented around separate charges and transfers:
 
-Live mode requires all runtime flags plus owner approval; sandbox and live records cannot share provider references.
+1. An accepted immutable contract version creates a payment obligation.
+2. The server derives base pay and the owner-approved flat service fee per completed gig, then binds total, currency, transfer group, policy version, and idempotency key. Percentage-based pricing is not permitted; the current test policy remains zero until pricing approval.
+3. The adult presents Stripe PaymentSheet. The current PaymentIntent uses default automatic capture; it is not a delayed authorization hold.
+4. A correctly signed webhook marks funding state.
+5. Completion, cancellation, refund, and dispute gates determine whether settlement may proceed.
+6. The server creates at most one transfer to the eligible connected account.
+7. Webhooks and reconciliation synchronize transfer, payout, refund, and dispute state.
+
+Because separate charges and transfers place the platform in the fund-flow path, the legal entity, account type, connected-account legal owner, guardian/minor eligibility, provider fee payer, refunds, disputes, negative balances, and payout responsibility require written provider and qualified legal/finance approval. A functional API or hosted onboarding link is not that approval. Platform-balance holding is not escrow; do not promise escrow treatment or hold proceeds pending task completion without explicit Stripe confirmation and qualified legal review.
+
+Live mode requires all runtime flags plus dated owner approval. Sandbox and live records cannot share provider references. Test and production projects, secrets, and webhook endpoints remain separate. No production deployment or live financial activity is authorized by this document.

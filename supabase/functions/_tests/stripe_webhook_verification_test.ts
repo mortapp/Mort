@@ -1,4 +1,4 @@
-import Stripe from "npm:stripe@22.1.1";
+import Stripe from "npm:stripe@23.2.0";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { PublicError } from "../_shared/stripe.ts";
 import { assertWebhookEventRoute, verifyWebhookEvent } from "../stripe-webhook/verification.ts";
@@ -71,6 +71,17 @@ Deno.test("accepts a valid Connect signature", async () => {
   });
   assertEquals(verified.source, "connect");
   assertEquals(verified.event.account, "acct_connected");
+});
+
+Deno.test("routes account.deleted only as a correctly signed Connect event", async () => {
+  const signed = await signedEvent("acct_connected", "account.deleted");
+  const verified = await verifyWebhookEvent(stripe, signed.body, signed.signature, {
+    platform: platformSecret,
+    connect: connectSecret,
+  });
+  assertEquals(verified.source, "connect");
+  assertEquals(verified.event.type, "account.deleted");
+  assertWebhookEventRoute(verified.event, verified.source);
 });
 
 Deno.test("rejects invalid signatures", async () => {

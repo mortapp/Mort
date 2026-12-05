@@ -9,6 +9,7 @@ import {
   structuredLog,
 } from "./observability.ts";
 import { supportEvaluationCases } from "./support_eval_cases.ts";
+import { isSupportSchemaReady, supportUnavailablePayload } from "./support_schema_gate.ts";
 
 export type SupportOperation =
   | "chat"
@@ -134,6 +135,12 @@ async function handleRequest(operation: SupportOperation, request: Request) {
   }
   if (request.method !== "POST") {
     return reply({ ok: false, code: "post_required" }, 405);
+  }
+  if (!isSupportSchemaReady(Deno.env.get("SUPPORT_SCHEMA_READY"))) {
+    structuredLog("warn", `support.${operation}.disabled`, traceId, {
+      code: "support_schema_not_ready",
+    });
+    return reply(supportUnavailablePayload(), 503);
   }
 
   try {

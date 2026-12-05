@@ -19,6 +19,18 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Several Flutter plugins ship Android library modules with an older local
+// compileSdk even when the app itself uses API 37. Keep every Android library
+// subproject aligned with the app's compile SDK; this does not change targetSdk
+// or opt the app into newer runtime behavior.
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+            compileSdk = 37
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

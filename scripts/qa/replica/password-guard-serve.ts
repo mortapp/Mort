@@ -21,6 +21,24 @@ if (!serviceRoleKey) {
   );
 }
 
+const attestationActive = async (): Promise<boolean> => {
+  const response = await fetch(
+    `${
+      supabaseUrl.replace(/\/+$/, "")
+    }/rest/v1/rpc/mort_password_attestation_is_active`,
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: "Bearer " + serviceRoleKey,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    },
+  );
+  return response.ok && await response.json() === true;
+};
+
 const consumeSignupQuota = async (
   bucketKey: string,
   limit: number,
@@ -80,6 +98,7 @@ const handler = createPasswordGuardHandler({
   supabaseUrl,
   anonKey: Deno.env.get("ANON_KEY")!,
   attestationSecret: Deno.env.get("MORT_PASSWORD_ATTESTATION_SECRET"),
+  attestationActive,
   hibpRangeUrl: real ? undefined : "https://hibp.fixture/range/",
   fetchImpl: real ? fetch : fixtureFetch,
   rateLimitPerMinute: Number(Deno.env.get("GUARD_RATE_LIMIT") ?? "1000"),

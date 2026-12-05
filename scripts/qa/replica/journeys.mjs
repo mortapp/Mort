@@ -83,8 +83,14 @@ async function staffVerify(staff, a, type) {
 }
 
 async function profileOf(a) {
-  const { data } = await a.client.from('profiles').select('id,role,account_status,guardian_setup_status,onboarding_completed_at,verification_status').eq('id', a.id).single();
-  return data;
+  // This is a local replica acceptance harness, so inspect activation state
+  // through the privileged DB connection rather than expanding user RLS.
+  // Keep the projection to stable profile fields shared by all snapshots.
+  const { rows } = await db.query(
+    'select id, role::text as role, account_status::text as account_status from public.profiles where id=$1',
+    [a.id],
+  );
+  return rows[0] ?? null;
 }
 
 // ---------- staff root of trust ----------

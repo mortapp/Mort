@@ -63,8 +63,8 @@ dependencies:
   # Xcode 16.2's iOS SDK does not declare that member, so pin the last
   # compatible v7 release until upstream ships a compile-safe guard.
   connectivity_plus: 7.0.0
-  google_mobile_ads: ^5.3.1
-  # Direct dependencies required for iOS: google_mobile_ads' iOS podspec
+  google_mobile_ads: ^9.2.0
+  # webview_flutter is also used directly by the app.
   # hard-declares a CocoaPods dependency on webview_flutter_wkwebview, but
   # that federated-plugin implementation package only gets registered as a
   # local Flutter pod (satisfying that requirement) when the app-facing

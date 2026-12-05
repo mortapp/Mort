@@ -44,6 +44,8 @@ const forbiddenEvidencePatterns = [
 ];
 
 const safeReferencePattern = /^[A-Za-z0-9_-]{4,16}$/;
+const authoritativeQaProjectRef = "ckcxakhxqlkhppsxxjhv";
+const retiredProjectRefs = new Set(["rakjydmgwwgtdislanbt"]);
 
 function assertSafeReference(value, field) {
   if (value === null || value === undefined) return;
@@ -56,6 +58,8 @@ function assertSafeReference(value, field) {
 
 export function validateSandboxEvidence(payload) {
   assert(payload && typeof payload === "object" && !Array.isArray(payload));
+  assert.equal(payload.project_ref, authoritativeQaProjectRef, "sandbox evidence must identify the authoritative isolated QA project");
+  assert.equal(retiredProjectRefs.has(payload.project_ref), false, "retired Supabase project evidence is forbidden");
   assert.equal(payload.environment, "test");
   assert.equal(payload.mode, "sandbox");
   assert.equal(payload.live_mode_detected ?? false, false);
@@ -200,6 +204,10 @@ async function validateRegressionManifest() {
     path.join(root, ".github", "workflows", "mort-ci.yml"),
     "utf8",
   );
+  const localRunner = await readFile(
+    path.join(root, "scripts", "stripe-local-ci.mjs"),
+    "utf8",
+  );
   const featureQaHelpers = await readFile(
     path.join(root, "scripts", "feature-qa-helpers.mjs"),
     "utf8",
@@ -236,6 +244,10 @@ async function validateRegressionManifest() {
     "timestamp",
     "result",
     "environment",
+    "LocalAuthOnly",
+    "NOT_RUN_LEGACY_CLAIM_INJECTION",
+    "RUN_IN_SEPARATE_CI_JOB",
+    "local_auth_only",
   ];
   for (const token of requiredRunnerTokens) {
     assert(runner.includes(token), `regression runner missing ${token}`);
@@ -307,7 +319,8 @@ async function validateRegressionManifest() {
     "stripe-hosted-regression:",
     "stripe-provider-e2e:",
     "workflow_dispatch",
-    "run-mort-stripe-regression.ps1",
+    "stripe-local-ci.mjs",
+    "stripe-local-ci.test.mjs",
     "stripe-sandbox-e2e.ps1",
   ]) {
     assert(workflow.includes(token), `CI workflow missing ${token}`);
@@ -315,8 +328,16 @@ async function validateRegressionManifest() {
   const localRegressionJob =
     workflow.split("  stripe-local-regression:")[1]?.split("\n  expo-reference:")[0] ?? "";
   assert(
-    localRegressionJob.includes("run-mort-stripe-regression.ps1"),
-    "ordinary PR CI must execute the unified non-provider Stripe regression",
+    localRegressionJob.includes("stripe-local-ci.test.mjs") &&
+      localRegressionJob.includes("stripe-local-ci.mjs"),
+    "ordinary PR CI must execute the isolated local Auth-only Stripe regression",
+  );
+  assert(
+    localRunner.includes("scripts/run-mort-stripe-regression.ps1") &&
+      localRunner.includes("-LocalAuthOnly") &&
+      localRunner.includes("-SkipLocalReset") &&
+      localRunner.includes("-SkipFlutter"),
+    "isolated local runner must invoke the real local Auth-only regression safely",
   );
   assert(
     !localRegressionJob.includes("stripe-sandbox-e2e.ps1"),
@@ -342,6 +363,7 @@ async function validateRegressionManifest() {
 
 function completeFixture() {
   return {
+    project_ref: authoritativeQaProjectRef,
     environment: "test",
     mode: "sandbox",
     gate_passed: true,
@@ -377,19 +399,36 @@ if (manifestMode) {
   );
 } else if (evidencePath) {
   const payload = JSON.parse(await readFile(path.resolve(evidencePath), "utf8"));
-  validateSandboxEvidence(payload);
-  console.log(
-    JSON.stringify({
-      status: "PASS",
-      mode: "sandbox_evidence",
-      complete: payload.complete === true,
-      provider_e2e_executed: payload.provider_e2e_executed === true,
-    }),
-  );
+  if (payload.evidence_status === "REVOKED_NOT_AUTHORITATIVE") {
+    assert.equal(payload.project_ref, "rakjydmgwwgtdislanbt");
+    assert.equal(payload.complete, false);
+    assert.equal(payload.provider_e2e_executed, false);
+    assert.deepEqual(payload.scenarios, []);
+    assert.equal(typeof payload.revocation_reason, "string");
+    assert(payload.revocation_reason.length > 20);
+    console.log(JSON.stringify({
+      status: "BLOCKED",
+      mode: "revoked_historical_sandbox_artifact",
+      complete: false,
+      provider_e2e_executed: false,
+      required_project_ref: authoritativeQaProjectRef,
+    }));
+  } else {
+    validateSandboxEvidence(payload);
+    console.log(
+      JSON.stringify({
+        status: "PASS",
+        mode: "sandbox_evidence",
+        complete: payload.complete === true,
+        provider_e2e_executed: payload.provider_e2e_executed === true,
+      }),
+    );
+  }
 } else {
   await validateTask31SourceContracts();
 
   validateSandboxEvidence({
+    project_ref: authoritativeQaProjectRef,
     environment: "test",
     mode: "sandbox",
     live_mode_detected: false,
@@ -406,13 +445,23 @@ if (manifestMode) {
 
   assert.throws(() =>
     validateSandboxEvidence({
+      project_ref: authoritativeQaProjectRef,
+      project_ref: authoritativeQaProjectRef,
       environment: "test",
       mode: "sandbox",
       leaked: "sk_test_1234567890abcdef",
     })
   );
+  assert.throws(() => validateSandboxEvidence({
+    project_ref: "rakjydmgwwgtdislanbt",
+    environment: "test",
+    mode: "sandbox",
+    complete: false,
+  }), /authoritative isolated QA project/);
+
   assert.throws(() =>
     validateSandboxEvidence({
+      project_ref: authoritativeQaProjectRef,
       environment: "test",
       mode: "live",
       live_mode_detected: true,

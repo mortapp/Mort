@@ -1,0 +1,11 @@
+# INCOMPLETE REPLAY LIST — DO NOT TREAT AS A FULL PRODUCTION BASELINE.
+# The production ledger contains 21 applied entries from 2026-11-24 through
+# 2026-11-29 not yet mapped to the pinned 2026-11-12 baseline replay manifest.
+# Timestamp/name mismatches do not prove their SQL sources are absent.
+# The current replica also has a missing public.account_deletion_requests table.
+# Reconcile the exact source-to-ledger mapping before release certification.
+20261203142300_restore_guardian_eligibility_helper_source_parity.sql
+20261203142405_guardian_optionality_unlink_legacy_consent.sql
+20261203143819_fk_indexes_and_guardian_probe_grants.sql
+20261203150000_harden_staff_role_active_status.sql
+20261204003000_close_verification_intake_until_second_approval.sql

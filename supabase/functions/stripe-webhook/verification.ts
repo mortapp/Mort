@@ -1,4 +1,4 @@
-import Stripe from "npm:stripe@22.1.1";
+import Stripe from "npm:stripe@23.2.0";
 import { PublicError } from "../_shared/stripe.ts";
 
 export type WebhookSecrets = {
@@ -31,6 +31,7 @@ const platformEventTypes = new Set([
 
 const connectEventTypes = new Set([
   "account.updated",
+  "account.deleted",
   "payout.created",
   "payout.updated",
   "payout.paid",

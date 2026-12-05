@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a LOCAL replica of the MORT production database (catalog parity with
-# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, apply production-
-# baseline migrations awaiting approval, and run fresh-user journeys plus
+# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, replay later applied
+# production migrations, optionally apply pending approvals, and run fresh-user journeys plus
 # adversarial authorization tests through the public Supabase APIs.
 #
 # Never points at a hosted project. Requires Docker + Supabase CLI >= 2.122.
@@ -36,14 +36,23 @@ echo "== MORT triggers on auth.users";         psqlf "$REC/auth-triggers-2026-11
 echo "== catalog fingerprint vs production"
 docker cp "$ROOT/scripts/qa/replica/fingerprint.sql" "$DB:/tmp/fp.sql"
 docker exec "$DB" psql -U postgres -At -F' ' -f /tmp/fp.sql >"$OUT/replica-fingerprint.txt"
+docker cp "$ROOT/scripts/qa/replica/function-manifest.sql" "$DB:/tmp/function-manifest.sql"
+docker exec "$DB" psql -U postgres -At -f /tmp/function-manifest.sql >"$OUT/function-manifest.txt"
 if ! diff -u "$ROOT/scripts/qa/replica/production-fingerprint-2026-11-16.txt" "$OUT/replica-fingerprint.txt"; then
   echo "Replica does not match the recorded production fingerprint"; exit 1
 fi
 echo "parity: identical"
 
+echo "== production migrations already applied after the 2026-11-16 baseline"
+while read -r m; do
+  case "$m" in ""|'#'*) continue ;; esac
+  echo "== applied production-baseline migration: $m"
+  psqlf "$ROOT/supabase/production-baseline-migrations/$m"
+done <"$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt"
+
 if [ "${PRE_FIX:-0}" != "1" ]; then
   while read -r m; do
-    [ -z "$m" ] && continue
+    case "$m" in ""|'#'*) continue ;; esac
     echo "== pending production-baseline migration: $m"
     psqlf "$ROOT/supabase/production-baseline-migrations/$m"
   done <"$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
