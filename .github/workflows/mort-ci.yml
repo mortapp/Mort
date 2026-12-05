@@ -66,6 +66,7 @@ jobs:
           supabase/functions/_shared/support_runtime.ts
           supabase/functions/stripe-create-connected-account/index.ts
           supabase/functions/stripe-create-onboarding-link/index.ts
+          supabase/functions/stripe-get-connected-account-status/index.ts
           supabase/functions/stripe-webhook/index.ts
       - run: deno test --no-config --lock=deno.lock --frozen --node-modules-dir=none --allow-read --allow-env supabase/functions/_tests
       - name: Exercise webhook migrations with isolated PostgreSQL
