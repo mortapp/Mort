@@ -36,7 +36,14 @@ test('legacy teen-owned onboarding documentation is explicitly superseded', () =
 test('payment authorization is separate, private, revocable, and mutually consented', () => {
   assert.match(migration, /create table private\.stripe_guardian_payment_authorizations/i);
   assert.match(migration, /create table private\.stripe_guardian_recipient_mappings/i);
-  assert.match(migration, /consent_text_sha256 text not null check \(consent_text_sha256 ~ '\^\[a-f0-9\]\{64\}\$'\),/i);
+  assert.match(migration, /teen_consent_text_sha256 text not null/i);
+  assert.match(migration, /guardian_consent_text_sha256 text/i);
+  assert.match(migration, /char_length\(teen_consent_text_sha256\) = 64/i);
+  assert.match(migration, /char_length\(guardian_consent_text_sha256\) = 64/i);
+  assert.match(migration, /teen_consent_text_sha256, status, teen_requested_at/i);
+  assert.match(migration, /guardian_consent_text_sha256 = encode\(extensions\.digest/i);
+  assert.match(migration, /I am asking my linked guardian to set up a Stripe connected account/i);
+  assert.match(migration, /I confirm I am \\{teen_name\\}’s legal guardian and at least 18 years old/i);
   assert.match(migration, /status text not null default 'teen_requested'/i);
   assert.match(migration, /I confirm I am \{teen_name\}’s legal guardian and at least 18 years old/i);
   assert.match(migration, /alter table private\.stripe_guardian_payment_authorizations force row level security/i);
