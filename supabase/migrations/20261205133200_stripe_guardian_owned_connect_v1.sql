@@ -1151,6 +1151,7 @@ begin
   if v_resolution.refund_amount_cents > 0 and p_provider_refund_id !~ '^re_[A-Za-z0-9]+$' then raise exception 'provider_refund_reference_required'; end if;
   v_status := case p_provider_status when 'succeeded' then 'completed' when 'processing' then 'provider_processing' else 'failed' end;
   if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
+    if v_account.id is null then raise exception 'guardian_destination_reconciliation_required'; end if;
     insert into private.stripe_job_transfers(
       payment_intent_id, connected_account_id, environment, amount_cents, currency_code,
       provider_transfer_id, provider_source_charge_id, idempotency_key, eligibility_path, status, transferred_at
@@ -2446,6 +2447,9 @@ begin
    limit 1;
   if account.id is null then raise exception 'guardian_destination_reconciliation_required'; end if;
 
+  if p_eligibility_path not in ('mutual_completion_confirmed', 'completion_confirmed_after_review', 'completion_without_code_approved', 'partial_completion_approved', 'authorized_safety_exit_payment') then
+    raise exception 'invalid_transfer_eligibility_path';
+  end if;
   mapped_status := case p_provider_status
     when 'paid' then 'paid'
     when 'failed' then 'failed'
