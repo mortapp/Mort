@@ -299,6 +299,25 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
   assert.equal(restrictedResult.disabled, "requirements.past_due");
 });
 
+Deno.test("deleted Connect accounts are routed and become permanently non-transferable", async () => {
+  const target = targetFor(
+    event("account.deleted", ids.account, ids.account),
+    "connect",
+  )!;
+  assert.ok(target);
+  const { stripe, calls } = provider({ accounts: { deleted: true } });
+  const result = await observe(stripe, target, "test", "account.deleted");
+  assert.equal(result.state, "disconnected");
+  assert.equal(result.submitted, false);
+  assert.equal(result.charges, false);
+  assert.equal(result.payouts, false);
+  assert.equal(result.transfers, "inactive");
+  assert.equal(result.requirements, "restricted");
+  assert.equal(result.guardian, "provider_managed_restricted");
+  assert.equal(result.disabled, "account_deleted");
+  assert.deepEqual(calls[0].args, [ids.account]);
+});
+
 Deno.test("misrouted and malformed objects are rejected before a resource lookup", () => {
   assert.equal(targetFor(event("payout.failed", ids.payout), "platform"), null);
   assert.equal(
