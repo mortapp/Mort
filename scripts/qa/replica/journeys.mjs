@@ -54,6 +54,54 @@ async function complete(a) {
   return rpc(a.client, 'complete_my_onboarding_v2', { p_payload: {}, p_client_request_id: reqId(), p_payload_version: 1 });
 }
 
+let syntheticEvidenceApprovalEnabled = false;
+
+// The disposable replica starts with the same closed intake bit as production.
+// First prove an ordinary user upload is denied. Then, and only in this local
+// test process, enable the second approval bit so the suite can exercise the
+// complete synthetic evidence lifecycle and cross-account Storage ACLs.
+// No real documents are used and this DB is guarded by assertLocal().
+async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
+  if (syntheticEvidenceApprovalEnabled) return;
+  const { rows } = await db.query(
+    'select verification_intake_approved, real_document_collection, maintenance_mode from public.mort_release_control where is_primary limit 1',
+  );
+  const control = rows[0];
+  record('P4-verification', 'replica starts with verification intake closed',
+    Boolean(control) && control.verification_intake_approved === false,
+    control ?? 'primary release-control row missing');
+  if (!control || control.verification_intake_approved !== false) {
+    throw new Error('replica verification intake did not start closed; refusing synthetic evidence setup');
+  }
+
+  const probePath = `${actor.id}/${randomUUID()}.jpg`;
+  const blocked = await actor.client.storage.from('verification-evidence').upload(
+    probePath, JPEG, { contentType: 'image/jpeg' },
+  );
+  record('P4-verification', 'ordinary user evidence upload is denied before second approval',
+    Boolean(blocked.error), blocked.error?.message ?? 'upload unexpectedly succeeded');
+  if (!blocked.error) {
+    await actor.client.storage.from('verification-evidence').remove([probePath]);
+    throw new Error('verification intake gate did not block the pre-approval upload');
+  }
+
+  const enabled = await db.query(
+    `update public.mort_release_control
+       set verification_intake_approved = true, updated_at = now()
+     where is_primary
+       and real_document_collection
+       and not maintenance_mode
+     returning verification_intake_approved`,
+  );
+  record('P4-verification', 'synthetic evidence approval enabled only in disposable local replica',
+    enabled.rows.length === 1 && enabled.rows[0].verification_intake_approved === true,
+    { rows: enabled.rows.length, scope: 'local replica only; no hosted project credentials' });
+  if (enabled.rows.length !== 1) {
+    throw new Error('could not enable synthetic evidence approval in disposable local replica');
+  }
+  syntheticEvidenceApprovalEnabled = true;
+}
+
 async function submitEvidence(a, type) {
   const path = `${a.id}/${randomUUID()}.jpg`;
   const up = await a.client.storage.from('verification-evidence').upload(path, JPEG, { contentType: 'image/jpeg' });
@@ -137,6 +185,7 @@ await adultJourney('guardian', 'guardian');
 
 for (const key of ['adult_a', 'adult_b']) {
   const a = actors[key];
+  if (!syntheticEvidenceApprovalEnabled) await enableSyntheticEvidenceApprovalForLocalTests(a);
   const ev = await submitEvidence(a, 'identity');
   record('P4-verification', `${key}: identity evidence upload + submit`, ev.ok, ev.ok ? '' : ev);
   const sv = await staffVerify(actors.moderator, a, 'identity');
