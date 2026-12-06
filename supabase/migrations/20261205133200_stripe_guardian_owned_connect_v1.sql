@@ -24,7 +24,7 @@ create table private.stripe_guardian_payment_authorizations (
   constraint stripe_guardian_payment_authorization_active_check
     check (status <> 'active' or (guardian_accepted_at is not null and guardian_consent_text_sha256 is not null and revoked_at is null)),
   constraint stripe_guardian_payment_authorization_revoked_check
-    check (status <> 'revoked' or revoked_at is not null),
+    check (status <> 'revoked' or revoked_at is not null)
 );
 
 do $$
