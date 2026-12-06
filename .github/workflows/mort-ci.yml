@@ -123,6 +123,17 @@ jobs:
         with:
           version: v2.stable
       - run: pnpm install --frozen-lockfile
+      - name: Exclude production-only migrations from clean-schema replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mort-clean-migration-exclusions
+          while IFS= read -r migration; do
+            [[ -z "$migration" || "$migration" =~ ^# ]] && continue
+            if [[ -f "supabase/migrations/$migration" ]]; then
+              mv "supabase/migrations/$migration" "/tmp/mort-clean-migration-exclusions/$migration"
+            fi
+          done < supabase/clean-migration-exclusions.txt
       - name: Verify migration source before local replay
         run: |
           echo "checkout=$(git rev-parse HEAD)"
@@ -150,6 +161,16 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+      - name: Restore production-only migration sources
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d /tmp/mort-clean-migration-exclusions ]]; then
+            for migration in /tmp/mort-clean-migration-exclusions/*; do
+              [[ -f "$migration" ]] && mv "$migration" supabase/migrations/
+            done
+          fi
 
   expo-reference:
     runs-on: ubuntu-latest
