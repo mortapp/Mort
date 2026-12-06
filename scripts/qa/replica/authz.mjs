@@ -68,7 +68,34 @@ for (const bucket of ['job-evidence', 'dispute-evidence']) {
   const { rows } = await db.query("select name from storage.objects where bucket_id='verification-evidence' and owner_id=$1 limit 1", [A.teen_a.id]);
   const teenAPath = rows[0]?.name;
   record('P2-storage', 'verification-evidence: teen_a has a registered evidence object', Boolean(teenAPath), teenAPath ?? 'none');
-  const r1 = await dl('teen_b', 'verification-evidence', teenAPath);
+  if (!teenAPath) {
+    // The prerequisite user journey did not create/register evidence. Preserve
+    // this as a hard acceptance failure, but do not pass undefined into the
+    // Storage SDK: that throws before the remaining authorization suite and
+    // its JSON report can be emitted.
+    for (const check of [
+      'teen_b cannot download teen_a evidence',
+      'adult_a cannot download teen_a evidence',
+      'anon cannot download teen_a evidence',
+      'guardian cannot download teen identity evidence',
+      'moderator (staff) can download for review',
+      'teen_b cannot mint a signed URL for teen_a evidence',
+      'teen_b cannot overwrite teen_a evidence (upsert)',
+      'owner cannot replace submitted evidence bytes',
+      'teen_b cannot delete teen_a evidence',
+      'owner cannot delete evidence registered to a case',
+      'teen_b cannot upload into teen_a folder',
+      'disallowed MIME (text/html) rejected',
+      '>10MB object rejected',
+      'teen_b list of teen_a folder is empty',
+      'owner can delete an unregistered own upload',
+      'teen_b cannot register teen_a evidence path as own case',
+    ]) {
+      record('P2-storage', `verification-evidence: ${check}`, false,
+        'skipped: teen_a evidence fixture was not created/registered by the prerequisite journey');
+    }
+  } else {
+    const r1 = await dl('teen_b', 'verification-evidence', teenAPath);
   record('P2-storage', 'verification-evidence: teen_b cannot download teen_a evidence', Boolean(r1.error), r1.error?.message ?? 'DOWNLOADED');
   const r2 = await dl('adult_a', 'verification-evidence', teenAPath);
   record('P2-storage', 'verification-evidence: adult_a cannot download teen_a evidence', Boolean(r2.error), r2.error?.message ?? 'DOWNLOADED');
@@ -105,6 +132,7 @@ for (const bucket of ['job-evidence', 'dispute-evidence']) {
   // Cross-account case registration with another user's evidence path.
   const r12 = await rpc(A.teen_b.client, 'submit_my_verification_evidence_v1', { p_verification_type: 'age', p_evidence_path: teenAPath });
   record('P2-storage', 'verification-evidence: teen_b cannot register teen_a evidence path as own case', denied(r12), r12.data?.code ?? r12.error?.message);
+  }
 }
 
 // profile-avatars: owner CRUD, no cross-account read/write.
