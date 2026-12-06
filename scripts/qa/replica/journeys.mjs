@@ -63,6 +63,7 @@ let syntheticEvidenceApprovalEnabled = false;
 // No real documents are used and this DB is guarded by assertLocal().
 async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
   if (syntheticEvidenceApprovalEnabled) return;
+
   const { rows } = await db.query(
     'select verification_intake_approved, real_document_collection, maintenance_mode from public.mort_release_control where is_primary limit 1',
   );
@@ -71,41 +72,55 @@ async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
     && control.real_document_collection === true
     && control.verification_intake_approved === false
     && control.maintenance_mode === false;
-  record('P4-verification', 'replica starts with real-document collection enabled, maintenance off, and second approval closed',
-    controlIsSafe, control ?? 'primary release-control row missing');
+  record(
+    'P4-verification',
+    'replica starts with real-document collection enabled, maintenance off, and second approval closed',
+    controlIsSafe,
+    control ?? 'primary release-control row missing',
+  );
   if (!controlIsSafe) {
     throw new Error('replica release controls are not in the expected fail-closed test state; refusing synthetic evidence setup');
   }
 
+  // Prove the ordinary owner upload is denied before changing the disposable
+  // replica's second approval bit. Never use a hosted URL or service-role API.
   const probePath = `${actor.id}/${randomUUID()}.jpg`;
   const blocked = await actor.client.storage.from('verification-evidence').upload(
     probePath, JPEG, { contentType: 'image/jpeg' },
   );
-  const gateFacts = await db.query(`
-    select
-      (storage.foldername($2))[1] = $1::text as owner_folder_match,
-      exists (
-        select 1 from public.mort_release_control control
-        where control.is_primary and control.real_document_collection
-          and control.verification_intake_approved and not control.maintenance_mode
-      ) as intake_gate_open,
-      split_part($2, '/', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg
-    `update public.mort_release_control
+  record(
+    'P4-verification',
+    'verification evidence upload is denied while second approval is closed',
+    Boolean(blocked.error),
+    blocked.error?.message ?? 'unexpectedly uploaded',
+  );
+  if (!blocked.error) {
+    await actor.client.storage.from('verification-evidence').remove([probePath]);
+    throw new Error('verification evidence gate unexpectedly allowed upload while approval was closed');
+  }
+
+  // Open only the synthetic-fixture gate in this assertLocal()-guarded,
+  // disposable database. This does not change any hosted release control.
+  const enabled = await db.query(`
+    update public.mort_release_control
        set verification_intake_approved = true
      where is_primary
        and real_document_collection
        and not maintenance_mode
-     returning verification_intake_approved`,
-  );
-  record('P4-verification', 'synthetic evidence approval enabled only in disposable local replica',
+       and verification_intake_approved = false
+     returning verification_intake_approved
+  `);
+  record(
+    'P4-verification',
+    'synthetic evidence approval enabled only in disposable local replica',
     enabled.rows.length === 1 && enabled.rows[0].verification_intake_approved === true,
-    { rows: enabled.rows.length, scope: 'local replica only; no hosted project credentials' });
+    { rows: enabled.rows.length, scope: 'local replica only; no hosted project credentials' },
+  );
   if (enabled.rows.length !== 1) {
     throw new Error('could not enable synthetic evidence approval in disposable local replica');
   }
   syntheticEvidenceApprovalEnabled = true;
 }
-
 async function submitEvidence(a, type) {
   const path = `${a.id}/${randomUUID()}.jpg`;
   const up = await a.client.storage.from('verification-evidence').upload(path, JPEG, { contentType: 'image/jpeg' });
