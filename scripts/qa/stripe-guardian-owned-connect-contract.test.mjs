@@ -144,11 +144,11 @@ test('settlement and tip transfer preparation require explicit payout approval a
   const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
   assert.match(settlement, /invalid_transfer_eligibility_path/i);
   const tip = bodyFor('stripe_server_prepare_tip_transfer_v1');
-  assert.match(tip, /if transfer\\.id is not null and transfer\\.provider_transfer_id is not null then[\\s\\S]*?return jsonb_build_object\\('ok', true, 'existing', true/i);
-  assert.match(tip, /if transfer\\.id is not null then[\\s\\S]*?transfer\\.connected_account_id <> account\\.id[\\s\\S]*?recipient_changed_requires_financial_review/i);
+  assert.match(tip, /if transfer\.id is not null and transfer\.provider_transfer_id is not null then[\s\S]*?return jsonb_build_object\('ok', true, 'existing', true/i);
+  assert.match(tip, /if transfer\.id is not null then[\s\S]*?transfer\.connected_account_id <> account\.id[\s\S]*?recipient_changed_requires_financial_review/i);
   assert.match(
     tip,
-    /'amount_cents', transfer\\.amount_cents,\\s*'currency_code', transfer\\.currency_code,\\s*'provider_connected_account_id', account\\.provider_account_id,\\s*'provider_source_charge_id', null, 'idempotency_key', transfer\\.idempotency_key/i,
+    /'amount_cents', transfer\.amount_cents,\s*'currency_code', transfer\.currency_code,\s*'provider_connected_account_id', account\.provider_account_id,\s*'provider_source_charge_id', null, 'idempotency_key', transfer\.idempotency_key/i,
     'pending tip retries must return every value needed by the Stripe create call',
   );
 });
