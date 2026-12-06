@@ -31,9 +31,9 @@ begin
   select exists (
     select 1
     from public.guardian_links gl
-    join public.profiles guardian_profile on guardian_profile.id = gl.guardian_user_id
-    join auth.users guardian_auth on guardian_auth.id = gl.guardian_user_id
-    where gl.teen_user_id = auth.uid()
+    join public.profiles guardian_profile on guardian_profile.id = coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid
+    join auth.users guardian_auth on guardian_auth.id = coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid
+    where coalesce(nullif(to_jsonb(gl)->>'teen_user_id', ''), nullif(to_jsonb(gl)->>'teen_id', ''))::uuid = auth.uid()
       and gl.status = 'active'
       and gl.teen_consent_at is not null
       and gl.guardian_consent_at is not null
@@ -175,13 +175,13 @@ begin
   if v_job.requires_guardian_approval and not exists (
     select 1
     from public.guardian_links gl
-    join public.profiles guardian_profile on guardian_profile.id = gl.guardian_user_id
-    join auth.users guardian_auth on guardian_auth.id = gl.guardian_user_id
-    where gl.teen_user_id = v_app.applicant_id
+    join public.profiles guardian_profile on guardian_profile.id = coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid
+    join auth.users guardian_auth on guardian_auth.id = coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid
+    where coalesce(nullif(to_jsonb(gl)->>'teen_user_id', ''), nullif(to_jsonb(gl)->>'teen_id', ''))::uuid = v_app.applicant_id
       and gl.status = 'active'
       and gl.teen_consent_at is not null
       and gl.guardian_consent_at is not null
-      and (v_app.guardian_id is null or gl.guardian_user_id = v_app.guardian_id)
+      and (v_app.guardian_id is null or coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid = v_app.guardian_id)
       and guardian_profile.role::text = 'guardian'
       and guardian_profile.account_status = 'active'
       and guardian_profile.date_of_birth is not null
