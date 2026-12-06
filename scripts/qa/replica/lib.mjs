@@ -11,13 +11,20 @@ export const MAILPIT_URL = process.env.MAILPIT_URL;
 export function assertLocal() {
   for (const [name, value] of [
     ['API_URL', API_URL],
-    ['MAILPIT_URL', MAILPIT_URL],
     ['DB_URL', process.env.DB_URL],
   ]) {
     if (!value) throw new Error(`${name} is required`);
     const host = new URL(value).hostname;
     if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
       throw new Error(`${name} must point at a local replica, got ${host}`);
+    }
+  }
+  // Replica QA confirms users through the local Auth admin API. Inbucket is
+  // not used, so its fixed host port can remain disabled in CI.
+  if (MAILPIT_URL) {
+    const host = new URL(MAILPIT_URL).hostname;
+    if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
+      throw new Error(`MAILPIT_URL must point at a local replica, got ${host}`);
     }
   }
   if (!ANON_KEY) throw new Error('ANON_KEY is required');
