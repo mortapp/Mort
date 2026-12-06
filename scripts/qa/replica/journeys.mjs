@@ -271,7 +271,7 @@ await teenJourney('teen_b', null);
   record('P4-guardian', 'guardian: account can be activated through staff review', post?.account_status === 'active', { before: pre?.account_status, activation: act.data ?? act.error?.message, after: post?.account_status });
   const code = teenA.invite?.data?.invite_code;
   const acc = code ? await rpc(g.client, 'accept_guardian_invite', { p_invite_code: code }) : { error: { message: 'no invite code' } };
-  record('P4-guardian', 'guardian: accept_guardian_invite links teen_a', !acc.error, acc.error?.message ?? acc.data);
+  record('P4-guardian', 'guardian: accept_guardian_invite links teen_a', !acc.error && acc.data?.ok === true, acc.error?.message ?? acc.data?.code ?? acc.data);
 }
 
 const fs = await import('node:fs');
