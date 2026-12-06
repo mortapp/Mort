@@ -12,14 +12,14 @@ begin
   where oid = to_regclass('public.guardian_links');
 
   if link_kind = 'v' then
-    alter table public.guardian_connections
+    execute 'alter table public.guardian_connections
       add column if not exists teen_consent_at timestamptz,
-      add column if not exists guardian_consent_at timestamptz;
+      add column if not exists guardian_consent_at timestamptz';
 
     -- SELECT * views keep their original column list after ALTER TABLE.
-    create or replace view public.guardian_links
+    execute 'create or replace view public.guardian_links
       with (security_invoker = true)
-      as select * from public.guardian_connections;
+      as select * from public.guardian_connections';
   end if;
 end
 $guardian_consent_columns$;
