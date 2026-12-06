@@ -761,6 +761,17 @@ revoke all on private.stripe_tip_refunds from public, anon, authenticated;
 grant select, insert, update, delete on private.stripe_tip_disputes to service_role;
 grant select, insert, update, delete on private.stripe_tip_refunds to service_role;
 
+alter table private.stripe_tip_transfers
+  add column if not exists amount_reversed_cents integer not null default 0;
+alter table private.stripe_tip_transfers
+  drop constraint if exists stripe_tip_transfers_status_check;
+alter table private.stripe_tip_transfers
+  add constraint stripe_tip_transfers_status_check
+  check (status in ('pending','created','paid','failed','partially_reversed','reversed'));
+alter table private.stripe_tip_transfers
+  add constraint stripe_tip_transfers_reversed_amount_check
+  check (amount_reversed_cents between 0 and amount_cents);
+
 create or replace function public.stripe_server_prepare_tip_transfer_v1(
   p_tip_attempt_id uuid, p_environment text
 )
@@ -8779,6 +8790,7 @@ declare
   v_event private.stripe_webhook_events%rowtype;
   v_payment private.stripe_job_payment_intents%rowtype;
   v_tip private.stripe_tip_attempts%rowtype;
+  v_tip_transfer private.stripe_tip_transfers%rowtype;
   v_transfer private.stripe_job_transfers%rowtype;
   v_result jsonb;
   v_status text := 'processed';
@@ -8903,24 +8915,50 @@ begin
           perform private.stripe_webhook_set_payment_summary_v1(v_payment.id, v_payment.status);
         end if;
       when 'transfer' then
-        select * into v_transfer from private.stripe_job_transfers
-        where environment = p_environment and provider_transfer_id = v_id for update;
-        if not found then raise exception 'stripe_transfer_not_found'; end if;
-        select provider_account_id into v_recipient from private.stripe_connected_accounts
-        where environment = p_environment and id = v_transfer.connected_account_id;
-        if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
-           or v_amount is distinct from v_transfer.amount_cents or v_currency is distinct from v_transfer.currency_code
-           or v_reversed is null or v_reversed not between coalesce(v_transfer.amount_reversed_cents, 0) and v_transfer.amount_cents
-           or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
-               when v_reversed > 0 then 'partially_reversed' else 'paid' end)
-        then raise exception 'stripe_transfer_value_or_recipient_mismatch'; end if;
-        -- Never reopen an obligation or erase a dispute merely because a transfer was reversed.
-        update private.stripe_job_transfers set status = v_state, amount_reversed_cents = v_reversed,
-          transferred_at = coalesce(transferred_at, statement_timestamp()),
-          reversed_at = case when v_reversed > 0 then coalesce(reversed_at, statement_timestamp()) else reversed_at end,
-          updated_at = statement_timestamp()
-        where id = v_transfer.id;
-        v_result := jsonb_build_object('ok', true);
+        if p_observation->>'tip' is not null then
+          select * into v_tip_transfer from private.stripe_tip_transfers
+          where environment = p_environment and provider_transfer_id = v_id
+          for update;
+          if not found then raise exception 'stripe_tip_transfer_not_found'; end if;
+          if v_tip_transfer.tip_attempt_id is distinct from (p_observation->>'tip')::uuid then
+            raise exception 'stripe_tip_transfer_reference_mismatch';
+          end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_tip_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_tip_transfer.amount_cents
+             or v_currency is distinct from v_tip_transfer.currency_code
+             or v_reversed is null
+             or v_reversed not between coalesce(v_tip_transfer.amount_reversed_cents, 0) and v_tip_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_tip_transfer_value_or_recipient_mismatch'; end if;
+          update private.stripe_tip_transfers
+             set status = v_state,
+                 amount_reversed_cents = v_reversed,
+                 updated_at = statement_timestamp()
+           where id = v_tip_transfer.id;
+          v_result := jsonb_build_object('ok', true, 'tip_transfer_id', v_tip_transfer.id);
+        else
+          select * into v_transfer from private.stripe_job_transfers
+          where environment = p_environment and provider_transfer_id = v_id for update;
+          if not found then raise exception 'stripe_transfer_not_found'; end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_transfer.amount_cents or v_currency is distinct from v_transfer.currency_code
+             or v_reversed is null or v_reversed not between coalesce(v_transfer.amount_reversed_cents, 0) and v_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_transfer_value_or_recipient_mismatch'; end if;
+          -- Never reopen an obligation or erase a dispute merely because a transfer was reversed.
+          update private.stripe_job_transfers set status = v_state, amount_reversed_cents = v_reversed,
+            transferred_at = coalesce(transferred_at, statement_timestamp()),
+            reversed_at = case when v_reversed > 0 then coalesce(reversed_at, statement_timestamp()) else reversed_at end,
+            updated_at = statement_timestamp()
+          where id = v_transfer.id;
+          v_result := jsonb_build_object('ok', true);
+        end if;
       when 'payout' then
         if exists (
           select 1 from private.stripe_payout_events p join private.stripe_connected_accounts a on a.id = p.connected_account_id
