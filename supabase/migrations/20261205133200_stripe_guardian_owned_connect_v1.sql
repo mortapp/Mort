@@ -1563,8 +1563,787 @@ begin
        and user_id = v_mapping.guardian_user_id
        and environment = p_environment;
   end if;
-  if v_resolution.transfer_amount_cents > 0 and p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then raise exception 'provider_transfer_reference_required'; end if;
-  if v_resolution.refund_amount_cents > 0 and p_provider_refund_id !~ '^re_[A-Za-z0-9]+$' then raise exception 'provider_refund_reference_required'; end if;
+  if p_provider_status is null or p_provider_status not in ('succeeded','processing','failed') then
+    raise exception 'provider_resolution_status_invalid';
+  end if;
+  if v_resolution.transfer_amount_cents > 0
+     and (p_provider_transfer_id is null or p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+
+  if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
+    if v_account.id is null then raise exception 'guardian_destination_reconciliation_required'; end if;
+    insert into private.stripe_job_transfers(
+      payment_intent_id, connected_account_id, environment, amount_cents, currency_code,
+      provider_transfer_id, provider_source_charge_id, idempotency_key, eligibility_path, status, transferred_at
+    ) values (
+      v_payment.id, v_account.id, p_environment, v_resolution.transfer_amount_cents, v_resolution.currency_code,
+      p_provider_transfer_id, v_payment.provider_charge_id, v_resolution.transfer_idempotency_key,
+      v_resolution.eligibility_path, 'paid', now()
+    ) on conflict (payment_intent_id) do update set
+      provider_transfer_id = coalesce(private.stripe_job_transfers.provider_transfer_id, excluded.provider_transfer_id),
+      status = 'paid', transferred_at = coalesce(private.stripe_job_transfers.transferred_at, now()), updated_at = now();
+  end if;
+  if p_provider_status = 'succeeded' and v_resolution.refund_amount_cents > 0 then
+    insert into private.stripe_job_refunds(payment_intent_id, requested_by, environment, amount_cents, provider_refund_id, idempotency_key, reason_code, status)
+    values (v_payment.id, v_resolution.financial_operator_id, p_environment, v_resolution.refund_amount_cents, p_provider_refund_id, v_resolution.refund_idempotency_key, 'reviewed_partial_resolution', 'succeeded')
+    on conflict (environment, idempotency_key) do update set provider_refund_id = excluded.provider_refund_id, status = 'succeeded', updated_at = now();
+  end if;
+  update private.stripe_payment_resolutions set
+    status = v_status, provider_transfer_id = p_provider_transfer_id,
+    provider_refund_id = p_provider_refund_id, safe_failure_code = left(p_safe_failure_code, 120),
+    executed_at = case when v_status = 'completed' then now() else executed_at end, updated_at = now()
+  where id = v_resolution.id returning * into v_resolution;
+  if v_status = 'completed' then
+    update private.stripe_job_payment_intents set status = case when v_resolution.refund_amount_cents > 0 then 'partially_refunded' else 'transferred' end, updated_at = now() where id = v_payment.id;
+    update public.job_contracts set status = 'completed', closed_at = now() where id = v_resolution.contract_id;
+    update public.applications set status = 'completed', updated_at = now() where id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.jobs set status = 'closed', updated_at = now() where id = (select job_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_arrival_handshakes set execution_state = 'completed', updated_at = now() where application_id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_payment_obligations set status = 'due', became_due_at = coalesce(became_due_at, now()) where id = v_payment.obligation_id and status in ('pending_release', 'disputed');
+    if v_resolution.dispute_id is not null then
+      insert into public.payment_dispute_timeline(dispute_id, actor_id, event_type, event_summary)
+      values (v_resolution.dispute_id, v_resolution.financial_operator_id, 'provider_resolution_completed', 'The approved server resolution completed through the payment provider.');
+    end if;
+  end if;
+  insert into private.stripe_financial_audit_events(actor_id, environment, event_type, subject_type, subject_id, safe_reason_code, field_names)
+  values (v_resolution.financial_operator_id, p_environment, 'resolution_provider_result', 'stripe_payment_resolution', v_resolution.id, v_status, array['status', 'provider_transfer_id', 'provider_refund_id']);
+  return jsonb_build_object('ok', true, 'replayed', false, 'resolution_id', v_resolution.id, 'status', v_resolution.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  to service_role;
+revoke all on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  to service_role;
+revoke all on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  to service_role;
+create or replace function public.stripe_server_record_transfer(
+  p_contract_id uuid, p_environment text, p_eligibility_path text,
+  p_provider_transfer_id text, p_provider_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  contract public.job_contracts%rowtype;
+  payment private.stripe_job_payment_intents%rowtype;
+  transfer private.stripe_job_transfers%rowtype;
+  mapped_status text;
+begin
+  perform private.require_stripe_service_role();
+  if p_provider_transfer_id is null or p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if p_environment not in ('test','live') then raise exception 'stripe_environment_invalid'; end if;
+  if p_provider_status not in ('paid','failed','created') then raise exception 'stripe_transfer_status_invalid'; end if;
+
+  select * into contract from public.job_contracts where id = p_contract_id;
+  if contract.id is null then raise exception 'contract_not_found'; end if;
+  select * into payment from private.stripe_job_payment_intents
+   where contract_id = contract.id and environment = p_environment
+   order by created_at desc limit 1 for update;
+  if payment.id is null then raise exception 'payment_intent_not_found'; end if;
+
+  select * into transfer from private.stripe_job_transfers
+   where payment_intent_id = payment.id and environment = p_environment
+   for update;
+  if transfer.id is null or transfer.connected_account_id is null then
+    raise exception 'transfer_preparation_required';
+  end if;
+  if transfer.eligibility_path is distinct from p_eligibility_path then
+    raise exception 'transfer_eligibility_path_mismatch';
+  end if;
+  if not exists (
+    select 1
+      from private.stripe_guardian_recipient_mappings mapping
+     where mapping.teen_user_id = contract.teen_id
+       and mapping.environment = p_environment
+       and mapping.connected_account_id = transfer.connected_account_id
+  ) then
+    raise exception 'guardian_destination_reconciliation_required';
+  end if;
+  if transfer.provider_transfer_id is not null then
+    if transfer.provider_transfer_id <> p_provider_transfer_id then
+      raise exception 'stripe_transfer_reference_conflict';
+    end if;
+    return jsonb_build_object('ok', true, 'replayed', true,
+      'transfer_record_id', transfer.id, 'status', transfer.status);
+  end if;
+
+  mapped_status := p_provider_status;
+  update private.stripe_job_transfers
+     set provider_transfer_id = p_provider_transfer_id,
+         status = mapped_status,
+         transferred_at = case when mapped_status in ('created','paid') then coalesce(transferred_at, now()) else transferred_at end,
+         updated_at = now()
+   where id = transfer.id
+   returning * into transfer;
+  update private.stripe_job_payment_intents
+     set status = case when mapped_status = 'failed' then 'transfer_failed' else 'transferred' end,
+         updated_at = now()
+   where id = payment.id;
+  return jsonb_build_object('ok', true, 'transfer_record_id', transfer.id, 'status', transfer.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_record_transfer(uuid,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_transfer(uuid,text,text,text,text)
+  to service_role;
+
+create or replace function public.stripe_server_finish_webhook_observation_v3(
+  p_environment text, p_provider_event_id text, p_lease_token uuid, p_observation jsonb
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_event private.stripe_webhook_events%rowtype;
+  v_payment private.stripe_job_payment_intents%rowtype;
+  v_tip private.stripe_tip_attempts%rowtype;
+  v_tip_transfer private.stripe_tip_transfers%rowtype;
+  v_transfer private.stripe_job_transfers%rowtype;
+  v_result jsonb;
+  v_status text := 'processed';
+  v_code text := 'stripe_provider_state_synchronized';
+  v_kind text := p_observation->>'kind';
+  v_id text := p_observation->>'id';
+  v_account text := p_observation->>'account';
+  v_state text := p_observation->>'state';
+  v_amount integer := (p_observation->>'amount')::integer;
+  v_currency text := p_observation->>'currency';
+  v_failure text := p_observation->>'failure';
+  v_reversed integer := (p_observation->>'reversed')::integer;
+  v_hash text;
+  v_recipient text;
+begin
+  perform private.require_stripe_service_role();
+  select * into v_event from private.stripe_webhook_events
+  where environment = p_environment and provider_event_id = p_provider_event_id for update;
+  if v_event.id is null or v_event.observation_resource_key is null or p_lease_token is null
+     or v_event.processing_status is distinct from 'received'
+     or v_event.processing_lease_token is distinct from p_lease_token
+     or v_event.processing_lease_until is null or v_event.processing_lease_until <= clock_timestamp()
+  then raise exception 'stripe_webhook_claim_no_longer_active'; end if;
+
+  if p_observation is null then
+    v_status := 'failed';
+    v_code := 'webhook_processing_retry_required';
+  elsif v_kind in ('ignored', 'recorded') then
+    v_status := case when v_kind = 'ignored' then 'ignored' else 'processed' end;
+    v_code := p_observation->>'code';
+    if v_code is null or v_code !~ '^[a-z_]{8,90}$' then raise exception 'invalid_webhook_outcome'; end if;
+  else
+    if v_kind is null or v_id is null or v_state is null or
+       v_event.observation_resource_key <> v_kind || ':' ||
+        (case when v_kind = 'account' then v_id else coalesce(v_account, 'platform') end) || ':' || v_id
+    then raise exception 'stripe_webhook_observation_identity_mismatch'; end if;
+    v_hash := encode(sha256(convert_to(p_observation::text, 'UTF8')), 'hex');
+    if exists (
+      select 1 from private.stripe_webhook_observations
+      where environment = p_environment and resource_key = v_event.observation_resource_key and state_sha256 = v_hash
+    ) then
+      v_code := 'stripe_provider_state_already_applied';
+    else
+      case v_kind
+      when 'payment' then
+        if p_observation->>'tip' is not null then
+          v_result := public.stripe_server_apply_tip_event_v1(
+            (p_observation->>'tip')::uuid, v_id, v_state, v_amount, v_currency
+          );
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = v_id for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          if v_amount is distinct from v_payment.total_amount_cents or v_currency is distinct from v_payment.currency_code
+          then raise exception 'stripe_payment_amount_or_currency_mismatch'; end if;
+          -- A replayed success must not reset a refunded, disputed, or settled payment to funded.
+          if v_payment.normalized_state = 'SUCCEEDED' then
+            v_result := jsonb_build_object('ok', true);
+            v_code := 'stripe_payment_already_funded_preserved';
+          else
+            v_result := public.stripe_server_apply_payment_event_v2(
+              p_environment, p_provider_event_id, v_state, v_id, p_observation->>'charge', v_amount, v_currency, v_failure
+            );
+          end if;
+        end if;
+      when 'account' then
+        v_result := public.stripe_server_record_connected_account_status(
+          v_id, p_environment, v_state, (p_observation->>'submitted')::boolean,
+          (p_observation->>'charges')::boolean, (p_observation->>'payouts')::boolean,
+          p_observation->>'transfers', p_observation->>'requirements', p_observation->>'guardian',
+          p_observation->>'disabled', p_observation->>'country', p_observation->>'currency'
+        );
+      when 'dispute' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip from private.stripe_tip_attempts
+          where id = (p_observation->>'tip')::uuid
+            and environment = p_environment
+            and provider_payment_intent_id = p_observation->>'payment'
+          for update;
+          if not found then raise exception 'stripe_tip_dispute_payment_not_found'; end if;
+          if v_amount is null or v_amount <= 0 or v_amount > v_tip.amount_cents
+             or v_currency is distinct from v_tip.currency_code then
+            raise exception 'stripe_tip_dispute_value_or_payment_mismatch';
+          end if;
+          if exists (
+            select 1 from private.stripe_tip_disputes d
+            where d.environment = p_environment and d.provider_dispute_id = v_id
+              and (d.tip_attempt_id is distinct from v_tip.id
+                or d.amount_cents is distinct from v_amount
+                or d.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_tip_dispute_value_or_payment_mismatch'; end if;
+          insert into private.stripe_tip_disputes(
+            tip_attempt_id, environment, provider_dispute_id, amount_cents,
+            currency_code, status, reason_code, evidence_due_at, closed_at
+          ) values (
+            v_tip.id, p_environment, v_id, v_amount, v_currency, v_state,
+            left(p_observation->>'reason', 120),
+            (p_observation->>'evidenceDue')::timestamptz,
+            case when v_state in ('won','lost','closed') then statement_timestamp() else null end
+          )
+          on conflict (environment, provider_dispute_id) do update set
+            status = excluded.status,
+            reason_code = excluded.reason_code,
+            evidence_due_at = excluded.evidence_due_at,
+            closed_at = excluded.closed_at,
+            updated_at = statement_timestamp();
+          v_result := jsonb_build_object('ok', true, 'tip_attempt_id', v_tip.id);
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = p_observation->>'payment' for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          if exists (
+            select 1 from private.stripe_job_disputes d
+            where d.environment = p_environment and d.provider_dispute_id = v_id
+              and (d.payment_intent_id is distinct from v_payment.id or d.amount_cents is distinct from v_amount
+                or d.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_dispute_value_or_payment_mismatch'; end if;
+          v_result := public.stripe_server_apply_dispute_event(
+            p_environment, p_provider_event_id, p_observation->>'payment', v_id,
+            v_amount, v_currency, v_state, p_observation->>'reason', (p_observation->>'evidenceDue')::timestamptz
+          );
+          perform private.stripe_webhook_set_payment_summary_v1(v_payment.id, v_payment.status);
+        end if;
+      when 'transfer' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip_transfer from private.stripe_tip_transfers
+          where environment = p_environment and provider_transfer_id = v_id
+          for update;
+          if not found then raise exception 'stripe_tip_transfer_not_found'; end if;
+          if v_tip_transfer.tip_attempt_id is distinct from (p_observation->>'tip')::uuid then
+            raise exception 'stripe_tip_transfer_reference_mismatch';
+          end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_tip_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_tip_transfer.amount_cents
+             or v_currency is distinct from v_tip_transfer.currency_code
+             or v_reversed is null
+             or v_reversed not between coalesce(v_tip_transfer.amount_reversed_cents, 0) and v_tip_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_tip_transfer_value_or_recipient_mismatch'; end if;
+          update private.stripe_tip_transfers
+             set status = v_state,
+                 amount_reversed_cents = v_reversed,
+                 updated_at = statement_timestamp()
+           where id = v_tip_transfer.id;
+          v_result := jsonb_build_object('ok', true, 'tip_transfer_id', v_tip_transfer.id);
+        else
+          select * into v_transfer from private.stripe_job_transfers
+          where environment = p_environment and provider_transfer_id = v_id for update;
+          if not found then raise exception 'stripe_transfer_not_found'; end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_transfer.amount_cents or v_currency is distinct from v_transfer.currency_code
+             or v_reversed is null or v_reversed not between coalesce(v_transfer.amount_reversed_cents, 0) and v_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_transfer_value_or_recipient_mismatch'; end if;
+          -- Never reopen an obligation or erase a dispute merely because a transfer was reversed.
+          update private.stripe_job_transfers set status = v_state, amount_reversed_cents = v_reversed,
+            transferred_at = coalesce(transferred_at, statement_timestamp()),
+            reversed_at = case when v_reversed > 0 then coalesce(reversed_at, statement_timestamp()) else reversed_at end,
+            updated_at = statement_timestamp()
+          where id = v_transfer.id;
+          v_result := jsonb_build_object('ok', true);
+        end if;
+      when 'payout' then
+        if exists (
+          select 1 from private.stripe_payout_events p join private.stripe_connected_accounts a on a.id = p.connected_account_id
+          where p.environment = p_environment and p.provider_payout_id = v_id
+            and (a.provider_account_id is distinct from v_account or p.amount_cents is distinct from v_amount
+              or p.currency_code is distinct from v_currency)
+        ) then raise exception 'stripe_payout_value_or_recipient_mismatch'; end if;
+        v_result := public.stripe_server_apply_payout_event(
+          p_environment, p_provider_event_id, v_account, v_id, v_amount, v_currency, v_state,
+          'unknown', null, (p_observation->>'arrival')::timestamptz, v_failure
+        );
+      when 'refund' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip from private.stripe_tip_attempts
+          where id = (p_observation->>'tip')::uuid
+            and environment = p_environment
+            and provider_payment_intent_id = p_observation->>'payment'
+          for update;
+          if not found then raise exception 'stripe_tip_refund_payment_not_found'; end if;
+          if v_amount is null or v_amount <= 0 or v_amount > v_tip.amount_cents
+             or v_currency is distinct from v_tip.currency_code then
+            raise exception 'stripe_tip_refund_value_or_payment_mismatch';
+          end if;
+          if exists (
+            select 1 from private.stripe_tip_refunds r
+            where r.environment = p_environment and r.provider_refund_id = v_id
+              and (r.tip_attempt_id is distinct from v_tip.id
+                or r.amount_cents is distinct from v_amount
+                or r.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_tip_refund_value_or_payment_mismatch'; end if;
+          insert into private.stripe_tip_refunds(
+            tip_attempt_id, environment, provider_refund_id, amount_cents,
+            currency_code, status, failure_reason, closed_at
+          ) values (
+            v_tip.id, p_environment, v_id, v_amount, v_currency, v_state,
+            v_failure,
+            case when v_state in ('succeeded','failed','canceled') then statement_timestamp() else null end
+          )
+          on conflict (environment, provider_refund_id) do update set
+            status = excluded.status,
+            failure_reason = excluded.failure_reason,
+            closed_at = excluded.closed_at,
+            updated_at = statement_timestamp();
+          v_result := jsonb_build_object('ok', true, 'tip_attempt_id', v_tip.id);
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = p_observation->>'payment' for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          v_result := public.stripe_server_apply_refund_event(
+            p_environment, p_provider_event_id, p_observation->>'payment', v_id,
+            v_amount, v_currency, v_state, v_failure
+          );
+          perform private.stripe_webhook_set_payment_summary_v1(v_payment.id, v_payment.status);
+        end if;
+      else
+        raise exception 'stripe_webhook_observation_unsupported';
+      end case;
+      if v_result->>'ok' is distinct from 'true' then raise exception 'stripe_webhook_apply_not_acknowledged'; end if;
+      insert into private.stripe_webhook_observations(environment, resource_key, state_sha256)
+      values (p_environment, v_event.observation_resource_key, v_hash)
+      on conflict (environment, resource_key) do update set
+        state_sha256 = excluded.state_sha256, last_applied_at = statement_timestamp();
+    end if;
+  end if;
+
+  update private.stripe_webhook_events set processing_status = v_status, safe_failure_code = v_code,
+    processed_at = statement_timestamp(), processing_lease_token = null, processing_lease_until = null
+  where id = v_event.id;
+  return jsonb_build_object('ok', true, 'processing_status', v_status, 'code', v_code);
+end;
+$$;
+
+revoke all on function public.stripe_server_finish_webhook_observation_v3(text,text,uuid,jsonb)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_finish_webhook_observation_v3(text,text,uuid,jsonb)
+  to service_role;
+
+) then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if v_resolution.refund_amount_cents > 0
+     and (p_provider_refund_id is null or p_provider_refund_id !~ '^re_[A-Za-z0-9]+
+  if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
+    if v_account.id is null then raise exception 'guardian_destination_reconciliation_required'; end if;
+    insert into private.stripe_job_transfers(
+      payment_intent_id, connected_account_id, environment, amount_cents, currency_code,
+      provider_transfer_id, provider_source_charge_id, idempotency_key, eligibility_path, status, transferred_at
+    ) values (
+      v_payment.id, v_account.id, p_environment, v_resolution.transfer_amount_cents, v_resolution.currency_code,
+      p_provider_transfer_id, v_payment.provider_charge_id, v_resolution.transfer_idempotency_key,
+      v_resolution.eligibility_path, 'paid', now()
+    ) on conflict (payment_intent_id) do update set
+      provider_transfer_id = coalesce(private.stripe_job_transfers.provider_transfer_id, excluded.provider_transfer_id),
+      status = 'paid', transferred_at = coalesce(private.stripe_job_transfers.transferred_at, now()), updated_at = now();
+  end if;
+  if p_provider_status = 'succeeded' and v_resolution.refund_amount_cents > 0 then
+    insert into private.stripe_job_refunds(payment_intent_id, requested_by, environment, amount_cents, provider_refund_id, idempotency_key, reason_code, status)
+    values (v_payment.id, v_resolution.financial_operator_id, p_environment, v_resolution.refund_amount_cents, p_provider_refund_id, v_resolution.refund_idempotency_key, 'reviewed_partial_resolution', 'succeeded')
+    on conflict (environment, idempotency_key) do update set provider_refund_id = excluded.provider_refund_id, status = 'succeeded', updated_at = now();
+  end if;
+  update private.stripe_payment_resolutions set
+    status = v_status, provider_transfer_id = p_provider_transfer_id,
+    provider_refund_id = p_provider_refund_id, safe_failure_code = left(p_safe_failure_code, 120),
+    executed_at = case when v_status = 'completed' then now() else executed_at end, updated_at = now()
+  where id = v_resolution.id returning * into v_resolution;
+  if v_status = 'completed' then
+    update private.stripe_job_payment_intents set status = case when v_resolution.refund_amount_cents > 0 then 'partially_refunded' else 'transferred' end, updated_at = now() where id = v_payment.id;
+    update public.job_contracts set status = 'completed', closed_at = now() where id = v_resolution.contract_id;
+    update public.applications set status = 'completed', updated_at = now() where id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.jobs set status = 'closed', updated_at = now() where id = (select job_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_arrival_handshakes set execution_state = 'completed', updated_at = now() where application_id = (select application_id from public.job_contracts where id = v_resolution.contract_id);
+    update public.job_payment_obligations set status = 'due', became_due_at = coalesce(became_due_at, now()) where id = v_payment.obligation_id and status in ('pending_release', 'disputed');
+    if v_resolution.dispute_id is not null then
+      insert into public.payment_dispute_timeline(dispute_id, actor_id, event_type, event_summary)
+      values (v_resolution.dispute_id, v_resolution.financial_operator_id, 'provider_resolution_completed', 'The approved server resolution completed through the payment provider.');
+    end if;
+  end if;
+  insert into private.stripe_financial_audit_events(actor_id, environment, event_type, subject_type, subject_id, safe_reason_code, field_names)
+  values (v_resolution.financial_operator_id, p_environment, 'resolution_provider_result', 'stripe_payment_resolution', v_resolution.id, v_status, array['status', 'provider_transfer_id', 'provider_refund_id']);
+  return jsonb_build_object('ok', true, 'replayed', false, 'resolution_id', v_resolution.id, 'status', v_resolution.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_create_job_funding_quote_v1(uuid,uuid,uuid)
+  to service_role;
+revoke all on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_load_resolution_for_execution(uuid,uuid,text,uuid)
+  to service_role;
+revoke all on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_resolution_result(uuid,text,text,text,text,text)
+  to service_role;
+create or replace function public.stripe_server_record_transfer(
+  p_contract_id uuid, p_environment text, p_eligibility_path text,
+  p_provider_transfer_id text, p_provider_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  contract public.job_contracts%rowtype;
+  payment private.stripe_job_payment_intents%rowtype;
+  transfer private.stripe_job_transfers%rowtype;
+  mapped_status text;
+begin
+  perform private.require_stripe_service_role();
+  if p_provider_transfer_id is null or p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if p_environment not in ('test','live') then raise exception 'stripe_environment_invalid'; end if;
+  if p_provider_status not in ('paid','failed','created') then raise exception 'stripe_transfer_status_invalid'; end if;
+
+  select * into contract from public.job_contracts where id = p_contract_id;
+  if contract.id is null then raise exception 'contract_not_found'; end if;
+  select * into payment from private.stripe_job_payment_intents
+   where contract_id = contract.id and environment = p_environment
+   order by created_at desc limit 1 for update;
+  if payment.id is null then raise exception 'payment_intent_not_found'; end if;
+
+  select * into transfer from private.stripe_job_transfers
+   where payment_intent_id = payment.id and environment = p_environment
+   for update;
+  if transfer.id is null or transfer.connected_account_id is null then
+    raise exception 'transfer_preparation_required';
+  end if;
+  if transfer.eligibility_path is distinct from p_eligibility_path then
+    raise exception 'transfer_eligibility_path_mismatch';
+  end if;
+  if not exists (
+    select 1
+      from private.stripe_guardian_recipient_mappings mapping
+     where mapping.teen_user_id = contract.teen_id
+       and mapping.environment = p_environment
+       and mapping.connected_account_id = transfer.connected_account_id
+  ) then
+    raise exception 'guardian_destination_reconciliation_required';
+  end if;
+  if transfer.provider_transfer_id is not null then
+    if transfer.provider_transfer_id <> p_provider_transfer_id then
+      raise exception 'stripe_transfer_reference_conflict';
+    end if;
+    return jsonb_build_object('ok', true, 'replayed', true,
+      'transfer_record_id', transfer.id, 'status', transfer.status);
+  end if;
+
+  mapped_status := p_provider_status;
+  update private.stripe_job_transfers
+     set provider_transfer_id = p_provider_transfer_id,
+         status = mapped_status,
+         transferred_at = case when mapped_status in ('created','paid') then coalesce(transferred_at, now()) else transferred_at end,
+         updated_at = now()
+   where id = transfer.id
+   returning * into transfer;
+  update private.stripe_job_payment_intents
+     set status = case when mapped_status = 'failed' then 'transfer_failed' else 'transferred' end,
+         updated_at = now()
+   where id = payment.id;
+  return jsonb_build_object('ok', true, 'transfer_record_id', transfer.id, 'status', transfer.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_record_transfer(uuid,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_transfer(uuid,text,text,text,text)
+  to service_role;
+
+create or replace function public.stripe_server_finish_webhook_observation_v3(
+  p_environment text, p_provider_event_id text, p_lease_token uuid, p_observation jsonb
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_event private.stripe_webhook_events%rowtype;
+  v_payment private.stripe_job_payment_intents%rowtype;
+  v_tip private.stripe_tip_attempts%rowtype;
+  v_tip_transfer private.stripe_tip_transfers%rowtype;
+  v_transfer private.stripe_job_transfers%rowtype;
+  v_result jsonb;
+  v_status text := 'processed';
+  v_code text := 'stripe_provider_state_synchronized';
+  v_kind text := p_observation->>'kind';
+  v_id text := p_observation->>'id';
+  v_account text := p_observation->>'account';
+  v_state text := p_observation->>'state';
+  v_amount integer := (p_observation->>'amount')::integer;
+  v_currency text := p_observation->>'currency';
+  v_failure text := p_observation->>'failure';
+  v_reversed integer := (p_observation->>'reversed')::integer;
+  v_hash text;
+  v_recipient text;
+begin
+  perform private.require_stripe_service_role();
+  select * into v_event from private.stripe_webhook_events
+  where environment = p_environment and provider_event_id = p_provider_event_id for update;
+  if v_event.id is null or v_event.observation_resource_key is null or p_lease_token is null
+     or v_event.processing_status is distinct from 'received'
+     or v_event.processing_lease_token is distinct from p_lease_token
+     or v_event.processing_lease_until is null or v_event.processing_lease_until <= clock_timestamp()
+  then raise exception 'stripe_webhook_claim_no_longer_active'; end if;
+
+  if p_observation is null then
+    v_status := 'failed';
+    v_code := 'webhook_processing_retry_required';
+  elsif v_kind in ('ignored', 'recorded') then
+    v_status := case when v_kind = 'ignored' then 'ignored' else 'processed' end;
+    v_code := p_observation->>'code';
+    if v_code is null or v_code !~ '^[a-z_]{8,90}$' then raise exception 'invalid_webhook_outcome'; end if;
+  else
+    if v_kind is null or v_id is null or v_state is null or
+       v_event.observation_resource_key <> v_kind || ':' ||
+        (case when v_kind = 'account' then v_id else coalesce(v_account, 'platform') end) || ':' || v_id
+    then raise exception 'stripe_webhook_observation_identity_mismatch'; end if;
+    v_hash := encode(sha256(convert_to(p_observation::text, 'UTF8')), 'hex');
+    if exists (
+      select 1 from private.stripe_webhook_observations
+      where environment = p_environment and resource_key = v_event.observation_resource_key and state_sha256 = v_hash
+    ) then
+      v_code := 'stripe_provider_state_already_applied';
+    else
+      case v_kind
+      when 'payment' then
+        if p_observation->>'tip' is not null then
+          v_result := public.stripe_server_apply_tip_event_v1(
+            (p_observation->>'tip')::uuid, v_id, v_state, v_amount, v_currency
+          );
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = v_id for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          if v_amount is distinct from v_payment.total_amount_cents or v_currency is distinct from v_payment.currency_code
+          then raise exception 'stripe_payment_amount_or_currency_mismatch'; end if;
+          -- A replayed success must not reset a refunded, disputed, or settled payment to funded.
+          if v_payment.normalized_state = 'SUCCEEDED' then
+            v_result := jsonb_build_object('ok', true);
+            v_code := 'stripe_payment_already_funded_preserved';
+          else
+            v_result := public.stripe_server_apply_payment_event_v2(
+              p_environment, p_provider_event_id, v_state, v_id, p_observation->>'charge', v_amount, v_currency, v_failure
+            );
+          end if;
+        end if;
+      when 'account' then
+        v_result := public.stripe_server_record_connected_account_status(
+          v_id, p_environment, v_state, (p_observation->>'submitted')::boolean,
+          (p_observation->>'charges')::boolean, (p_observation->>'payouts')::boolean,
+          p_observation->>'transfers', p_observation->>'requirements', p_observation->>'guardian',
+          p_observation->>'disabled', p_observation->>'country', p_observation->>'currency'
+        );
+      when 'dispute' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip from private.stripe_tip_attempts
+          where id = (p_observation->>'tip')::uuid
+            and environment = p_environment
+            and provider_payment_intent_id = p_observation->>'payment'
+          for update;
+          if not found then raise exception 'stripe_tip_dispute_payment_not_found'; end if;
+          if v_amount is null or v_amount <= 0 or v_amount > v_tip.amount_cents
+             or v_currency is distinct from v_tip.currency_code then
+            raise exception 'stripe_tip_dispute_value_or_payment_mismatch';
+          end if;
+          if exists (
+            select 1 from private.stripe_tip_disputes d
+            where d.environment = p_environment and d.provider_dispute_id = v_id
+              and (d.tip_attempt_id is distinct from v_tip.id
+                or d.amount_cents is distinct from v_amount
+                or d.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_tip_dispute_value_or_payment_mismatch'; end if;
+          insert into private.stripe_tip_disputes(
+            tip_attempt_id, environment, provider_dispute_id, amount_cents,
+            currency_code, status, reason_code, evidence_due_at, closed_at
+          ) values (
+            v_tip.id, p_environment, v_id, v_amount, v_currency, v_state,
+            left(p_observation->>'reason', 120),
+            (p_observation->>'evidenceDue')::timestamptz,
+            case when v_state in ('won','lost','closed') then statement_timestamp() else null end
+          )
+          on conflict (environment, provider_dispute_id) do update set
+            status = excluded.status,
+            reason_code = excluded.reason_code,
+            evidence_due_at = excluded.evidence_due_at,
+            closed_at = excluded.closed_at,
+            updated_at = statement_timestamp();
+          v_result := jsonb_build_object('ok', true, 'tip_attempt_id', v_tip.id);
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = p_observation->>'payment' for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          if exists (
+            select 1 from private.stripe_job_disputes d
+            where d.environment = p_environment and d.provider_dispute_id = v_id
+              and (d.payment_intent_id is distinct from v_payment.id or d.amount_cents is distinct from v_amount
+                or d.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_dispute_value_or_payment_mismatch'; end if;
+          v_result := public.stripe_server_apply_dispute_event(
+            p_environment, p_provider_event_id, p_observation->>'payment', v_id,
+            v_amount, v_currency, v_state, p_observation->>'reason', (p_observation->>'evidenceDue')::timestamptz
+          );
+          perform private.stripe_webhook_set_payment_summary_v1(v_payment.id, v_payment.status);
+        end if;
+      when 'transfer' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip_transfer from private.stripe_tip_transfers
+          where environment = p_environment and provider_transfer_id = v_id
+          for update;
+          if not found then raise exception 'stripe_tip_transfer_not_found'; end if;
+          if v_tip_transfer.tip_attempt_id is distinct from (p_observation->>'tip')::uuid then
+            raise exception 'stripe_tip_transfer_reference_mismatch';
+          end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_tip_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_tip_transfer.amount_cents
+             or v_currency is distinct from v_tip_transfer.currency_code
+             or v_reversed is null
+             or v_reversed not between coalesce(v_tip_transfer.amount_reversed_cents, 0) and v_tip_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_tip_transfer_value_or_recipient_mismatch'; end if;
+          update private.stripe_tip_transfers
+             set status = v_state,
+                 amount_reversed_cents = v_reversed,
+                 updated_at = statement_timestamp()
+           where id = v_tip_transfer.id;
+          v_result := jsonb_build_object('ok', true, 'tip_transfer_id', v_tip_transfer.id);
+        else
+          select * into v_transfer from private.stripe_job_transfers
+          where environment = p_environment and provider_transfer_id = v_id for update;
+          if not found then raise exception 'stripe_transfer_not_found'; end if;
+          select provider_account_id into v_recipient from private.stripe_connected_accounts
+          where environment = p_environment and id = v_transfer.connected_account_id;
+          if v_recipient is null or v_recipient is distinct from (p_observation->>'destination')
+             or v_amount is distinct from v_transfer.amount_cents or v_currency is distinct from v_transfer.currency_code
+             or v_reversed is null or v_reversed not between coalesce(v_transfer.amount_reversed_cents, 0) and v_transfer.amount_cents
+             or v_state is distinct from (case when v_reversed = v_amount then 'reversed'
+                 when v_reversed > 0 then 'partially_reversed' else 'paid' end)
+          then raise exception 'stripe_transfer_value_or_recipient_mismatch'; end if;
+          -- Never reopen an obligation or erase a dispute merely because a transfer was reversed.
+          update private.stripe_job_transfers set status = v_state, amount_reversed_cents = v_reversed,
+            transferred_at = coalesce(transferred_at, statement_timestamp()),
+            reversed_at = case when v_reversed > 0 then coalesce(reversed_at, statement_timestamp()) else reversed_at end,
+            updated_at = statement_timestamp()
+          where id = v_transfer.id;
+          v_result := jsonb_build_object('ok', true);
+        end if;
+      when 'payout' then
+        if exists (
+          select 1 from private.stripe_payout_events p join private.stripe_connected_accounts a on a.id = p.connected_account_id
+          where p.environment = p_environment and p.provider_payout_id = v_id
+            and (a.provider_account_id is distinct from v_account or p.amount_cents is distinct from v_amount
+              or p.currency_code is distinct from v_currency)
+        ) then raise exception 'stripe_payout_value_or_recipient_mismatch'; end if;
+        v_result := public.stripe_server_apply_payout_event(
+          p_environment, p_provider_event_id, v_account, v_id, v_amount, v_currency, v_state,
+          'unknown', null, (p_observation->>'arrival')::timestamptz, v_failure
+        );
+      when 'refund' then
+        if p_observation->>'tip' is not null then
+          select * into v_tip from private.stripe_tip_attempts
+          where id = (p_observation->>'tip')::uuid
+            and environment = p_environment
+            and provider_payment_intent_id = p_observation->>'payment'
+          for update;
+          if not found then raise exception 'stripe_tip_refund_payment_not_found'; end if;
+          if v_amount is null or v_amount <= 0 or v_amount > v_tip.amount_cents
+             or v_currency is distinct from v_tip.currency_code then
+            raise exception 'stripe_tip_refund_value_or_payment_mismatch';
+          end if;
+          if exists (
+            select 1 from private.stripe_tip_refunds r
+            where r.environment = p_environment and r.provider_refund_id = v_id
+              and (r.tip_attempt_id is distinct from v_tip.id
+                or r.amount_cents is distinct from v_amount
+                or r.currency_code is distinct from v_currency)
+          ) then raise exception 'stripe_tip_refund_value_or_payment_mismatch'; end if;
+          insert into private.stripe_tip_refunds(
+            tip_attempt_id, environment, provider_refund_id, amount_cents,
+            currency_code, status, failure_reason, closed_at
+          ) values (
+            v_tip.id, p_environment, v_id, v_amount, v_currency, v_state,
+            v_failure,
+            case when v_state in ('succeeded','failed','canceled') then statement_timestamp() else null end
+          )
+          on conflict (environment, provider_refund_id) do update set
+            status = excluded.status,
+            failure_reason = excluded.failure_reason,
+            closed_at = excluded.closed_at,
+            updated_at = statement_timestamp();
+          v_result := jsonb_build_object('ok', true, 'tip_attempt_id', v_tip.id);
+        else
+          select * into v_payment from private.stripe_job_payment_intents
+          where environment = p_environment and provider_payment_intent_id = p_observation->>'payment' for update;
+          if not found then raise exception 'stripe_payment_intent_not_found'; end if;
+          v_result := public.stripe_server_apply_refund_event(
+            p_environment, p_provider_event_id, p_observation->>'payment', v_id,
+            v_amount, v_currency, v_state, v_failure
+          );
+          perform private.stripe_webhook_set_payment_summary_v1(v_payment.id, v_payment.status);
+        end if;
+      else
+        raise exception 'stripe_webhook_observation_unsupported';
+      end case;
+      if v_result->>'ok' is distinct from 'true' then raise exception 'stripe_webhook_apply_not_acknowledged'; end if;
+      insert into private.stripe_webhook_observations(environment, resource_key, state_sha256)
+      values (p_environment, v_event.observation_resource_key, v_hash)
+      on conflict (environment, resource_key) do update set
+        state_sha256 = excluded.state_sha256, last_applied_at = statement_timestamp();
+    end if;
+  end if;
+
+  update private.stripe_webhook_events set processing_status = v_status, safe_failure_code = v_code,
+    processed_at = statement_timestamp(), processing_lease_token = null, processing_lease_until = null
+  where id = v_event.id;
+  return jsonb_build_object('ok', true, 'processing_status', v_status, 'code', v_code);
+end;
+$$;
+
+revoke all on function public.stripe_server_finish_webhook_observation_v3(text,text,uuid,jsonb)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_finish_webhook_observation_v3(text,text,uuid,jsonb)
+  to service_role;
+
+) then
+    raise exception 'provider_refund_reference_required';
+  end if;
   v_status := case p_provider_status when 'succeeded' then 'completed' when 'processing' then 'provider_processing' else 'failed' end;
   if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
     if v_account.id is null then raise exception 'guardian_destination_reconciliation_required'; end if;
