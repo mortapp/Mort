@@ -392,6 +392,72 @@ Deno.test("malformed tip references in dispute and refund metadata fail closed",
   );
 });
 
+Deno.test("tip transfer observation preserves its tip reference and partial reversal", async () => {
+  const tipAttemptId = "550e8400-e29b-41d4-a716-446655440000";
+  const { stripe } = provider({
+    transfers: {
+      amount_reversed: 250,
+      reversed: false,
+      metadata: {
+        mort_environment: "test",
+        mort_tip_attempt_ref: tipAttemptId,
+      },
+    },
+  });
+  const target = targetFor(
+    event("transfer.reversed", ids.transfer),
+    "platform",
+  )!;
+  const result = await observe(stripe, target, "test", "transfer.reversed");
+  assert.equal(result.kind, "transfer");
+  assert.equal(result.tip, tipAttemptId);
+  assert.equal(result.state, "partially_reversed");
+  assert.equal(result.amount, 700);
+  assert.equal(result.reversed, 250);
+  assert.equal(result.currency, "USD");
+  assert.equal(result.destination, ids.account);
+});
+
+Deno.test("invalid or ambiguous tip transfer metadata fails closed", async () => {
+  const target = targetFor(
+    event("transfer.created", ids.transfer),
+    "platform",
+  )!;
+  await assert.rejects(
+    () => observe(
+      provider({
+        transfers: {
+          metadata: {
+            mort_environment: "test",
+            mort_tip_attempt_ref: "not-a-uuid",
+          },
+        },
+      }).stripe,
+      target,
+      "test",
+      "transfer.created",
+    ),
+    /tip_transfer_reference_invalid/,
+  );
+  await assert.rejects(
+    () => observe(
+      provider({
+        transfers: {
+          metadata: {
+            mort_environment: "test",
+            mort_tip_attempt_ref: "550e8400-e29b-41d4-a716-446655440000",
+            mort_payment_ref: "payment",
+          },
+        },
+      }).stripe,
+      target,
+      "test",
+      "transfer.created",
+    ),
+    /transfer_ownership_metadata_ambiguous/,
+  );
+});
+
 Deno.test("misrouted and malformed objects are rejected before a resource lookup", () => {
   assert.equal(targetFor(event("payout.failed", ids.payout), "platform"), null);
   assert.equal(
