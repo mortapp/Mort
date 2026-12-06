@@ -143,6 +143,12 @@ test('settlement and tip transfer preparation require explicit payout approval a
   }
   const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
   assert.match(settlement, /invalid_transfer_eligibility_path/i);
+  assert.match(settlement, /select \\* into contract from public\\.job_contracts[\\s\\S]*?payment\\.contract_id/i);
+  assert.match(settlement, /contract\\.status <> 'completed'/i);
+  assert.match(settlement, /active_dispute or active_nonpayment_dispute/i);
+  assert.match(settlement, /active_dispute_blocks_transfer/i);
+  assert.match(settlement, /refund\\.status = 'succeeded'[\\s\\S]*?refund_blocks_transfer/i);
+
   const tip = bodyFor('stripe_server_prepare_tip_transfer_v1');
   assert.match(tip, /if transfer\.id is not null and transfer\.provider_transfer_id is not null then[\s\S]*?return jsonb_build_object\('ok', true, 'existing', true/i);
   assert.match(tip, /if transfer\.id is not null then[\s\S]*?transfer\.connected_account_id <> account\.id[\s\S]*?recipient_changed_requires_financial_review/i);
