@@ -195,15 +195,27 @@ export async function observe(
         environment,
       );
       if (!payment) return ignored("refund_not_owned_by_mort");
-      if (payment.metadata.mort_tip_attempt_ref) {
-        throw new Error("tip_refund_reconciliation_required");
-      }
       const state = item.status === "requires_action" ? "pending" : item.status;
       if (
         !state ||
         !["pending", "succeeded", "failed", "canceled"].includes(state)
       ) {
         throw new Error("unknown_refund_status");
+      }
+      const tip = payment.metadata.mort_tip_attempt_ref;
+      if (tip) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip)) {
+          throw new Error("tip_refund_reference_invalid");
+        }
+        return {
+          ...base,
+          payment: payment.id,
+          tip,
+          state,
+          amount: item.amount,
+          currency: item.currency.toUpperCase(),
+          failure: item.failure_reason ?? null,
+        };
       }
       return {
         ...base,
@@ -230,9 +242,6 @@ export async function observe(
         environment,
       );
       if (!payment) return ignored("dispute_not_owned_by_mort");
-      if (payment.metadata.mort_tip_attempt_ref) {
-        throw new Error("tip_dispute_reconciliation_required");
-      }
       const disputeStates: Record<string, string> = {
         warning_needs_response: "warning_received",
         warning_under_review: "under_review",
@@ -247,6 +256,22 @@ export async function observe(
       };
       const state = disputeStates[item.status];
       if (!state) throw new Error("unknown_dispute_status");
+      const tip = payment.metadata.mort_tip_attempt_ref;
+      if (tip) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip)) {
+          throw new Error("tip_dispute_reference_invalid");
+        }
+        return {
+          ...base,
+          payment: payment.id,
+          tip,
+          state,
+          amount: item.amount,
+          currency: item.currency.toUpperCase(),
+          reason: item.reason,
+          evidenceDue: timestamp(item.evidence_details?.due_by),
+        };
+      }
       return {
         ...base,
         payment: payment.id,
