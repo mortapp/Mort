@@ -33,6 +33,7 @@ declare
   v_count integer;
   v_context_job_id uuid;
   v_related_job_id uuid;
+  v_context_found boolean := false;
 begin
   if reporter is null then
     return jsonb_build_object('ok', false, 'code', 'authentication_required');
@@ -169,16 +170,17 @@ begin
   -- bindings prevent mixing a valid message/application/review from one job
   -- with an unrelated public job in a single report.
   v_context_job_id := p_target_job_id;
+  v_context_found := p_target_job_id is not null;
 
   if p_application_id is not null then
     select application.job_id into v_related_job_id
     from public.job_applications application
     where application.id = p_application_id;
-    if v_context_job_id is not null
-       and v_context_job_id is distinct from v_related_job_id then
+    if v_context_found and v_context_job_id is distinct from v_related_job_id then
       return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
     end if;
-    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
+    v_context_job_id := v_related_job_id;
+    v_context_found := true;
   end if;
 
   if p_target_message_id is not null then
@@ -187,22 +189,22 @@ begin
     join public.conversations conversation
       on conversation.id = message.conversation_id
     where message.id = p_target_message_id;
-    if v_context_job_id is not null
-       and v_context_job_id is distinct from v_related_job_id then
+    if v_context_found and v_context_job_id is distinct from v_related_job_id then
       return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
     end if;
-    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
+    v_context_job_id := v_related_job_id;
+    v_context_found := true;
   end if;
 
   if p_target_review_id is not null then
     select review.job_id into v_related_job_id
     from public.reviews review
     where review.id = p_target_review_id;
-    if v_context_job_id is not null
-       and v_context_job_id is distinct from v_related_job_id then
+    if v_context_found and v_context_job_id is distinct from v_related_job_id then
       return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
     end if;
-    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
+    v_context_job_id := v_related_job_id;
+    v_context_found := true;
   end if;
 
   -- Serialize retries for the same request ID before applying rate limits.
