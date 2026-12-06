@@ -1,6 +1,7 @@
 # INCOMPLETE REPLAY LIST — DO NOT TREAT AS A FULL PRODUCTION BASELINE.
 # The production ledger contains 21 applied entries from 2026-11-24 through
 # 2026-11-29 not yet mapped to the pinned 2026-11-12 baseline replay manifest.
+# Two additional applied 2026-12-04 entries also lack exact source mappings.
 # Timestamp/name mismatches do not prove their SQL sources are absent.
 # The current replica also has a missing public.account_deletion_requests table.
 # Reconcile the exact source-to-ledger mapping before release certification.
