@@ -67,11 +67,14 @@ async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
     'select verification_intake_approved, real_document_collection, maintenance_mode from public.mort_release_control where is_primary limit 1',
   );
   const control = rows[0];
-  record('P4-verification', 'replica starts with verification intake closed',
-    Boolean(control) && control.verification_intake_approved === false,
-    control ?? 'primary release-control row missing');
-  if (!control || control.verification_intake_approved !== false) {
-    throw new Error('replica verification intake did not start closed; refusing synthetic evidence setup');
+  const controlIsSafe = Boolean(control)
+    && control.real_document_collection === true
+    && control.verification_intake_approved === false
+    && control.maintenance_mode === false;
+  record('P4-verification', 'replica starts with real-document collection enabled, maintenance off, and second approval closed',
+    controlIsSafe, control ?? 'primary release-control row missing');
+  if (!controlIsSafe) {
+    throw new Error('replica release controls are not in the expected fail-closed test state; refusing synthetic evidence setup');
   }
 
   const probePath = `${actor.id}/${randomUUID()}.jpg`;
