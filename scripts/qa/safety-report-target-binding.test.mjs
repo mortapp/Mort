@@ -70,6 +70,28 @@ test('user-only and job-only reports remain possible without fabricated cross-ta
   assert.match(body, /p_target_user_id = reporter/i);
 });
 
+test('report submitters cannot assign moderation severity or priority', () => {
+  const body = reportFunction();
+  const insertAt = body.indexOf('insert into public.safety_reports');
+  assert.ok(insertAt >= 0, 'missing safety report insert');
+  const insertBody = body.slice(insertAt);
+  assert.match(
+    insertBody,
+    /p_category,\s*clean_details,\s*'open',\s*'normal',\s*coalesce\(p_immediate_danger, false\)/i,
+  );
+  assert.doesNotMatch(insertBody, /p_severity/i);
+  assert.doesNotMatch(
+    body,
+    /v_existing\.severity\s+is distinct from\s+p_severity/i,
+    'staff changes to severity must not break idempotent replay',
+  );
+  assert.match(
+    body,
+    /p_severity is null or p_severity not in \('low', 'normal', 'high', 'critical'\)/i,
+    'retain validation for legacy client inputs while ignoring their requested priority',
+  );
+});
+
 test('clean replay creates the production-compatible safety_reports base table before its RPC migration', () => {
   assert.match(schema, /create table if not exists public\.safety_reports/i);
   assert.match(schema, /reporter_id uuid not null references public\.profiles/i);
