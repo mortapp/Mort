@@ -93,6 +93,8 @@ test('guardian must be an active verified adult before acceptance or account pre
   assert.match(migration, /verification\.status = 'verified'/i);
   assert.ok(migration.includes('public.verification_cases'));
   assert.match(migration, /verified_guardian_identity_required/i);
+  assert.match(migration, /replace\([\s\S]*?\{teen_name\}[\s\S]*?coalesce\(nullif\(btrim\(teen\.display_name\)/i);
+  assert.match(screens, /I confirm I am \$teenName’s legal guardian and at least 18 years old/i);
 });
 
 test('Stripe account is owned by the guardian, never provisioned from teen identity', () => {
