@@ -9,7 +9,11 @@ export const ANON_KEY = process.env.ANON_KEY;
 export const MAILPIT_URL = process.env.MAILPIT_URL;
 
 export function assertLocal() {
-  for (const [name, value] of [['API_URL', API_URL], ['MAILPIT_URL', MAILPIT_URL]]) {
+  for (const [name, value] of [
+    ['API_URL', API_URL],
+    ['MAILPIT_URL', MAILPIT_URL],
+    ['DB_URL', process.env.DB_URL],
+  ]) {
     if (!value) throw new Error(`${name} is required`);
     const host = new URL(value).hostname;
     if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
