@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -145,6 +145,12 @@ async function main() {
       const workdir = mkdtempSync(join(tmpdir(), `${id}-`));
       const source = join(root, "supabase");
       const dest = join(workdir, "supabase");
+      const cleanMigrationExclusions = new Set(
+        readFileSync(join(source, "clean-migration-exclusions.txt"), "utf8")
+          .split(/\\r?\\n/)
+          .map((line) => line.trim())
+          .filter((line) => line && !line.startsWith("#")),
+      );
       const stack = (command, ...args) =>
         run("supabase", [command, ...args, "--workdir", workdir], env);
       let attemptedStart = false;
@@ -153,7 +159,11 @@ async function main() {
         for (const name of ["config.toml", "functions", "migrations", "seed.sql"]) {
           try {
             cpSync(join(source, name), join(dest, name), {
-              recursive: true, filter: (path) => !path.split(sep).some((part) => /^\.env(?:\.|$)/.test(part)),
+              recursive: true,
+              filter: (path) => {
+                if (path.split(sep).some((part) => /^\\.env(?:\\.|$)/.test(part))) return false;
+                return name !== "migrations" || !cleanMigrationExclusions.has(basename(path));
+              },
             });
           } catch (error) {
             if (name !== "seed.sql" || error.code !== "ENOENT") throw error;
