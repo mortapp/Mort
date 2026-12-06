@@ -635,6 +635,14 @@ begin
   if settlement.id is null then raise exception 'finalized_settlement_required'; end if;
   if settlement.compensated_base_cents <= 0 then raise exception 'positive_compensation_required'; end if;
 
+  select * into transfer from private.stripe_job_transfers
+   where payment_intent_id = payment.id for update;
+  if transfer.id is not null and transfer.provider_transfer_id is not null then
+    return jsonb_build_object('ok', true, 'existing', true,
+      'transfer_record_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
+      'status', transfer.status);
+  end if;
+
   account := private.stripe_connected_account_for_teen(payment.teen_id, p_environment);
   if account.id is null or account.onboarding_status <> 'complete'
      or not account.details_submitted or not account.payouts_enabled
@@ -642,9 +650,10 @@ begin
      or account.requirements_status <> 'satisfied'
   then raise exception 'connected_account_not_ready'; end if;
 
-  select * into transfer from private.stripe_job_transfers
-   where payment_intent_id = payment.id for update;
   if transfer.id is not null then
+    if transfer.connected_account_id <> account.id then
+      raise exception 'recipient_changed_requires_financial_review';
+    end if;
     return jsonb_build_object('ok', true, 'existing', true,
       'transfer_record_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
       'status', transfer.status, 'amount_cents', transfer.amount_cents,
@@ -708,13 +717,19 @@ begin
    where id = p_tip_attempt_id and environment = p_environment for share;
   if tip.id is null then raise exception 'tip_attempt_not_found'; end if;
   if tip.normalized_state <> 'SUCCEEDED' then raise exception 'tip_provider_confirmation_required'; end if;
+  select * into transfer from private.stripe_tip_transfers
+   where tip_attempt_id = tip.id for update;
+  if transfer.id is not null and transfer.provider_transfer_id is not null then
+    return jsonb_build_object('ok', true, 'existing', true,
+      'tip_transfer_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
+      'status', transfer.status);
+  end if;
+
   account := private.stripe_connected_account_for_teen(tip.worker_id, p_environment);
   if account.id is null or account.onboarding_status <> 'complete'
      or not account.payouts_enabled or account.transfers_capability_status <> 'active'
      or account.requirements_status <> 'satisfied'
   then raise exception 'connected_account_not_ready'; end if;
-  select * into transfer from private.stripe_tip_transfers
-   where tip_attempt_id = tip.id for update;
   if transfer.id is not null then
     if transfer.connected_account_id <> account.id then
       raise exception 'recipient_changed_requires_financial_review';
