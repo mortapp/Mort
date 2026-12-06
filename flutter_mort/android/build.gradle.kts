@@ -25,13 +25,12 @@ subprojects {
 // or opt the app into newer runtime behavior.
 subprojects {
     plugins.withId("com.android.library") {
-        // Flutter plugin build scripts may assign their own compileSdk after
-        // the Android library plugin is applied. Apply the alignment after
-        // each subproject's build script has finished so AAR metadata checks
-        // (for example package_info_plus / jni in sentry_flutter) see API 37.
-        afterEvaluate {
-            extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
-                compileSdk = 37
+        // finalizeDsl runs after each Flutter plugin's build script has set its
+        // defaults, but before AGP finalizes the Android DSL. afterEvaluate is
+        // too late and AGP rejects changes to compileSdk at that stage.
+        extensions.configure<com.android.build.api.variant.AndroidComponentsExtension<*, *, *>>("androidComponents") {
+            finalizeDsl { libraryExtension ->
+                libraryExtension.compileSdk = 37
             }
         }
     }
