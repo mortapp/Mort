@@ -1566,22 +1566,28 @@ begin
   if p_provider_status is null or p_provider_status not in ('succeeded','processing','failed') then
     raise exception 'provider_resolution_status_invalid';
   end if;
-  if v_resolution.transfer_amount_cents > 0
-     and (
-       p_provider_transfer_id is null
-       or left(p_provider_transfer_id, 3) <> 'tr_'
-       or length(p_provider_transfer_id) < 4
-       or substr(p_provider_transfer_id, 4) ~ '[^A-Za-z0-9]'
-     ) then
+  if v_resolution.transfer_amount_cents > 0 and p_provider_transfer_id is null then
     raise exception 'provider_transfer_reference_required';
   end if;
-  if v_resolution.refund_amount_cents > 0
-     and (
-       p_provider_refund_id is null
-       or left(p_provider_refund_id, 3) <> 're_'
-       or length(p_provider_refund_id) < 4
-       or substr(p_provider_refund_id, 4) ~ '[^A-Za-z0-9]'
-     ) then
+  if v_resolution.transfer_amount_cents > 0 and left(p_provider_transfer_id, 3) <> 'tr_' then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if v_resolution.transfer_amount_cents > 0 and length(p_provider_transfer_id) < 4 then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if v_resolution.transfer_amount_cents > 0 and substr(p_provider_transfer_id, 4) ~ '[^A-Za-z0-9]' then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if v_resolution.refund_amount_cents > 0 and p_provider_refund_id is null then
+    raise exception 'provider_refund_reference_required';
+  end if;
+  if v_resolution.refund_amount_cents > 0 and left(p_provider_refund_id, 3) <> 're_' then
+    raise exception 'provider_refund_reference_required';
+  end if;
+  if v_resolution.refund_amount_cents > 0 and length(p_provider_refund_id) < 4 then
+    raise exception 'provider_refund_reference_required';
+  end if;
+  if v_resolution.refund_amount_cents > 0 and substr(p_provider_refund_id, 4) ~ '[^A-Za-z0-9]' then
     raise exception 'provider_refund_reference_required';
   end if;
   if p_provider_status = 'succeeded' and v_resolution.transfer_amount_cents > 0 then
