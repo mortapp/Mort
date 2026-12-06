@@ -20,17 +20,17 @@ const screens = read('flutter_mort/lib/features/payments/stripe_marketplace_scre
 const router = read('flutter_mort/lib/core/routing/app_router.dart');
 
 test('guardian-owned Connect migration has one authoritative definition per function and schema-aligned consent fields', () => {
-  const definitions = [...migration.matchAll(/create or replace function\\s+([a-z0-9_.]+)\\s*\\(/gi)]
+  const definitions = [...migration.matchAll(/create or replace function\s+([a-z0-9_.]+)\s*\(/gi)]
     .map((match) => match[1].toLowerCase());
   assert.equal(definitions.length, 18, 'unexpected number of guardian-owned migration functions');
   assert.equal(new Set(definitions).size, definitions.length,
     'duplicate CREATE OR REPLACE definitions can silently overwrite hardened logic');
-  assert.equal((migration.match(/create table private\\.stripe_guardian_payment_authorizations/gi) ?? []).length, 1);
-  assert.equal((migration.match(/create table private\\.stripe_guardian_recipient_mappings/gi) ?? []).length, 1);
+  assert.equal((migration.match(/create table private\.stripe_guardian_payment_authorizations/gi) ?? []).length, 1);
+  assert.equal((migration.match(/create table private\.stripe_guardian_recipient_mappings/gi) ?? []).length, 1);
   assert.match(migration, /teen_consent_text_sha256, status, teen_requested_at/i);
-  assert.match(migration, /guardian_consent_text_sha256 = encode\\(extensions\\.digest/i);
+  assert.match(migration, /guardian_consent_text_sha256 = encode\(extensions\.digest/i);
   assert.doesNotMatch(migration, /consent_text_sha256, status, teen_requested_at/i);
-  assert.doesNotMatch(migration, /^\\),$/m);
+  assert.doesNotMatch(migration, /^\),$/m);
 });
 
 test('guardian-owned Connect decision separates payment consent from optional Guardian Mode', () => {
