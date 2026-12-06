@@ -130,14 +130,15 @@ export async function observe(
       validate(item, id, environment);
       const metadata = item.metadata ?? {};
       const hasTipReference = Object.hasOwn(metadata, "mort_tip_attempt_ref");
-      const tip = metadata.mort_tip_attempt_ref;
+      const rawTip = metadata.mort_tip_attempt_ref;
       if (
         hasTipReference &&
-        (typeof tip !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip))
+        (typeof rawTip !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawTip))
       ) {
         throw new Error("tip_transfer_reference_invalid");
       }
+      const tip = hasTipReference ? rawTip as string : null;
       if (hasTipReference && (metadata.mort_payment_ref || metadata.mort_resolution_ref)) {
         throw new Error("transfer_ownership_metadata_ambiguous");
       }
