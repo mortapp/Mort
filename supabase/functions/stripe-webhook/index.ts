@@ -83,7 +83,6 @@ Deno.serve(async (request: Request) => {
       target,
       environment,
       event.type,
-      event.id,
     );
     await rpc(supabase, "stripe_server_finish_webhook_observation_v3", {
       p_environment: claim.environment,
