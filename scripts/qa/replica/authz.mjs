@@ -360,7 +360,7 @@ for (const actor of ['teen_b', 'adult_b']) {
 // another user's profiles row is intentionally not granted to guardians.
 {
   const { rows } = await db.query(
-    "select id, status from public.guardian_links where teen_user_id=$1 and guardian_user_id=$2",
+    "select id, status from public.guardian_links link where coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid=$1 and coalesce(nullif(to_jsonb(link)->>'guardian_user_id', ''), nullif(to_jsonb(link)->>'guardian_id', ''))::uuid=$2",
     [A.teen_a.id, A.guardian.id],
   );
   const link = rows.find((r) => r.status === 'active');
