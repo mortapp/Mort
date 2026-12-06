@@ -31,10 +31,26 @@ begin
   if guardian_link_relation is null then
     raise exception 'guardian_link_base_table_required';
   end if;
-  execute format(
-    'alter table private.guardian_invite_codes add constraint guardian_invite_codes_guardian_link_fk foreign key (guardian_link_id) references %s(id) on delete CASCADE',
-    guardian_link_relation
-  );
+  -- The production baseline already has this FK under a different name.
+  -- Avoid adding a duplicate constraint when replaying against that schema.
+  if not exists (
+    select 1
+    from pg_constraint constraint_row
+    where constraint_row.conrelid = 'private.guardian_invite_codes'::regclass
+      and constraint_row.contype = 'f'
+      and constraint_row.conkey = array[(
+        select attribute.attnum
+        from pg_attribute attribute
+        where attribute.attrelid = 'private.guardian_invite_codes'::regclass
+          and attribute.attname = 'guardian_link_id'
+          and not attribute.attisdropped
+      )]::smallint[]
+  ) then
+    execute format(
+      'alter table private.guardian_invite_codes add constraint guardian_invite_codes_guardian_link_fk foreign key (guardian_link_id) references %s(id) on delete CASCADE',
+      guardian_link_relation
+    );
+  end if;
 end;
 $$;
 
