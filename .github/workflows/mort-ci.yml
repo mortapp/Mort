@@ -1,3 +1,4 @@
+# Production release gates: skipped/provider-unavailable jobs are not acceptance passes.
 name: MORT CI
 
 on:
@@ -13,6 +14,11 @@ on:
         type: boolean
       run_stripe_provider_e2e:
         description: Revalidate Task 31 provider evidence during an explicitly approved sandbox QA window
+        required: false
+        default: false
+        type: boolean
+      run_stripe_connect_preflight:
+        description: Verify QA Connect webhook secret name, deployed webhook function, and configured URL without provider mutations
         required: false
         default: false
         type: boolean
@@ -40,7 +46,7 @@ jobs:
       - run: node scripts/secret_extraction_scan.mjs --self-test
       - run: node scripts/secret-scan-git-history.mjs --self-test
       - name: Verify remote Supabase TLS trust anchor and backup envelope
-        run: node --test scripts/supabase-remote-tls.test.mjs scripts/backup-envelope.test.mjs
+        run: node --test scripts/supabase-remote-tls.test.mjs scripts/backup-envelope.test.mjs scripts/backup-archive.test.mjs
       - name: Type-check all Supabase Edge Function SDK entrypoints
         run: >-
           deno check --no-config --lock=deno.lock --frozen --node-modules-dir=none
@@ -58,7 +64,17 @@ jobs:
           supabase/functions/identity-verification-session/index.ts
           supabase/functions/password-guard/index.ts
           supabase/functions/_shared/support_runtime.ts
+          supabase/functions/stripe-create-connected-account/index.ts
+          supabase/functions/stripe-create-onboarding-link/index.ts
+          supabase/functions/stripe-get-connected-account-status/index.ts
+          supabase/functions/stripe-webhook/index.ts
       - run: deno test --no-config --lock=deno.lock --frozen --node-modules-dir=none --allow-read --allow-env supabase/functions/_tests
+      - name: Exercise webhook migrations with isolated PostgreSQL
+        run: |
+          npm install --prefix "$RUNNER_TEMP/stripe-webhook-test" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.6.0
+          MORT_PGLITE_ENTRY="$RUNNER_TEMP/stripe-webhook-test/node_modules/@electric-sql/pglite/dist/index.js" \
+            node scripts/qa-stripe-webhook-observations-db.mjs
+      - run: node scripts/qa-account-deletion-package.test.mjs
       - run: node scripts/qa-stripe-sandbox-e2e-evidence.mjs
       - run: node scripts/qa-stripe-sandbox-e2e-evidence.mjs docs/payments/MORT_STRIPE_TASK31_SANDBOX_EVIDENCE_2026-09-18.json
       - run: node scripts/qa-stripe-sandbox-e2e-evidence.mjs --regression-manifest
@@ -76,23 +92,85 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: denoland/setup-deno@v2
+      - uses: supabase/setup-cli@v3
         with:
-          deno-version: v2.x
-      - uses: subosito/flutter-action@v2
+          version: 2.122.1
+      - run: pnpm install --frozen-lockfile
+      - name: Test isolated configuration and endpoint guard
+        run: node --test scripts/stripe-local-ci.test.mjs
+      - name: Run local non-provider regression with default DB port occupied
+        run: node scripts/stripe-local-ci.mjs --occupy-default-db-port
+      - uses: actions/upload-artifact@v7
+        if: success()
         with:
-          channel: stable
-          flutter-version: 3.47.2
-          cache: true
+          name: stripe-local-auth-regression
+          path: artifacts/stripe/regression.json
+          if-no-files-found: error
+
+  backup-restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
       - run: pnpm install --frozen-lockfile
-      - shell: pwsh
-        env:
-          MORT_SUPABASE_PROJECT_REF: ckcxakhxqlkhppsxxjhv
-          MORT_STRIPE_MODE: sandbox
-        run: ./scripts/run-mort-stripe-regression.ps1
+      - name: Exclude production-only migrations from clean-schema replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mort-clean-migration-exclusions
+          while IFS= read -r migration; do
+            [[ -z "$migration" || "$migration" =~ ^# ]] && continue
+            if [[ -f "supabase/migrations/$migration" ]]; then
+              mv "supabase/migrations/$migration" "/tmp/mort-clean-migration-exclusions/$migration"
+            fi
+          done < supabase/clean-migration-exclusions.txt
+      - name: Verify migration source before local replay
+        run: |
+          echo "checkout=$(git rev-parse HEAD)"
+          sha256sum supabase/migrations/20261031224305_fix_onboarding_account_user_id_ambiguity.sql
+          grep -n "chosen_role public" supabase/migrations/20261031224305_fix_onboarding_account_user_id_ambiguity.sql
+          find supabase -type f -name '*20261031224305*' -print
+          grep -R -n "public.mort_role\|save_my_onboarding_account_v2" supabase || true
+      - name: Start local Supabase with the full migration chain
+        run: supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor,edge-runtime,postgres-meta
+      - name: Seed disposable local QA data
+        run: |
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          MORT_QA_TARGET=local \
+          EXPO_PUBLIC_SUPABASE_URL="$API_URL" \
+          SUPABASE_DB_URL="$DB_URL" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          MORT_LOCAL_TEST_PASSWORD="Drill-$(openssl rand -hex 12)" \
+          node scripts/create-local-test-users.mjs
+      - name: Snapshot, reset to fresh migration chain, restore and verify
+        run: |
+          export MORT_RESTORE_DRILL_KEY="$(openssl rand -base64 32)"
+          node scripts/restore-drill-local.mjs snapshot
+          supabase db reset --local --no-seed
+          node scripts/restore-drill-local.mjs restore
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
+      - name: Restore production-only migration sources
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d /tmp/mort-clean-migration-exclusions ]]; then
+            for migration in /tmp/mort-clean-migration-exclusions/*; do
+              [[ -f "$migration" ]] && mv "$migration" supabase/migrations/
+            done
+          fi
 
   expo-reference:
     runs-on: ubuntu-latest
@@ -140,6 +218,12 @@ jobs:
           flutter-version: 3.47.2
           cache: true
       - run: flutter pub get
+      - name: Show exact formatter output for changed profile contract tests
+        run: dart format --output=show test/profile_persistence_contract_test.dart test/video_profile_job_hardening_test.dart
+      - name: Show formatter diff for Stripe payment screens
+        run: |
+          dart format --output=show lib/features/payments/stripe_marketplace_screens.dart > /tmp/stripe-screen-formatted.dart
+          diff -u lib/features/payments/stripe_marketplace_screens.dart /tmp/stripe-screen-formatted.dart || true
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub test/features/payment_os_integration_test.dart
@@ -185,6 +269,69 @@ jobs:
       - run: node scripts/validate-public-legal-site.mjs
 
 
+  ios-release-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Test signed iOS artifact release policy
+        run: python -m unittest scripts/qa/test_ios_release_policy.py
+
+  ios-unsigned-build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: flutter_mort
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2
+          cache: true
+      - name: Install Flutter dependencies
+        run: flutter pub get
+      - name: Upload resolved Flutter dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: mort-ios-pubspec-lock
+          path: flutter_mort/pubspec.lock
+          if-no-files-found: error
+      - name: Validate iOS property list
+        run: plutil -lint ios/Runner/Info.plist
+      - name: Compile unsigned iOS release without Apple signing or upload
+        env:
+          COCOAPODS_DISABLE_STATS: "true"
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=MORT_RELEASE_STAGE=internal_test \
+            --dart-define=MORT_RELEASE_PROFILE=automated_test \
+            --dart-define=MORT_OPERATIONAL_MODE=automated_test \
+            --dart-define=MORT_PUBLIC_MARKETPLACE_ENABLED=false \
+            --dart-define=MORT_IDENTITY_VERIFICATION_ENABLED=false \
+            --dart-define=MORT_MARKETPLACE_PAYMENTS_ENABLED=false \
+            --dart-define=MORT_REMOTE_PUSH_ENABLED=false \
+            --dart-define=MORT_CRASH_REPORTING_ENABLED=false \
+            --dart-define=MORT_SUPPORT_AI_ENABLED=false \
+            --dart-define=MORT_DETERMINISTIC_SUPPORT_ENABLED=true \
+            --dart-define=ADS_ENABLED=false \
+            --dart-define=IAP_ENABLED=false
+
+  guardian-optionality-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Enforce optional Guardian Mode and per-job approval contract
+        run: node --test scripts/qa/guardian-dec3-contract.test.mjs
+
   stripe-security-freeze:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -203,6 +350,22 @@ jobs:
       - run: node scripts/secret_extraction_scan.mjs
       - run: node scripts/secret-scan-git-history.mjs
       - run: node scripts/qa-stripe-activation-gates.mjs --source-only
+      - run: node --test scripts/qa/verification-intake-closed-migration.test.mjs
+      - run: node --test scripts/qa/stripe-guardian-owned-connect-contract.test.mjs
+      - run: node --test scripts/qa/safety-report-review-rpc.test.mjs
+      - run: node --test scripts/qa/safety-report-target-binding.test.mjs
+      - run: node --test scripts/qa/support-internal-auth-probe.test.mjs
+      - run: node --test scripts/qa/mort-role-compat-bootstrap.test.mjs
+      - run: node --test scripts/qa/staff-role-active-status.test.mjs
+      - run: node --test scripts/qa/job-safety-review-schema-compatibility.test.mjs
+      - run: node --test scripts/qa/profile-dob-compatibility.test.mjs
+      - run: node --test scripts/qa/job-assignments-compatibility.test.mjs
+      - run: node --test scripts/qa/proof-uploads-assignment-compatibility.test.mjs
+      - run: node --test scripts/qa/mort-release-control-compatibility.test.mjs
+      - run: node --test scripts/qa/verification-cases-metadata-compatibility.test.mjs
+      - run: node --test scripts/qa/marketplace-visibility-compatibility.test.mjs
+      - run: node --test scripts/qa/user-blocks-compatibility.test.mjs
+      - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: git diff --check
       - run: |
           git status --short
@@ -285,7 +448,66 @@ jobs:
             ${{ runner.temp }}/replica-out/authz.json
             ${{ runner.temp }}/replica-out/*.log
             ${{ runner.temp }}/replica-out/replica-fingerprint.txt
+            ${{ runner.temp }}/replica-out/function-manifest.txt
           if-no-files-found: warn
+
+  disaster-recovery-drill:
+    # End-to-end DR drill on disposable local replicas: populate through real
+    # user journeys, full encrypted backup (auth + private + public + Storage
+    # bytes), destroy, rebuild empty, restore, verify. Never touches a hosted
+    # project. Uploads only the verification report and timings (no data).
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.1
+      - run: pnpm install --frozen-lockfile
+      - name: Verify disaster-recovery target binding
+        run: node --test scripts/dr/dr-target.test.mjs
+      - name: Backup -> destroy -> restore -> verify
+        env:
+          DR_DRILL_OUT: ${{ runner.temp }}/dr-drill
+        run: bash scripts/dr/drill-local.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disaster-recovery-drill
+          path: |
+            ${{ runner.temp }}/dr-drill/restore-report.json
+            ${{ runner.temp }}/dr-drill/backup-summary.json
+            ${{ runner.temp }}/dr-drill/timings.json
+            ${{ runner.temp }}/dr-drill/restore.log
+          if-no-files-found: warn
+
+  stripe-connect-preflight:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stripe_connect_preflight }}
+    environment: stripe-sandbox-provider
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - shell: pwsh
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.QA_SUPABASE_ACCESS_TOKEN }}
+          MORT_SUPABASE_PROJECT_REF: ckcxakhxqlkhppsxxjhv
+          MORT_STRIPE_MODE: sandbox
+          MORT_STRIPE_TEST_CONNECT_WEBHOOK_URL: https://ckcxakhxqlkhppsxxjhv.supabase.co/functions/v1/stripe-webhook
+        run: ./scripts/stripe-connect-webhook-preflight.ps1 -ProjectRef ckcxakhxqlkhppsxxjhv
 
   stripe-provider-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stripe_provider_e2e }}

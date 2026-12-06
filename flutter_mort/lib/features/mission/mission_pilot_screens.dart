@@ -1142,8 +1142,16 @@ class DocumentReviewStatusScreen extends ConsumerWidget {
         FutureBuilder<List<Map<String, dynamic>>>(
           future: repository.documentCases(),
           builder: (context, snapshot) {
-            if (!snapshot.hasData) return const MortSkeletonCard();
-            final cases = snapshot.data!;
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const MortSkeletonCard();
+            }
+            if (snapshot.hasError) {
+              return const MortSafetyBanner(
+                message:
+                    'Document review history is unavailable in this environment. Do not upload identity documents; collection remains disabled.',
+              );
+            }
+            final cases = snapshot.data ?? const <Map<String, dynamic>>[];
             if (cases.isEmpty) {
               return const MortEmptyState(
                 title: 'No document review cases',

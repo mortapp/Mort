@@ -68,7 +68,34 @@ for (const bucket of ['job-evidence', 'dispute-evidence']) {
   const { rows } = await db.query("select name from storage.objects where bucket_id='verification-evidence' and owner_id=$1 limit 1", [A.teen_a.id]);
   const teenAPath = rows[0]?.name;
   record('P2-storage', 'verification-evidence: teen_a has a registered evidence object', Boolean(teenAPath), teenAPath ?? 'none');
-  const r1 = await dl('teen_b', 'verification-evidence', teenAPath);
+  if (!teenAPath) {
+    // The prerequisite user journey did not create/register evidence. Preserve
+    // this as a hard acceptance failure, but do not pass undefined into the
+    // Storage SDK: that throws before the remaining authorization suite and
+    // its JSON report can be emitted.
+    for (const check of [
+      'teen_b cannot download teen_a evidence',
+      'adult_a cannot download teen_a evidence',
+      'anon cannot download teen_a evidence',
+      'guardian cannot download teen identity evidence',
+      'moderator (staff) can download for review',
+      'teen_b cannot mint a signed URL for teen_a evidence',
+      'teen_b cannot overwrite teen_a evidence (upsert)',
+      'owner cannot replace submitted evidence bytes',
+      'teen_b cannot delete teen_a evidence',
+      'owner cannot delete evidence registered to a case',
+      'teen_b cannot upload into teen_a folder',
+      'disallowed MIME (text/html) rejected',
+      '>10MB object rejected',
+      'teen_b list of teen_a folder is empty',
+      'owner can delete an unregistered own upload',
+      'teen_b cannot register teen_a evidence path as own case',
+    ]) {
+      record('P2-storage', `verification-evidence: ${check}`, false,
+        'skipped: teen_a evidence fixture was not created/registered by the prerequisite journey');
+    }
+  } else {
+    const r1 = await dl('teen_b', 'verification-evidence', teenAPath);
   record('P2-storage', 'verification-evidence: teen_b cannot download teen_a evidence', Boolean(r1.error), r1.error?.message ?? 'DOWNLOADED');
   const r2 = await dl('adult_a', 'verification-evidence', teenAPath);
   record('P2-storage', 'verification-evidence: adult_a cannot download teen_a evidence', Boolean(r2.error), r2.error?.message ?? 'DOWNLOADED');
@@ -105,6 +132,7 @@ for (const bucket of ['job-evidence', 'dispute-evidence']) {
   // Cross-account case registration with another user's evidence path.
   const r12 = await rpc(A.teen_b.client, 'submit_my_verification_evidence_v1', { p_verification_type: 'age', p_evidence_path: teenAPath });
   record('P2-storage', 'verification-evidence: teen_b cannot register teen_a evidence path as own case', denied(r12), r12.data?.code ?? r12.error?.message);
+  }
 }
 
 // profile-avatars: owner CRUD, no cross-account read/write.
@@ -215,6 +243,56 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
+
+ // The helper is called directly by authenticated-user RLS policies. Keep
+ // EXECUTE for authenticated callers; the function itself only answers for
+ // auth.uid() and must remain unavailable to anon.
+ {
+   const { rows: [acl] } = await db.query(`
+     select
+       has_function_privilege('anon', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated', 'private.has_staff_role(public.mort_role[])', 'EXECUTE') as authenticated_execute
+   `);
+   record('P5-staff', 'staff helper grants preserve authenticated RLS execution and deny anon', acl.anon_execute === false && acl.authenticated_execute === true, acl);
+ }
+
+
+ // Staff authorization must remain functional for an active moderator and
+// fail closed when the same JWT's profile is suspended.
+{
+  const { rows: [before] } = await db.query(
+    'select account_status from public.profiles where id=$1',
+    [A.moderator.id],
+  );
+  const activeRead = await A.moderator.client
+    .from('profiles').select('id').eq('id', A.teen_a.id);
+  record('P5-staff', 'active moderator can read another user profile through staff RLS',
+    !activeRead.error && activeRead.data?.length === 1,
+    activeRead.error?.message ?? (activeRead.data?.length ?? 0) + ' rows');
+
+  await db.query(
+    "update public.profiles set account_status='suspended' where id=$1",
+    [A.moderator.id],
+  );
+  try {
+    const profileRead = await A.moderator.client
+      .from('profiles').select('id').eq('id', A.teen_a.id);
+    // An ordinary RLS-filtered empty result is required. A permission/ACL error
+    // cannot be counted as evidence that suspended staff lost their role.
+    record('P5-staff', 'suspended moderator cannot read another user profile through staff RLS',
+      !profileRead.error && profileRead.data?.length === 0,
+      profileRead.error?.message ?? (profileRead.data?.length ?? 0) + ' rows');
+    const review = await rpc(A.moderator.client, 'mort_record_staff_document_review', {
+      p_case_id: randomUUID(), p_decision: 'verified', p_note: 'synthetic suspended moderator regression',
+    });
+    record('P5-staff', 'suspended moderator cannot perform document review',
+      denied(review), review.data?.code ?? review.error?.message);
+  } finally {
+    await db.query('update public.profiles set account_status=$2 where id=$1',
+      [A.moderator.id, before.account_status]);
+  }
+}
+
 // Moderator vs admin.
 {
   const m = A.moderator.client;
@@ -278,23 +356,48 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
-// Guardian after revocation (only meaningful once guardians can activate).
+// Guardian visibility uses the scoped profile RPC. Direct SELECT access to
+// another user's profiles row is intentionally not granted to guardians.
 {
-  const { rows } = await db.query("select id, status from public.guardian_links where teen_user_id=$1 and guardian_user_id=$2", [A.teen_a.id, A.guardian.id]);
+  const { rows } = await db.query(
+    "select id, status from public.guardian_links link where coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid=$1 and coalesce(nullif(to_jsonb(link)->>'guardian_user_id', ''), nullif(to_jsonb(link)->>'guardian_id', ''))::uuid=$2",
+    [A.teen_a.id, A.guardian.id],
+  );
   const link = rows.find((r) => r.status === 'active');
   if (!link) {
-    record('P5-guardian', 'guardian revocation test requires an active guardian link', false, 'guardian could not be activated/linked (see P4-guardian)');
+    record('P5-guardian', 'guardian revocation test requires an active guardian link', false,
+      'guardian could not be activated/linked (see P4-guardian)');
   } else {
-    const before = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_a.id);
-    record('P5-guardian', 'linked guardian can read linked teen profile', (before.data?.length ?? 0) === 1, `${before.data?.length ?? 0} rows`);
-    const other = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_b.id);
-    record('P5-guardian', 'guardian cannot read an unlinked teen', emptyOrDenied(other), `${other.data?.length ?? 0} rows`);
+    const before = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_a.id,
+    });
+    record('P5-guardian', 'linked guardian can read linked teen through scoped RPC',
+      before.data?.ok === true && before.data?.profile?.id === A.teen_a.id,
+      before.error?.message ?? before.data?.code ?? JSON.stringify(before.data));
+
+    const other = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_b.id,
+    });
+    record('P5-guardian', 'guardian cannot read an unlinked teen through scoped RPC',
+      other.data?.ok === false && other.data?.code === 'not_authorized',
+      other.error?.message ?? other.data?.code ?? JSON.stringify(other.data));
+
     const un = await rpc(A.teen_a.client, 'unlink_guardian', { p_link_id: link.id });
-    record('P5-guardian', 'teen revokes guardian link', !un.error && un.data?.ok !== false, un.error?.message ?? JSON.stringify(un.data));
-    const after = await A.guardian.client.from('profiles').select('id').eq('id', A.teen_a.id);
-    record('P5-guardian', 'revoked guardian can no longer read teen profile', emptyOrDenied(after), `${after.data?.length ?? 0} rows`);
-    const pause = await rpc(A.guardian.client, 'mort_set_guardian_pause_v1', { p_teen_id: A.teen_a.id, p_paused: true });
-    record('P5-guardian', 'revoked guardian cannot pause the teen', denied(pause), pause.data?.code ?? pause.error?.message);
+    record('P5-guardian', 'teen revokes guardian link', !un.error && un.data?.ok !== false,
+      un.error?.message ?? JSON.stringify(un.data));
+
+    const after = await rpc(A.guardian.client, 'get_linked_teen_profile_v1', {
+      p_teen_user_id: A.teen_a.id,
+    });
+    record('P5-guardian', 'revoked guardian can no longer read teen through scoped RPC',
+      after.data?.ok === false && after.data?.code === 'not_authorized',
+      after.error?.message ?? after.data?.code ?? JSON.stringify(after.data));
+
+    const pause = await rpc(A.guardian.client, 'mort_set_guardian_pause_v1', {
+      p_teen_id: A.teen_a.id, p_paused: true,
+    });
+    record('P5-guardian', 'revoked guardian cannot pause the teen', denied(pause),
+      pause.data?.code ?? pause.error?.message);
   }
 }
 

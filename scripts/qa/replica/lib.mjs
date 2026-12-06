@@ -9,11 +9,22 @@ export const ANON_KEY = process.env.ANON_KEY;
 export const MAILPIT_URL = process.env.MAILPIT_URL;
 
 export function assertLocal() {
-  for (const [name, value] of [['API_URL', API_URL], ['MAILPIT_URL', MAILPIT_URL]]) {
+  for (const [name, value] of [
+    ['API_URL', API_URL],
+    ['DB_URL', process.env.DB_URL],
+  ]) {
     if (!value) throw new Error(`${name} is required`);
     const host = new URL(value).hostname;
     if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
       throw new Error(`${name} must point at a local replica, got ${host}`);
+    }
+  }
+  // Replica QA confirms users through the local Auth admin API. Inbucket is
+  // not used, so its fixed host port can remain disabled in CI.
+  if (MAILPIT_URL) {
+    const host = new URL(MAILPIT_URL).hostname;
+    if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
+      throw new Error(`MAILPIT_URL must point at a local replica, got ${host}`);
     }
   }
   if (!ANON_KEY) throw new Error('ANON_KEY is required');
@@ -57,7 +68,7 @@ export const PASSWORD_GUARD_URL = process.env.PASSWORD_GUARD_URL;
 export async function guardCall(body, accessToken) {
   const res = await fetch(PASSWORD_GUARD_URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': process.env.MORT_QA_CLIENT_IP ?? '198.51.100.10', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
     body: JSON.stringify(body),
   });
   let json = {};

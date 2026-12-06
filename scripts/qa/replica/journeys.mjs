@@ -54,10 +54,107 @@ async function complete(a) {
   return rpc(a.client, 'complete_my_onboarding_v2', { p_payload: {}, p_client_request_id: reqId(), p_payload_version: 1 });
 }
 
+let syntheticEvidenceApprovalEnabled = false;
+
+// The disposable replica starts with the same closed intake bit as production.
+// First prove an ordinary user upload is denied. Then, and only in this local
+// test process, enable the second approval bit so the suite can exercise the
+// complete synthetic evidence lifecycle and cross-account Storage ACLs.
+// No real documents are used and this DB is guarded by assertLocal().
+async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
+  if (syntheticEvidenceApprovalEnabled) return;
+
+  const { rows } = await db.query(
+    'select verification_intake_approved, real_document_collection, maintenance_mode from public.mort_release_control where is_primary limit 1',
+  );
+  const control = rows[0];
+  const controlIsSafe = Boolean(control)
+    && control.real_document_collection === true
+    && control.verification_intake_approved === false
+    && control.maintenance_mode === false;
+  record(
+    'P4-verification',
+    'replica starts with real-document collection enabled, maintenance off, and second approval closed',
+    controlIsSafe,
+    control ?? 'primary release-control row missing',
+  );
+  if (!controlIsSafe) {
+    throw new Error('replica release controls are not in the expected fail-closed test state; refusing synthetic evidence setup');
+  }
+
+  // Prove the ordinary owner upload is denied before changing the disposable
+  // replica's second approval bit. Never use a hosted URL or service-role API.
+  const probePath = `${actor.id}/${randomUUID()}.jpg`;
+  const blocked = await actor.client.storage.from('verification-evidence').upload(
+    probePath, JPEG, { contentType: 'image/jpeg' },
+  );
+  record(
+    'P4-verification',
+    'verification evidence upload is denied while second approval is closed',
+    Boolean(blocked.error),
+    blocked.error?.message ?? 'unexpectedly uploaded',
+  );
+  if (!blocked.error) {
+    await actor.client.storage.from('verification-evidence').remove([probePath]);
+    throw new Error('verification evidence gate unexpectedly allowed upload while approval was closed');
+  }
+
+  // Open only the synthetic-fixture gate in this assertLocal()-guarded,
+  // disposable database. This does not change any hosted release control.
+  const enabled = await db.query(`
+    update public.mort_release_control
+       set verification_intake_approved = true
+     where is_primary
+       and real_document_collection
+       and not maintenance_mode
+       and verification_intake_approved = false
+     returning verification_intake_approved
+  `);
+  record(
+    'P4-verification',
+    'synthetic evidence approval enabled only in disposable local replica',
+    enabled.rows.length === 1 && enabled.rows[0].verification_intake_approved === true,
+    { rows: enabled.rows.length, scope: 'local replica only; no hosted project credentials' },
+  );
+  if (enabled.rows.length !== 1) {
+    throw new Error('could not enable synthetic evidence approval in disposable local replica');
+  }
+  syntheticEvidenceApprovalEnabled = true;
+}
 async function submitEvidence(a, type) {
   const path = `${a.id}/${randomUUID()}.jpg`;
   const up = await a.client.storage.from('verification-evidence').upload(path, JPEG, { contentType: 'image/jpeg' });
-  if (up.error) return { ok: false, step: 'upload', error: up.error.message };
+  if (up.error) {
+    const session = await a.client.auth.getUser();
+    const [diagnostics, policies] = await Promise.all([
+      db.query(`
+        select
+          (storage.foldername($2))[1] = $1::text as owner_folder_match,
+          exists (
+            select 1 from public.mort_release_control control
+            where control.is_primary and control.real_document_collection
+              and control.verification_intake_approved and not control.maintenance_mode
+          ) as intake_gate_open,
+          split_part($2, '/', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$' as path_shape_match
+      `, [a.id, path]),
+      db.query(`
+        select policyname, permissive, roles, cmd, with_check
+        from pg_policies
+        where schemaname = 'storage' and tablename = 'objects'
+          and cmd in ('INSERT', 'ALL')
+      `),
+    ]);
+    return {
+      ok: false, step: 'upload', error: up.error.message, path,
+      diagnostics: {
+        actorId: a.id,
+        sessionUserId: session.data.user?.id ?? null,
+        sessionError: session.error?.message ?? null,
+        ...(diagnostics.rows[0] ?? {}),
+        insertPolicies: policies.rows,
+      },
+    };
+  }
   const r = await rpc(a.client, 'submit_my_verification_evidence_v1', { p_verification_type: type, p_evidence_path: path });
   return { ok: okData(r), r, path };
 }
@@ -83,8 +180,14 @@ async function staffVerify(staff, a, type) {
 }
 
 async function profileOf(a) {
-  const { data } = await a.client.from('profiles').select('id,role,account_status,guardian_setup_status,onboarding_completed_at,verification_status').eq('id', a.id).single();
-  return data;
+  // This is a local replica acceptance harness, so inspect activation state
+  // through the privileged DB connection rather than expanding user RLS.
+  // Keep the projection to stable profile fields shared by all snapshots.
+  const { rows } = await db.query(
+    'select id, role::text as role, account_status::text as account_status from public.profiles where id=$1',
+    [a.id],
+  );
+  return rows[0] ?? null;
 }
 
 // ---------- staff root of trust ----------
@@ -131,6 +234,7 @@ await adultJourney('guardian', 'guardian');
 
 for (const key of ['adult_a', 'adult_b']) {
   const a = actors[key];
+  if (!syntheticEvidenceApprovalEnabled) await enableSyntheticEvidenceApprovalForLocalTests(a);
   const ev = await submitEvidence(a, 'identity');
   record('P4-verification', `${key}: identity evidence upload + submit`, ev.ok, ev.ok ? '' : ev);
   const sv = await staffVerify(actors.moderator, a, 'identity');
@@ -216,7 +320,7 @@ await teenJourney('teen_b', null);
   record('P4-guardian', 'guardian: account can be activated through staff review', post?.account_status === 'active', { before: pre?.account_status, activation: act.data ?? act.error?.message, after: post?.account_status });
   const code = teenA.invite?.data?.invite_code;
   const acc = code ? await rpc(g.client, 'accept_guardian_invite', { p_invite_code: code }) : { error: { message: 'no invite code' } };
-  record('P4-guardian', 'guardian: accept_guardian_invite links teen_a', !acc.error, acc.error?.message ?? acc.data);
+  record('P4-guardian', 'guardian: accept_guardian_invite links teen_a', !acc.error && acc.data?.ok === true, acc.error?.message ?? acc.data?.code ?? acc.data);
 }
 
 const fs = await import('node:fs');

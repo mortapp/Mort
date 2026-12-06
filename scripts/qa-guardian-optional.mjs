@@ -76,7 +76,7 @@ await withQaUsers(
     const accepted = await guardian.client.rpc("accept_guardian_invite", {
       p_invite_code: invite.data.invite_code,
     });
-    assertQa(!accepted.error && accepted.data, `invite acceptance failed: ${accepted.error?.message}`);
+    assertQa(!accepted.error && accepted.data?.ok === true && typeof accepted.data?.link_id === 'string', `invite acceptance failed: ${accepted.error?.message ?? accepted.data?.code}`);
 
     const activeLink = await teen.client
       .from("guardian_connections")

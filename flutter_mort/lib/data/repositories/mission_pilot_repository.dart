@@ -7,7 +7,25 @@ class MissionPilotRepository extends RepositoryBase {
       client.rpc('get_release_mode_status'),
       client.rpc('get_runtime_feature_status'),
     ]);
-    return {...missionMap(results[0]), ...missionMap(results[1])};
+    Map<String, dynamic> intakeStatus;
+    try {
+      final result = await client.rpc('get_verification_intake_status_v1');
+      intakeStatus = missionMap(result);
+    } catch (_) {
+      // This RPC is intentionally additive. Older production schemas must
+      // remain fail-closed instead of trusting the legacy runtime flag.
+      intakeStatus = const {
+        'verification_intake_approved': false,
+        'document_collection_enabled': false,
+      };
+    }
+    return {
+      ...missionMap(results[0]),
+      ...missionMap(results[1]),
+      'verification_intake_approved':
+          intakeStatus['verification_intake_approved'] == true &&
+          intakeStatus['document_collection_enabled'] == true,
+    };
   }
 
   Future<MissionPilotDashboard> dashboard() async {
@@ -255,8 +273,14 @@ class MissionPilotRepository extends RepositoryBase {
 
   Future<DocumentCollectionReadiness> documentReadiness() async {
     requireUserId();
-    final result = await client.rpc('get_document_collection_readiness');
-    return DocumentCollectionReadiness.fromMap(missionMap(result));
+    try {
+      final result = await client.rpc('get_document_collection_readiness');
+      return DocumentCollectionReadiness.fromMap(missionMap(result));
+    } catch (_) {
+      // Older production schemas do not have the document-readiness RPC.
+      // Missing readiness must never be interpreted as permission to collect.
+      return DocumentCollectionReadiness.unavailable;
+    }
   }
 
   Future<List<Map<String, dynamic>>> documentCases() async {
