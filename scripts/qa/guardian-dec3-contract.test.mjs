@@ -188,7 +188,7 @@ test('Guardian invite RPC returns structured JSONB so failed-attempt rate limits
   assert.ok(create > drop, 'the structured JSONB function must be created after the drop');
   const fn = guardianAccess.slice(create);
   assert.match(fn, /RETURNS jsonb/i);
-  assert.match(fn, /return jsonb_build_object\\([\\s\\S]{0,200}'guardian_invite_accept_rate_limit_reached'/i);
+  assert.match(fn, /return jsonb_build_object\([\s\S]{0,200}'guardian_invite_accept_rate_limit_reached'/i);
   assert.match(fn, /return jsonb_build_object\('ok', true, 'link_id', invite\.guardian_link_id\)/i);
   assert.doesNotMatch(fn, /raise exception 'guardian_invite_accept_rate_limit_reached'/i);
   assert.match(
