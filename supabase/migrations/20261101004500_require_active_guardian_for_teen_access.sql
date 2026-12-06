@@ -274,6 +274,8 @@ USING (
     SELECT 1 FROM public.guardian_links AS link
     WHERE link.id = guardian_preferences.link_id
       AND link.status = 'active'
+      AND nullif(to_jsonb(link)->>'teen_consent_at', '') IS NOT NULL
+      AND nullif(to_jsonb(link)->>'guardian_consent_at', '') IS NOT NULL
       AND (
         coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = (SELECT auth.uid())
         OR (
@@ -304,6 +306,8 @@ USING (
       WHERE coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = safety_pings.teen_id
         AND coalesce(nullif(to_jsonb(link)->>'guardian_user_id', ''), nullif(to_jsonb(link)->>'guardian_id', ''))::uuid = (SELECT auth.uid())
         AND link.status = 'active'
+        AND nullif(to_jsonb(link)->>'teen_consent_at', '') IS NOT NULL
+        AND nullif(to_jsonb(link)->>'guardian_consent_at', '') IS NOT NULL
         AND coalesce(preferences.safety_ping_alerts, true)
         AND EXISTS (
           SELECT 1 FROM public.profiles AS guardian_profile
