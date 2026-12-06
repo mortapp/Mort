@@ -108,7 +108,7 @@ function provider(
 }
 
 function event(type: string, id: string, account?: string): Stripe.Event {
-  return { type, account, data: { object: { id } } } as Stripe.Event;
+  return { id: "evt_test", type, account, data: { object: { id } } } as Stripe.Event;
 }
 
 for (const source of ["platform", "connect"] as const) {
@@ -129,7 +129,7 @@ for (const source of ["platform", "connect"] as const) {
         ? { transfers: { amount_reversed: 700, reversed: true } }
         : {};
       const { stripe } = provider(overrides);
-      const observed = await observe(stripe, target, "test", type);
+      const observed = await observe(stripe, target, "test", type, "evt_test");
       assert.equal(observed.kind, kind === "charge" ? "recorded" : kind);
     });
   }
@@ -321,7 +321,7 @@ Deno.test("Connect external-account changes are routed to the owning account and
     assert.equal(target.externalAccountId, ids.externalAccount);
     assert.equal(target.key, `account:${ids.account}:${ids.account}`);
     const { stripe, calls } = provider();
-    const result = await observe(stripe, target, "test", type);
+    const result = await observe(stripe, target, "test", type, "evt_test");
     assert.equal(result.kind, "account");
     assert.equal(result.id, ids.account);
     assert.equal(result.payout_destination_change, true);
