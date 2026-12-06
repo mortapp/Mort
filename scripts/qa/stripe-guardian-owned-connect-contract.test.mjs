@@ -207,6 +207,7 @@ test('post-work tip disputes and refunds are persisted independently and block u
 
   assert.match(finish, /if p_observation->>'tip' is not null then[\s\S]*?insert into private\.stripe_tip_disputes/i);
   assert.match(finish, /stripe_tip_dispute_value_or_payment_mismatch/i);
+  assert.match(finish, /v_amount is null or v_amount <= 0 or v_amount > v_tip\.amount_cents/i);
   assert.match(finish, /if p_observation->>'tip' is not null then[\s\S]*?insert into private\.stripe_tip_refunds/i);
   assert.match(finish, /stripe_tip_refund_value_or_payment_mismatch/i);
 
