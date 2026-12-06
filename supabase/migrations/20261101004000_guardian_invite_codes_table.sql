@@ -18,8 +18,8 @@ declare
   guardian_link_relation regclass;
 begin
   select case
-    when link_table.relkind in ('r','p') then 'public.guardian_links'::regclass
-    when connection_table.relkind in ('r','p') then 'public.guardian_connections'::regclass
+    when link_table.relkind in ('r','p') then to_regclass('public.guardian_links')
+    when connection_table.relkind in ('r','p') then to_regclass('public.guardian_connections')
     else null
   end
   into guardian_link_relation
