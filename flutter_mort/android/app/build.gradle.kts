@@ -68,7 +68,7 @@ if (hasReleaseSigning && !file(releaseStorePath!!).isFile) {
 
 android {
     namespace = "com.mortapp.mobile"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

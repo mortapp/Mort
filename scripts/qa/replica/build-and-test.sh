@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a LOCAL replica of the MORT production database (catalog parity with
-# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, apply production-
-# baseline migrations awaiting approval, and run fresh-user journeys plus
+# jxbnrkasktbhtiujkhay as of 2026-11-16), prove parity, replay later applied
+# production migrations, optionally apply pending approvals, and run fresh-user journeys plus
 # adversarial authorization tests through the public Supabase APIs.
 #
 # Never points at a hosted project. Requires Docker + Supabase CLI >= 2.122.
@@ -13,11 +13,18 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 REC="$ROOT/supabase/production-baseline-recovery"
 PROJ="$ROOT/supabase/production-replica"
 OUT="${REPLICA_OUT:-$ROOT/.replica-out}"
+UNRESOLVED_FILE="$ROOT/supabase/production-baseline-migrations/UNRESOLVED_PRODUCTION_MIGRATIONS.txt"
 mkdir -p "$OUT"
+if [ -f "$UNRESOLVED_FILE" ]; then
+  cp "$UNRESOLVED_FILE" "$OUT/unresolved-production-migrations.txt"
+  if grep -Eq '^[[:space:]]*[^#[:space:]]' "$UNRESOLVED_FILE"; then
+    echo "WARNING: production migration source manifest is incomplete; replica results cannot certify full production parity."
+  fi
+fi
 
 cd "$PROJ"
 supabase stop --no-backup >/dev/null 2>&1 || true
-supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta >"$OUT/start.log" 2>&1
+supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta,inbucket >"$OUT/start.log" 2>&1
 supabase status -o env 2>/dev/null | sed 's/^/export /' >"$OUT/replica.env"
 # shellcheck disable=SC1091
 . "$OUT/replica.env"
@@ -36,18 +43,32 @@ echo "== MORT triggers on auth.users";         psqlf "$REC/auth-triggers-2026-11
 echo "== catalog fingerprint vs production"
 docker cp "$ROOT/scripts/qa/replica/fingerprint.sql" "$DB:/tmp/fp.sql"
 docker exec "$DB" psql -U postgres -At -F' ' -f /tmp/fp.sql >"$OUT/replica-fingerprint.txt"
+docker cp "$ROOT/scripts/qa/replica/function-manifest.sql" "$DB:/tmp/function-manifest.sql"
+docker exec "$DB" psql -U postgres -At -f /tmp/function-manifest.sql >"$OUT/function-manifest.txt"
 if ! diff -u "$ROOT/scripts/qa/replica/production-fingerprint-2026-11-16.txt" "$OUT/replica-fingerprint.txt"; then
   echo "Replica does not match the recorded production fingerprint"; exit 1
 fi
 echo "parity: identical"
 
-if [ "${PRE_FIX:-0}" != "1" ]; then
-  while read -r m; do
-    [ -z "$m" ] && continue
-    echo "== pending production-baseline migration: $m"
-    psqlf "$ROOT/supabase/production-baseline-migrations/$m"
-  done <"$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
-fi
+echo "== replay production-applied and pending migrations in version order"
+{
+  cat "$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt"
+  if [ "${PRE_FIX:-0}" != "1" ]; then
+    cat "$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
+  fi
+} | sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' | sort -u >"$OUT/replay-migrations.txt"
+
+while read -r m; do
+  echo "== replay migration: $m"
+  MIGRATION="$ROOT/supabase/production-baseline-migrations/$m"
+  if [ ! -f "$MIGRATION" ]; then
+    MIGRATION="$ROOT/supabase/migrations/$m"
+  fi
+  if [ ! -f "$MIGRATION" ]; then
+    echo "Missing migration source: $m"; exit 1
+  fi
+  psqlf "$MIGRATION"
+done <"$OUT/replay-migrations.txt"
 
 GUARD_PID=""
 cleanup() { [ -n "$GUARD_PID" ] && kill "$GUARD_PID" 2>/dev/null || true; }
@@ -82,4 +103,10 @@ const j=require(process.argv[1]), a=require(process.argv[2]);
 const f=[...j,...a].filter(r=>!r.pass);
 console.log(`journeys ${j.length-j.filter(r=>!r.pass).length}/${j.length}, authz ${a.length-a.filter(r=>!r.pass).length}/${a.length}`);
 process.exit(f.length?1:0);' "$OUT/journeys.json" "$OUT/authz.json"
-[ "$J" = 0 ] && [ "$A" = 0 ] && [ "$P" = 0 ]
+if [ "$J" != 0 ] || [ "$A" != 0 ] || [ "$P" != 0 ]; then
+  exit 1
+fi
+if [ -f "$OUT/unresolved-production-migrations.txt" ] && grep -Eq '^[[:space:]]*[^#[:space:]]' "$OUT/unresolved-production-migrations.txt"; then
+  echo "Replica functional tests passed on a partial replay, but acceptance is blocked by unresolved production migration sources."
+  exit 1
+fi

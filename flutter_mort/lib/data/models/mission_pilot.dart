@@ -101,6 +101,17 @@ class PartnerAttestation {
 }
 
 class DocumentCollectionReadiness {
+  static const unavailable = DocumentCollectionReadiness(
+    ready: false,
+    realDocumentCollectionEnabled: false,
+    clientCanEnable: false,
+    requiredGateCount: 1,
+    passedGateCount: 0,
+    remainingGateKeys: ['verification_intake_not_configured'],
+    truthStatement:
+        'MORT cannot confirm document-intake approval. Real identity-document collection remains disabled.',
+  );
+
   const DocumentCollectionReadiness({
     required this.ready,
     required this.realDocumentCollectionEnabled,

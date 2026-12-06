@@ -160,6 +160,7 @@ void main() {
             const AsyncValue.data({
               'public_marketplace_enabled': true,
               'real_document_collection': true,
+              'verification_intake_approved': true,
               'payments_disabled': false,
               'new_job_publishing_disabled': false,
               'maintenance_mode': false,
@@ -176,6 +177,37 @@ void main() {
     expect(find.text('Job payment controls available'), findsOneWidget);
     expect(find.textContaining('Verification: Approved'), findsOneWidget);
   });
+
+  testWidgets(
+    'legacy runtime flag cannot advertise document collection without second approval',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentProfileProvider.overrideWithValue(
+              AsyncValue.data(_profile(verificationStatus: 'approved')),
+            ),
+            releaseModeStatusProvider.overrideWithValue(
+              const AsyncValue.data({
+                'public_marketplace_enabled': true,
+                'real_document_collection': true,
+                // Missing approval metadata must be treated as false.
+                'payments_disabled': true,
+                'new_job_publishing_disabled': false,
+                'maintenance_mode': false,
+              }),
+            ),
+          ],
+          child: const MaterialApp(home: AccountStatusScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Public marketplace enabled'), findsOneWidget);
+      expect(find.text('Identity verification unavailable'), findsOneWidget);
+      expect(find.text('Document collection enabled'), findsNothing);
+    },
+  );
 
   testWidgets(
     'suspended account keeps support and blocks every continue path',
