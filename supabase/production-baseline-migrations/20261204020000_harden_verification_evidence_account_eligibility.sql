@@ -17,10 +17,18 @@ as $function$
     join auth.users account on account.id = profile.id
     join public.mort_release_control control on control.is_primary
     where profile.id = (select auth.uid())
-      and profile.role::text in ('teen', 'adult')
       and profile.account_status in ('pending', 'active')
       and profile.date_of_birth is not null
-      and extract(year from age(current_date, profile.date_of_birth)) >= 13
+      and (
+        (
+          profile.role::text = 'teen'
+          and extract(year from age(current_date, profile.date_of_birth)) between 13 and 17
+        )
+        or (
+          profile.role::text in ('adult', 'guardian')
+          and extract(year from age(current_date, profile.date_of_birth)) >= 18
+        )
+      )
       and account.email_confirmed_at is not null
       and control.real_document_collection
       and control.verification_intake_approved
