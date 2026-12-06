@@ -71,20 +71,20 @@ test('user-only and job-only reports remain possible without fabricated cross-ta
 });
 
 test('clean replay creates the production-compatible safety_reports base table before its RPC migration', () => {
-  assert.match(schema, /create table if not exists public\\.safety_reports/i);
-  assert.match(schema, /reporter_id uuid not null references public\\.profiles/i);
-  assert.match(schema, /application_id uuid references public\\.applications\\(id\\)/i);
+  assert.match(schema, /create table if not exists public\.safety_reports/i);
+  assert.match(schema, /reporter_id uuid not null references public\.profiles/i);
+  assert.match(schema, /application_id uuid references public\.applications\(id\)/i);
   assert.match(schema, /confidential_safety_feedback boolean not null default false/i);
   assert.match(schema, /client_request_id uuid/i);
   assert.match(schema, /enable row level security/i);
   assert.match(schema, /force row level security/i);
-  assert.match(schema, /revoke all on table public\\.safety_reports from public, anon, authenticated/i);
-  assert.match(schema, /grant select on table public\\.safety_reports to authenticated/i);
+  assert.match(schema, /revoke all on table public\.safety_reports from public, anon, authenticated/i);
+  assert.match(schema, /grant select on table public\.safety_reports to authenticated/i);
 });
 
 test('report reads are restricted to the reporter or active admin/moderator', () => {
   assert.match(readPolicy, /create policy reports_select_reporter_or_staff/i);
-  assert.match(readPolicy, /reporter_id = \\(select auth\\.uid\\(\\)\\)/i);
-  assert.match(readPolicy, /private\\.has_staff_role\\([\\s\\S]*?'admin'::public\\.mort_role[\\s\\S]*?'moderator'::public\\.mort_role/i);
+  assert.match(readPolicy, /reporter_id = \(select auth\.uid\(\)\)/i);
+  assert.match(readPolicy, /private\.has_staff_role\([\\s\\S]*?'admin'::public\.mort_role[\\s\\S]*?'moderator'::public\.mort_role/i);
   assert.doesNotMatch(readPolicy, /for insert|for update|for delete/i);
 });
