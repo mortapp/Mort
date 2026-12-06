@@ -157,6 +157,7 @@ export async function observe(
   target: NonNullable<ReturnType<typeof targetFor>>,
   environment: Environment,
   eventType: string,
+  eventId?: string,
 ): Promise<Observation> {
   const { kind, id, account } = target;
   const base = { kind, id };
@@ -368,7 +369,11 @@ export async function observe(
       const externalAccountChange = eventType.startsWith(
         "account.external_account.",
       );
-      if (externalAccountChange && !target.externalAccountId) {
+      if (
+        externalAccountChange &&
+        (!target.externalAccountId || !eventId ||
+          !/^evt_[A-Za-z0-9]+$/.test(eventId))
+      ) {
         throw new Error("stripe_external_account_reference_missing");
       }
       // A deleted Connect account must revoke recipient readiness. It is
@@ -434,6 +439,7 @@ export async function observe(
           ? {
             payout_destination_change: true,
             external_account_id: target.externalAccountId!,
+            external_account_event_id: eventId!,
           }
           : {}),
       };
