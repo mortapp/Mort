@@ -293,6 +293,35 @@ USING (
   )
 );
 
+
+-- Only the teen who initiated the link may change Guardian Mode preferences,
+-- and only after both parties have recorded consent on an active link.
+DROP POLICY IF EXISTS guardian_preferences_update_teen ON public.guardian_preferences;
+CREATE POLICY guardian_preferences_update_teen ON public.guardian_preferences
+FOR UPDATE TO authenticated
+USING (
+  public.is_admin()
+  OR EXISTS (
+    SELECT 1 FROM public.guardian_links AS link
+    WHERE link.id = guardian_preferences.link_id
+      AND link.status = 'active'
+      AND nullif(to_jsonb(link)->>'teen_consent_at', '') IS NOT NULL
+      AND nullif(to_jsonb(link)->>'guardian_consent_at', '') IS NOT NULL
+      AND coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = (SELECT auth.uid())
+  )
+)
+WITH CHECK (
+  public.is_admin()
+  OR EXISTS (
+    SELECT 1 FROM public.guardian_links AS link
+    WHERE link.id = guardian_preferences.link_id
+      AND link.status = 'active'
+      AND nullif(to_jsonb(link)->>'teen_consent_at', '') IS NOT NULL
+      AND nullif(to_jsonb(link)->>'guardian_consent_at', '') IS NOT NULL
+      AND coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = (SELECT auth.uid())
+  )
+);
+
 DROP POLICY IF EXISTS safety_pings_select_authorized_parties ON public.safety_pings;
 CREATE POLICY safety_pings_select_authorized_parties ON public.safety_pings
 FOR SELECT TO authenticated
