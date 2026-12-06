@@ -14,7 +14,7 @@ CREATE FUNCTION public.accept_guardian_invite(p_invite_code text)
  SET search_path TO ''
 AS $function$
 declare
-  guardian_id uuid := auth.uid();
+  v_guardian_id uuid := auth.uid();
   guardian_profile public.profiles%rowtype;
   auth_email text;
   invite private.guardian_invite_codes%rowtype;
@@ -32,13 +32,13 @@ declare
   link_teen_id uuid;
   active_link_exists boolean;
 begin
-  if guardian_id is null then
+  if v_guardian_id is null then
     return jsonb_build_object('ok', false, 'code', 'authentication_required');
   end if;
 
   -- Return normally on every rejected attempt so the rate-limit write commits.
   insert into private.guardian_invite_accept_limits(user_id, window_started_at, attempt_count)
-  values (guardian_id, window_start, 1)
+  values (v_guardian_id, window_start, 1)
   on conflict (user_id, window_started_at) do update
   set attempt_count = private.guardian_invite_accept_limits.attempt_count + 1
   returning attempt_count into attempts;
@@ -53,7 +53,7 @@ begin
 
   select * into guardian_profile
   from public.profiles
-  where id = guardian_id
+  where id = v_guardian_id
   for update;
 
   if not found
@@ -66,11 +66,11 @@ begin
 
   select lower(u.email) into auth_email
   from auth.users u
-  where u.id = guardian_id;
+  where u.id = v_guardian_id;
 
   if not exists (
     select 1 from auth.users u
-    where u.id = guardian_id and u.email_confirmed_at is not null
+    where u.id = v_guardian_id and u.email_confirmed_at is not null
   ) then
     return jsonb_build_object('ok', false, 'code', 'guardian_email_confirmation_required');
   end if;
@@ -139,7 +139,7 @@ begin
   if link_status <> expected_pending_status
      or link_guardian_id is not null
      or link_teen_id is null
-     or link_teen_id = guardian_id
+     or link_teen_id = v_guardian_id
      or nullif(link_row->>'teen_consent_at', '') is null then
     return jsonb_build_object('ok', false, 'code', 'guardian_invite_invalid_or_expired');
   end if;
@@ -158,7 +158,7 @@ begin
 
   if link_kind = 'v' then
     update public.guardian_connections
-    set guardian_id = guardian_id,
+    set guardian_id = v_guardian_id,
         status = 'active',
         guardian_consent_at = now(),
         accepted_at = now(),
@@ -170,7 +170,7 @@ begin
       link_relation,
       guardian_column
     )
-    using guardian_id, 'active', invite.guardian_link_id;
+    using v_guardian_id, 'active', invite.guardian_link_id;
   end if;
 
   update private.guardian_invite_codes
