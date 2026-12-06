@@ -318,6 +318,80 @@ Deno.test("deleted Connect accounts are routed and become permanently non-transf
   assert.deepEqual(calls[0].args, [ids.account]);
 });
 
+Deno.test("tip dispute is normalized to a tip-scoped observation instead of retrying forever", async () => {
+  const tipAttemptId = "550e8400-e29b-41d4-a716-446655440000";
+  const { stripe } = provider({
+    paymentIntents: {
+      metadata: {
+        mort_environment: "test",
+        mort_tip_attempt_ref: tipAttemptId,
+      },
+    },
+  });
+  const target = targetFor(
+    event("charge.dispute.created", ids.dispute),
+    "platform",
+  )!;
+  const result = await observe(stripe, target, "test", "charge.dispute.created");
+  assert.equal(result.kind, "dispute");
+  assert.equal(result.payment, ids.payment);
+  assert.equal(result.tip, tipAttemptId);
+  assert.equal(result.state, "needs_response");
+  assert.equal(result.amount, 834);
+  assert.equal(result.currency, "USD");
+});
+
+Deno.test("tip refund is normalized to a tip-scoped observation instead of retrying forever", async () => {
+  const tipAttemptId = "550e8400-e29b-41d4-a716-446655440000";
+  const { stripe } = provider({
+    paymentIntents: {
+      metadata: {
+        mort_environment: "test",
+        mort_tip_attempt_ref: tipAttemptId,
+      },
+    },
+    refunds: { status: "pending" },
+  });
+  const target = targetFor(
+    event("refund.created", ids.refund),
+    "platform",
+  )!;
+  const result = await observe(stripe, target, "test", "refund.created");
+  assert.equal(result.kind, "refund");
+  assert.equal(result.payment, ids.payment);
+  assert.equal(result.tip, tipAttemptId);
+  assert.equal(result.state, "pending");
+  assert.equal(result.amount, 300);
+  assert.equal(result.currency, "USD");
+});
+
+Deno.test("malformed tip references in dispute and refund metadata fail closed", async () => {
+  const { stripe } = provider({
+    paymentIntents: {
+      metadata: {
+        mort_environment: "test",
+        mort_tip_attempt_ref: "not-a-uuid",
+      },
+    },
+  });
+  const disputeTarget = targetFor(
+    event("charge.dispute.created", ids.dispute),
+    "platform",
+  )!;
+  const refundTarget = targetFor(
+    event("refund.created", ids.refund),
+    "platform",
+  )!;
+  await assert.rejects(
+    () => observe(stripe, disputeTarget, "test", "charge.dispute.created"),
+    /tip_dispute_reference_invalid/,
+  );
+  await assert.rejects(
+    () => observe(stripe, refundTarget, "test", "refund.created"),
+    /tip_refund_reference_invalid/,
+  );
+});
+
 Deno.test("misrouted and malformed objects are rejected before a resource lookup", () => {
   assert.equal(targetFor(event("payout.failed", ids.payout), "platform"), null);
   assert.equal(
