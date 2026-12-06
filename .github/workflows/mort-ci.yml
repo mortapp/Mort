@@ -353,6 +353,7 @@ jobs:
       - run: node --test scripts/qa/verification-intake-closed-migration.test.mjs
       - run: node --test scripts/qa/stripe-guardian-owned-connect-contract.test.mjs
       - run: node --test scripts/qa/safety-report-review-rpc.test.mjs
+      - run: node --test scripts/qa/safety-report-target-binding.test.mjs
       - run: node --test scripts/qa/support-internal-auth-probe.test.mjs
       - run: node --test scripts/qa/mort-role-compat-bootstrap.test.mjs
       - run: node --test scripts/qa/staff-role-active-status.test.mjs
