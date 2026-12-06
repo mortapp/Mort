@@ -28,8 +28,8 @@ begin
     from public.guardian_links gl
     join public.profiles gp on gp.id = p_guardian
     join auth.users au on au.id = p_guardian
-    where (to_jsonb(gl)->>'guardian_user_id')::uuid = p_guardian
-      and (to_jsonb(gl)->>'teen_user_id')::uuid = p_teen
+    where coalesce(nullif(to_jsonb(gl)->>'guardian_user_id', ''), nullif(to_jsonb(gl)->>'guardian_id', ''))::uuid = p_guardian
+      and coalesce(nullif(to_jsonb(gl)->>'teen_user_id', ''), nullif(to_jsonb(gl)->>'teen_id', ''))::uuid = p_teen
       and to_jsonb(gl)->>'status' = 'active'
       and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
       and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
