@@ -14,6 +14,7 @@ const ids = {
   charge: "ch_test",
   account: "acct_test",
   payout: "po_test",
+  externalAccount: "ba_test",
 } as const;
 const metadata = {
   mort_environment: "test",
@@ -114,7 +115,13 @@ for (const source of ["platform", "connect"] as const) {
   for (const [type, kind] of Object.entries(webhookRoutes[source])) {
     Deno.test(`subscribed ${source}/${type} has a defined result`, async () => {
       const target = targetFor(
-        event(type, ids[kind], source === "connect" ? ids.account : undefined),
+        event(
+          type,
+          type.startsWith("account.external_account.")
+            ? ids.externalAccount
+            : ids[kind],
+          source === "connect" ? ids.account : undefined,
+        ),
         source,
       );
       assert.ok(target);
@@ -297,6 +304,41 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
   assert.equal(restrictedResult.state, "restricted");
   assert.equal(restrictedResult.requirements, "past_due");
   assert.equal(restrictedResult.disabled, "requirements.past_due");
+});
+
+Deno.test("Connect external-account changes are routed to the owning account and flagged for payout review", async () => {
+  for (const type of [
+    "account.external_account.created",
+    "account.external_account.updated",
+    "account.external_account.deleted",
+  ]) {
+    const target = targetFor(
+      event(type, ids.externalAccount, ids.account),
+      "connect",
+    )!;
+    assert.equal(target.kind, "account");
+    assert.equal(target.id, ids.account);
+    assert.equal(target.externalAccountId, ids.externalAccount);
+    assert.equal(target.key, `account:${ids.account}:${ids.account}`);
+    const { stripe, calls } = provider();
+    const result = await observe(stripe, target, "test", type);
+    assert.equal(result.kind, "account");
+    assert.equal(result.id, ids.account);
+    assert.equal(result.payout_destination_change, true);
+    assert.equal(result.external_account_id, ids.externalAccount);
+    assert.deepEqual(calls[0].args, [ids.account]);
+  }
+});
+
+Deno.test("external-account events reject malformed external account IDs and platform delivery", () => {
+  assert.equal(
+    targetFor(event("account.external_account.updated", "acct_test", ids.account), "connect"),
+    null,
+  );
+  assert.equal(
+    targetFor(event("account.external_account.updated", ids.externalAccount), "platform"),
+    null,
+  );
 });
 
 Deno.test("deleted Connect accounts are routed and become permanently non-transferable", async () => {
