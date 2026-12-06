@@ -3,7 +3,7 @@
 
 -- The 2026-09 invite-hardening migration intentionally changed this RPC
 -- from UUID to JSONB so failed guesses could be rate-limited without raising.
--- This later, consent-bound workflow returns the accepted link UUID instead.
+-- This consent-bound workflow returns structured JSONB so failed attempts commit their rate-limit counters.
 -- PostgreSQL cannot change a function's return type with CREATE OR REPLACE.
 drop function if exists public.accept_guardian_invite(text);
 
