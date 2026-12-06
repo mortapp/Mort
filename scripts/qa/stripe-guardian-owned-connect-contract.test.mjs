@@ -246,3 +246,18 @@ test('post-work tip disputes and refunds are persisted independently and block u
   assert.doesNotMatch(webhookObservation, /tip_transfer_reconciliation_required/);
 
 });
+
+test('guardian recipient mappings are immutable and every in-flight transfer keeps its original destination', () => {
+  assert.match(migration, /unique \(authorization_id\)/i);
+  assert.match(migration, /stripe_guardian_recipient_active_teen_environment/i);
+  assert.match(migration, /stripe_guardian_recipient_active_guardian_environment/i);
+  assert.doesNotMatch(migration, /unique \(teen_user_id, environment\)/i);
+  assert.doesNotMatch(migration, /on conflict \(teen_user_id, environment\) do update/i);
+  assert.match(migration, /guardian_recipient_mapping_id uuid/i);
+  assert.match(migration, /guardian_recipient_mapping_id = coalesce\(guardian_recipient_mapping_id, v_mapping\.id\)/i);
+  assert.match(migration, /where id = v_resolution\.guardian_recipient_mapping_id/i);
+  assert.doesNotMatch(migration, /order by mapping\.created_at desc/i);
+  assert.match(migration, /insert into private\.stripe_job_transfers\([\s\S]*?payment_intent_id, connected_account_id, environment/i);
+  assert.match(migration, /transfer\.connected_account_id <> account\.id[\s\S]*?recipient_changed_requires_financial_review/i);
+  assert.match(migration, /mapping\.connected_account_id = transfer\.connected_account_id/i);
+});
