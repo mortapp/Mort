@@ -90,6 +90,13 @@ cd "$ROOT"
 export ACTORS_OUT="$OUT/actors.json" JOURNEY_RESULTS="$OUT/journeys.json" AUTHZ_RESULTS="$OUT/authz.json"
 set +e
 node scripts/qa/replica/journeys.mjs | tee "$OUT/journeys.log"; J=${PIPESTATUS[0]}
+# The adversarial Storage/RPC suite requires identities emitted by the normal
+# signup/onboarding journeys. If the journey aborts before writing that fixture,
+# skip the dependent suite instead of producing a misleading ENOENT stack trace.
+if [ ! -s "$ACTORS_OUT" ]; then
+  echo "authz: SKIPPED because journeys did not produce actor fixtures (journey exit $J)"
+  exit 1
+fi
 node scripts/qa/replica/authz.mjs | tee "$OUT/authz.log"; A=${PIPESTATUS[0]}
 P=0
 if [ "${RUN_PASSWORD:-0}" = "1" ]; then
