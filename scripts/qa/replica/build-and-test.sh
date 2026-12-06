@@ -53,8 +53,15 @@ done <"$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIO
 if [ "${PRE_FIX:-0}" != "1" ]; then
   while read -r m; do
     case "$m" in ""|'#'*) continue ;; esac
-    echo "== pending production-baseline migration: $m"
-    psqlf "$ROOT/supabase/production-baseline-migrations/$m"
+    echo "== pending production migration: $m"
+    MIGRATION="$ROOT/supabase/production-baseline-migrations/$m"
+    if [ ! -f "$MIGRATION" ]; then
+      MIGRATION="$ROOT/supabase/migrations/$m"
+    fi
+    if [ ! -f "$MIGRATION" ]; then
+      echo "Missing pending migration source: $m"; exit 1
+    fi
+    psqlf "$MIGRATION"
   done <"$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
 fi
 
