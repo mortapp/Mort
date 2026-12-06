@@ -80,24 +80,79 @@ revoke all on function public.accept_guardian_invite(text) from public, anon;
 grant execute on function public.accept_guardian_invite(text) to authenticated, service_role;
 
 
-DROP POLICY IF EXISTS guardian_links_select_participants_or_staff ON public.guardian_links;
-CREATE POLICY guardian_links_select_participants_or_staff ON public.guardian_links
-FOR SELECT TO authenticated
-USING (
-  teen_user_id = (SELECT auth.uid())
-  OR (
-    guardian_user_id = (SELECT auth.uid())
-    AND EXISTS (
-      SELECT 1 FROM public.profiles AS guardian_profile
-      WHERE guardian_profile.id = (SELECT auth.uid())
-        AND guardian_profile.role::text = 'guardian'
-        AND guardian_profile.account_status = 'active'
-        AND guardian_profile.date_of_birth IS NOT NULL
-        AND extract(year FROM age(current_date, guardian_profile.date_of_birth)) >= 18
-    )
-  )
-  OR private.has_staff_role(ARRAY['admin'::public.mort_role, 'moderator'::public.mort_role])
-);
+-- guardian_links is a physical table in the production schema but a
+-- security-invoker compatibility view over guardian_connections in a clean
+-- replay. RLS policies belong on the underlying table, never on the view.
+do $guardian_policy$
+declare
+  link_kind "char";
+  connection_kind "char";
+begin
+  select relkind into link_kind
+  from pg_class
+  where oid = to_regclass('public.guardian_links');
+
+  if link_kind in ('r', 'p') then
+    execute 'drop policy if exists guardian_links_select_participants_or_staff on public.guardian_links';
+    execute $policy$
+      create policy guardian_links_select_participants_or_staff
+      on public.guardian_links
+      for select to authenticated
+      using (
+        teen_user_id = (select auth.uid())
+        or (
+          guardian_user_id = (select auth.uid())
+          and exists (
+            select 1 from public.profiles as guardian_profile
+            where guardian_profile.id = (select auth.uid())
+              and guardian_profile.role::text = 'guardian'
+              and guardian_profile.account_status = 'active'
+              and guardian_profile.date_of_birth is not null
+              and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+          )
+        )
+        or private.has_staff_role(ARRAY['admin'::public.mort_role, 'moderator'::public.mort_role])
+      )
+    $policy$;
+  elsif link_kind = 'v' then
+    select relkind into connection_kind
+    from pg_class
+    where oid = to_regclass('public.guardian_connections');
+
+    if connection_kind not in ('r', 'p') then
+      raise exception 'guardian_links_view_base_table_required';
+    end if;
+
+    -- Remove the older permissive participant/invite-email policy. PostgreSQL
+    -- combines permissive policies with OR, so leaving it would defeat this
+    -- adult-account eligibility check.
+    execute 'drop policy if exists guardian_connections_select on public.guardian_connections';
+    execute 'drop policy if exists guardian_connections_select_participants_or_staff on public.guardian_connections';
+    execute $policy$
+      create policy guardian_connections_select_participants_or_staff
+      on public.guardian_connections
+      for select to authenticated
+      using (
+        teen_id = (select auth.uid())
+        or (
+          guardian_id = (select auth.uid())
+          and exists (
+            select 1 from public.profiles as guardian_profile
+            where guardian_profile.id = (select auth.uid())
+              and guardian_profile.role::text = 'guardian'
+              and guardian_profile.account_status = 'active'
+              and guardian_profile.date_of_birth is not null
+              and extract(year from age(current_date, guardian_profile.date_of_birth)) >= 18
+          )
+        )
+        or private.has_staff_role(ARRAY['admin'::public.mort_role, 'moderator'::public.mort_role])
+      )
+    $policy$;
+  else
+    raise exception 'guardian_links_relation_missing_or_unsupported';
+  end if;
+end
+$guardian_policy$;
 
 DROP POLICY IF EXISTS guardian_preferences_select_participants ON public.guardian_preferences;
 CREATE POLICY guardian_preferences_select_participants ON public.guardian_preferences
