@@ -109,8 +109,10 @@ test('submitters cannot self-assign moderation priority; legacy moderate input r
   const insertBody = body.slice(insertAt);
   assert.match(
     insertBody,
-    /v_category, v_reported_category, clean_details, 'open',\s*'normal',\s*coalesce\(p_immediate_danger, false\)/i,
+    /v_category, v_reported_category, clean_details, 'open',\s*v_server_severity,\s*coalesce\(p_immediate_danger, false\)/i,
   );
+  assert.match(body, /if coalesce\(p_immediate_danger, false\) then\s+v_server_severity := 'critical'/i);
+  assert.match(body, /v_reported_category in \([\s\S]*?'child_safety_concern'[\s\S]*?then\s+v_server_severity := 'high'/i);
   assert.doesNotMatch(insertBody, /p_severity/i);
   assert.match(
     body,
