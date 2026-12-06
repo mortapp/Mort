@@ -73,69 +73,25 @@ done <"$OUT/replay-migrations.txt"
 # Keep the production-baseline message scanner's Unicode/obfuscation contract
 # executable in the isolated replica. psql returns zero for TAP "not ok" rows,
 # so inspect the TAP stream explicitly instead of trusting the process status.
-echo "== message safety Unicode/obfuscation pgTAP (local replica only)"
-docker cp "$ROOT/supabase/production-baseline-tests/message_safety_normalization.test.sql" "$DB:/tmp/message_safety_normalization.test.sql"
-if ! docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -X -q -A -t \
-  -f /tmp/message_safety_normalization.test.sql >"$OUT/message-safety-normalization.tap" 2>&1; then
+if [ "${PRE_FIX:-0}" != "1" ]; then
+  echo "== message safety Unicode/obfuscation pgTAP (local replica only)"
+  docker cp "$ROOT/supabase/production-baseline-tests/message_safety_normalization.test.sql" "$DB:/tmp/message_safety_normalization.test.sql"
+  if ! docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -X -q -A -t -f /tmp/message_safety_normalization.test.sql >"$OUT/message-safety-normalization.tap" 2>&1; then
+    cat "$OUT/message-safety-normalization.tap"
+    echo "Message safety normalization pgTAP execution failed."
+    exit 1
+  fi
   cat "$OUT/message-safety-normalization.tap"
-  echo "Message safety normalization pgTAP execution failed."
-  exit 1
-fi
-cat "$OUT/message-safety-normalization.tap"
-if grep -Eq '^(not ok |Bail out!|# Looks like you failed)' "$OUT/message-safety-normalization.tap"; then
-  echo "Message safety normalization pgTAP reported failing assertions."
-  exit 1
-fi
-if ! grep -q '^1\.\.15
-cleanup() { [ -n "$GUARD_PID" ] && kill "$GUARD_PID" 2>/dev/null || true; }
-trap cleanup EXIT
-if [ "${PRE_FIX:-0}" != "1" ] && grep -q server_enforced_password_attestation "$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"; then
-  echo "== password-guard: replica Vault secret + local function"
-  MORT_PASSWORD_ATTESTATION_SECRET="$(openssl rand -hex 32)"; export MORT_PASSWORD_ATTESTATION_SECRET
-  docker exec "$DB" psql -U postgres -v ON_ERROR_STOP=1 -qAt -c \
-    "select vault.create_secret('$MORT_PASSWORD_ATTESTATION_SECRET', 'mort_password_attestation_secret', 'replica test secret')" >>"$OUT/build.log"
-  export PASSWORD_GUARD_PORT=55399 PASSWORD_GUARD_URL="http://127.0.0.1:55399/password-guard"
-  if curl -s -o /dev/null "http://127.0.0.1:55399/"; then echo "port 55399 already in use (stale password-guard?)"; exit 1; fi
-  deno run --no-config --node-modules-dir=none --allow-net --allow-env "$ROOT/scripts/qa/replica/password-guard-serve.ts" >"$OUT/password-guard.log" 2>&1 &
-  GUARD_PID=$!
-  for _ in $(seq 1 60); do grep -q "password-guard on" "$OUT/password-guard.log" && break; kill -0 "$GUARD_PID" 2>/dev/null || { cat "$OUT/password-guard.log"; exit 1; }; sleep 0.5; done
-  RUN_PASSWORD=1
-fi
-
-cd "$ROOT"
-export ACTORS_OUT="$OUT/actors.json" JOURNEY_RESULTS="$OUT/journeys.json" AUTHZ_RESULTS="$OUT/authz.json"
-set +e
-node scripts/qa/replica/journeys.mjs | tee "$OUT/journeys.log"; J=${PIPESTATUS[0]}
-# The adversarial Storage/RPC suite requires identities emitted by the normal
-# signup/onboarding journeys. If the journey aborts before writing that fixture,
-# skip the dependent suite instead of producing a misleading ENOENT stack trace.
-if [ ! -s "$ACTORS_OUT" ]; then
-  echo "authz: SKIPPED because journeys did not produce actor fixtures (journey exit $J)"
-  exit 1
-fi
-node scripts/qa/replica/authz.mjs | tee "$OUT/authz.log"; A=${PIPESTATUS[0]}
-P=0
-if [ "${RUN_PASSWORD:-0}" = "1" ]; then
-  PASSWORD_RESULTS="$OUT/password.json" node scripts/qa/replica/password.mjs | tee "$OUT/password.log"; P=${PIPESTATUS[0]}
-  docker logs supabase_auth_mort-production-replica 2>&1 | grep -o 'MORT_PASSWORD_ATTESTATION_[A-Z]*' | sort | uniq -c >"$OUT/auth-attestation-rejections.txt" || true
-  echo "database rejections recorded by Auth:"; cat "$OUT/auth-attestation-rejections.txt"
-fi
-set -e
-node -e '
-const j=require(process.argv[1]), a=require(process.argv[2]);
-const f=[...j,...a].filter(r=>!r.pass);
-console.log(`journeys ${j.length-j.filter(r=>!r.pass).length}/${j.length}, authz ${a.length-a.filter(r=>!r.pass).length}/${a.length}`);
-process.exit(f.length?1:0);' "$OUT/journeys.json" "$OUT/authz.json"
-if [ "$J" != 0 ] || [ "$A" != 0 ] || [ "$P" != 0 ]; then
-  exit 1
-fi
-if [ -f "$OUT/unresolved-production-migrations.txt" ] && grep -Eq '^[[:space:]]*[^#[:space:]]' "$OUT/unresolved-production-migrations.txt"; then
-  echo "Replica functional tests passed on a partial replay, but acceptance is blocked by unresolved production migration sources."
-  exit 1
-fi
- "$OUT/message-safety-normalization.tap"; then
-  echo "Message safety normalization pgTAP did not report all 15 planned assertions."
-  exit 1
+  if grep -Eq '^(not ok |Bail out!|# Looks like you failed)' "$OUT/message-safety-normalization.tap"; then
+    echo "Message safety normalization pgTAP reported failing assertions."
+    exit 1
+  fi
+  if ! grep -Fxq '1..15' "$OUT/message-safety-normalization.tap"; then
+    echo "Message safety normalization pgTAP did not report all 15 planned assertions."
+    exit 1
+  fi
+else
+  echo "SKIP: message safety Unicode pgTAP is pending and PRE_FIX=1 excludes pending migrations."
 fi
 
 GUARD_PID=""
