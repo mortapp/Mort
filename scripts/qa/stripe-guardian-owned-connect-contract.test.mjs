@@ -210,10 +210,11 @@ test('post-work tip disputes and refunds are persisted independently and block u
   assert.match(finish, /if p_observation->>'tip' is not null then[\s\S]*?insert into private\.stripe_tip_refunds/i);
   assert.match(finish, /stripe_tip_refund_value_or_payment_mismatch/i);
 
-  const tip = migration.slice(
-    migration.indexOf('create or replace function public.stripe_server_prepare_tip_transfer_v1('),
-    migration.indexOf('$$;', migration.indexOf('$$;', migration.indexOf('create or replace function public.stripe_server_prepare_tip_transfer_v1(') + 5) + 5) + 3,
-  );
+  const tipStart = migration.indexOf('create or replace function public.stripe_server_prepare_tip_transfer_v1(');
+  const tipAs = migration.indexOf('as ' + dollar.repeat(2), tipStart);
+  const tipEnd = migration.indexOf(dollar.repeat(2) + ';', tipAs + 5);
+  assert.ok(tipStart >= 0 && tipAs > tipStart && tipEnd > tipAs, 'missing tip transfer preparation body');
+  const tip = migration.slice(tipStart, tipEnd);
   assert.match(tip, /active_tip_dispute_blocks_transfer/i);
   assert.match(tip, /refund\.status in \('pending', 'succeeded'\)[\s\S]*?tip_refund_blocks_transfer/i);
   assert.match(webhookObservation, /tip_dispute_reference_invalid/);
