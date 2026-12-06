@@ -21,6 +21,7 @@ export const webhookRoutes = {
   },
   connect: {
     "account.updated": "account",
+    "account.deleted": "account",
     "payout.created": "payout",
     "payout.updated": "payout",
     "payout.paid": "payout",
@@ -259,6 +260,25 @@ export async function observe(
     case "account": {
       const item = await stripe.accounts.retrieve(id);
       if (item.id !== id) throw new Error("stripe_account_reference_mismatch");
+      // A deleted Connect account must revoke recipient readiness. It is
+      // normalized to the existing disconnected/restricted states supported
+      // by the database contract, so no new database enum or live migration
+      // is needed to fail closed.
+      if (isDeleted(item)) {
+        return {
+          ...base,
+          state: "disconnected",
+          submitted: false,
+          charges: false,
+          payouts: false,
+          transfers: "inactive",
+          requirements: "restricted",
+          guardian: "provider_managed_restricted",
+          disabled: "account_deleted",
+          country: null,
+          currency: null,
+        };
+      }
       const currentlyDue = item.requirements?.currently_due ?? [];
       const pastDue = item.requirements?.past_due ?? [];
       const pendingVerification = item.requirements?.pending_verification ?? [];
