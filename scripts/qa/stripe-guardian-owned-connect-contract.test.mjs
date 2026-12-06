@@ -30,7 +30,7 @@ test('guardian-owned Connect migration has one authoritative definition per func
   assert.match(migration, /teen_consent_text_sha256, status, teen_requested_at/i);
   assert.match(migration, /guardian_consent_text_sha256 = encode\(extensions\.digest/i);
   assert.doesNotMatch(migration, /consent_text_sha256, status, teen_requested_at/i);
-  assert.doesNotMatch(migration, /^\),$/m);
+  assert.doesNotMatch(migration, /,\s*\)\s*;/m, 'SQL statements must not contain trailing commas');
 });
 
 test('guardian-owned Connect decision separates payment consent from optional Guardian Mode', () => {
