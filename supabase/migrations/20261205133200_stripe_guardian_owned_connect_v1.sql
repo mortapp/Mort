@@ -915,22 +915,31 @@ declare
   contract public.job_contracts%rowtype;
   payment private.stripe_job_payment_intents%rowtype;
   account private.stripe_connected_accounts%rowtype;
-  existing private.stripe_job_transfers%rowtype;
+  transfer private.stripe_job_transfers%rowtype;
   active_dispute boolean;
   active_nonpayment_dispute boolean;
   idem text;
 begin
   perform private.require_stripe_service_role();
   select * into control from private.stripe_runtime_controls where singleton for share;
-  if p_environment <> private.stripe_environment_for_mode(control.mode) then raise exception 'stripe_environment_mismatch'; end if;
+  if p_environment is distinct from private.stripe_environment_for_mode(control.mode) then raise exception 'stripe_environment_mismatch'; end if;
   if not control.stripe_transfers_enabled or not control.payouts_approved then raise exception 'stripe_transfers_disabled'; end if;
   if p_environment = 'live' and (not control.stripe_live_mode_enabled or not control.live_owner_approved) then raise exception 'stripe_live_disabled'; end if;
   if p_eligibility_path not in ('mutual_completion_confirmed', 'completion_confirmed_after_review', 'completion_without_code_approved', 'partial_completion_approved', 'authorized_safety_exit_payment') then raise exception 'invalid_transfer_eligibility_path'; end if;
+
   select * into contract from public.job_contracts where id = p_contract_id for share;
   if contract.id is null or contract.status <> 'completed' then raise exception 'completed_contract_required'; end if;
   select * into payment from private.stripe_job_payment_intents
     where contract_id = contract.id and environment = p_environment order by created_at desc limit 1 for update;
   if payment.id is null or payment.status <> 'funded' or payment.provider_charge_id is null then raise exception 'funded_payment_required'; end if;
+
+  select * into transfer from private.stripe_job_transfers
+   where payment_intent_id = payment.id for update;
+  if transfer.id is not null and transfer.provider_transfer_id is not null then
+    return jsonb_build_object('ok', true, 'existing', true,
+      'transfer_record_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
+      'status', transfer.status);
+  end if;
 
   account := private.stripe_connected_account_for_teen(contract.teen_id, p_environment);
   if account.id is null or not account.payouts_enabled
@@ -938,6 +947,10 @@ begin
      or account.onboarding_status <> 'complete'
      or account.requirements_status <> 'satisfied'
   then raise exception 'eligible_guardian_connected_account_required'; end if;
+
+  if transfer.id is not null and transfer.connected_account_id <> account.id then
+    raise exception 'recipient_changed_requires_financial_review';
+  end if;
 
   select exists(select 1 from private.stripe_job_disputes dispute
     where dispute.payment_intent_id = payment.id and dispute.status not in ('won', 'closed'))
@@ -950,17 +963,26 @@ begin
     where refund.payment_intent_id = payment.id and refund.status = 'succeeded')
   then raise exception 'refund_blocks_transfer'; end if;
 
-  select * into existing from private.stripe_job_transfers where payment_intent_id = payment.id;
   idem := p_environment || ':job:' || contract.id::text || ':transfer:1';
+  if transfer.id is null then
+    insert into private.stripe_job_transfers(
+      payment_intent_id, connected_account_id, environment, amount_cents,
+      currency_code, provider_source_charge_id, idempotency_key, eligibility_path, status
+    ) values (
+      payment.id, account.id, p_environment, payment.earnings_amount_cents,
+      payment.currency_code, payment.provider_charge_id, idem, p_eligibility_path, 'pending'
+    ) returning * into transfer;
+  end if;
+
   return jsonb_build_object(
-    'ok', true, 'existing', existing.id is not null, 'transfer_record_id', existing.id,
-    'provider_transfer_id', existing.provider_transfer_id,
+    'ok', true, 'existing', transfer.provider_transfer_id is not null,
+    'transfer_record_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
     'payment_record_id', payment.id, 'provider_source_charge_id', payment.provider_charge_id,
     'provider_connected_account_id', account.provider_account_id,
-    'guardian_user_id', account.user_id, 'teen_user_id', contract.teen_id,
-    'amount_cents', payment.earnings_amount_cents, 'currency_code', payment.currency_code,
-    'transfer_group', payment.transfer_group, 'idempotency_key', idem,
-    'eligibility_path', p_eligibility_path
+    'connected_account_record_id', account.id,
+    'amount_cents', transfer.amount_cents, 'currency_code', transfer.currency_code,
+    'transfer_group', payment.transfer_group, 'idempotency_key', transfer.idempotency_key,
+    'eligibility_path', transfer.eligibility_path
   );
 end;
 $$;
@@ -968,6 +990,82 @@ $$;
 revoke all on function public.stripe_server_prepare_transfer(uuid,text,text)
   from public, anon, authenticated;
 grant execute on function public.stripe_server_prepare_transfer(uuid,text,text)
+  to service_role;
+
+create or replace function public.stripe_server_record_transfer(
+  p_contract_id uuid, p_environment text, p_eligibility_path text,
+  p_provider_transfer_id text, p_provider_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  contract public.job_contracts%rowtype;
+  payment private.stripe_job_payment_intents%rowtype;
+  transfer private.stripe_job_transfers%rowtype;
+  mapped_status text;
+begin
+  perform private.require_stripe_service_role();
+  if p_provider_transfer_id is null or p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then
+    raise exception 'provider_transfer_reference_required';
+  end if;
+  if p_environment not in ('test','live') then raise exception 'stripe_environment_invalid'; end if;
+  if p_provider_status not in ('paid','failed','created') then raise exception 'stripe_transfer_status_invalid'; end if;
+
+  select * into contract from public.job_contracts where id = p_contract_id;
+  if contract.id is null then raise exception 'contract_not_found'; end if;
+  select * into payment from private.stripe_job_payment_intents
+   where contract_id = contract.id and environment = p_environment
+   order by created_at desc limit 1 for update;
+  if payment.id is null then raise exception 'payment_intent_not_found'; end if;
+
+  select * into transfer from private.stripe_job_transfers
+   where payment_intent_id = payment.id and environment = p_environment
+   for update;
+  if transfer.id is null or transfer.connected_account_id is null then
+    raise exception 'transfer_preparation_required';
+  end if;
+  if transfer.eligibility_path is distinct from p_eligibility_path then
+    raise exception 'transfer_eligibility_path_mismatch';
+  end if;
+  if not exists (
+    select 1
+      from private.stripe_guardian_recipient_mappings mapping
+     where mapping.teen_user_id = contract.teen_id
+       and mapping.environment = p_environment
+       and mapping.connected_account_id = transfer.connected_account_id
+  ) then
+    raise exception 'guardian_destination_reconciliation_required';
+  end if;
+  if transfer.provider_transfer_id is not null then
+    if transfer.provider_transfer_id <> p_provider_transfer_id then
+      raise exception 'stripe_transfer_reference_conflict';
+    end if;
+    return jsonb_build_object('ok', true, 'replayed', true,
+      'transfer_record_id', transfer.id, 'status', transfer.status);
+  end if;
+
+  mapped_status := p_provider_status;
+  update private.stripe_job_transfers
+     set provider_transfer_id = p_provider_transfer_id,
+         status = mapped_status,
+         transferred_at = case when mapped_status in ('created','paid') then coalesce(transferred_at, now()) else transferred_at end,
+         updated_at = now()
+   where id = transfer.id
+   returning * into transfer;
+  update private.stripe_job_payment_intents
+     set status = case when mapped_status = 'failed' then 'transfer_failed' else 'transferred' end,
+         updated_at = now()
+   where id = payment.id;
+  return jsonb_build_object('ok', true, 'transfer_record_id', transfer.id, 'status', transfer.status);
+end;
+$$;
+
+revoke all on function public.stripe_server_record_transfer(uuid,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.stripe_server_record_transfer(uuid,text,text,text,text)
   to service_role;
 
 -- Teen-facing status is deliberately read-only and omits guardian KYC/bank data.
