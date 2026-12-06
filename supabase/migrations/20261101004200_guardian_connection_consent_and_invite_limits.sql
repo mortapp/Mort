@@ -54,30 +54,49 @@ begin
       set search_path = ''
       as $body$
       declare
+        v_teen_id uuid := auth.uid();
+        v_teen_profile public.profiles%rowtype;
         v_code text;
         v_code_hash bytea;
         v_link_id uuid;
-        v_expires_at timestamptz := now() + interval '14 days';
+        v_invite_limit integer;
+        v_expires_at timestamptz := now() + interval '7 days';
         v_email text := nullif(lower(btrim(coalesce(p_invite_email, ''))), '');
       begin
-        if auth.uid() is null then
+        if v_teen_id is null then
           return jsonb_build_object('ok', false, 'code', 'authentication_required');
         end if;
-        if public.current_profile_role() <> 'teen' or not public.is_profile_active(auth.uid()) then
-          return jsonb_build_object('ok', false, 'code', 'user_role_not_allowed');
+
+        select * into v_teen_profile
+        from public.profiles
+        where id = v_teen_id
+        for update;
+
+        if not found
+           or v_teen_profile.role::text <> 'teen'
+           or v_teen_profile.date_of_birth is null
+           or extract(year from age(current_date, v_teen_profile.date_of_birth)) not between 13 and 17 then
+          return jsonb_build_object('ok', false, 'code', 'active_teen_account_required');
         end if;
-        if v_email is not null and v_email !~* '^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$' then
-          return jsonb_build_object('ok', false, 'code', 'invalid_invite_email');
+
+        if v_email is not null
+           and (char_length(v_email) > 254 or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') then
+          return jsonb_build_object('ok', false, 'code', 'guardian_email_invalid');
         end if;
-        if not public.check_rate_limit('guardian_invite', 5, 86400) then
-          return jsonb_build_object('ok', false, 'code', 'application_limit_reached');
-        end if;
-        if (
-          select count(*) from public.guardian_connections
-          where teen_id = auth.uid() and status = 'invited' and invite_expires_at > now()
-        ) >= 3 then
+
+        select count(*) into v_invite_limit
+        from private.guardian_invite_codes
+        where teen_user_id = v_teen_id
+          and created_at > now() - interval '24 hours';
+
+        if v_invite_limit >= 3 then
           return jsonb_build_object('ok', false, 'code', 'guardian_invite_limit_reached');
         end if;
+
+        -- A newly issued code invalidates older pending invitations for this teen.
+        update public.guardian_connections
+        set status = 'revoked', updated_at = now()
+        where teen_id = v_teen_id and status = 'invited';
 
         -- 256-bit random code; only its SHA-256 digest is persisted.
         v_code := encode(extensions.gen_random_bytes(32), 'hex');
@@ -87,7 +106,7 @@ begin
           teen_id, status, invite_code, invite_code_hash, invited_email,
           invite_expires_at, last_sent_at, teen_consent_at
         ) values (
-          auth.uid(), 'invited',
+          v_teen_id, 'invited',
           upper(substr(encode(extensions.gen_random_bytes(16), 'hex'), 1, 24)),
           v_code_hash, v_email, v_expires_at, now(), now()
         ) returning id into v_link_id;
@@ -95,20 +114,19 @@ begin
         insert into private.guardian_invite_codes (
           guardian_link_id, teen_user_id, code_sha256, invited_email, expires_at
         ) values (
-          v_link_id, auth.uid(), encode(v_code_hash, 'hex'), v_email, v_expires_at
+          v_link_id, v_teen_id, encode(v_code_hash, 'hex'), v_email, v_expires_at
         );
 
         update public.profiles
         set guardian_setup_status = 'invite_pending', updated_at = now()
-        where id = auth.uid();
+        where id = v_teen_id;
 
-        perform public.record_rate_limit_event('guardian_invite');
         return jsonb_build_object(
           'ok', true,
           'link_id', v_link_id,
-          'invite_code', v_code,
+          'invite_code', upper(v_code),
           'expires_at', v_expires_at,
-          'delivery', case when v_email is null then 'copy_code' else 'email_delivery_external_setup_required' end
+          'delivery', 'share_code_with_guardian'
         );
       end;
       $body$;
