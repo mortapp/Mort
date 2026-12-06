@@ -123,7 +123,27 @@ test('settlement and tip transfer preparation require explicit payout approval a
   const bodyFor = (name) => {
     const start = migration.indexOf(`create or replace function public.${name}(`);
     assert.ok(start >= 0, `missing ${name}`);
-    const as = migration.indexOf('as $', start);
+    const as = migration.indexOf('as ' + ';
+    const end = migration.indexOf(';
+    assert.ok(as > start && end > as, `could not isolate ${name}`);
+    return migration.slice(start, end);
+  };
+  for (const name of [
+    'stripe_server_prepare_settlement_transfer_v1',
+    'stripe_server_prepare_tip_transfer_v1',
+  ]) {
+    const body = bodyFor(name);
+    assert.match(body, /perform private\.require_stripe_service_role\(\)/i);
+    assert.match(body, /p_environment is distinct from private\.stripe_environment_for_mode\(control\.mode\)/i);
+    assert.match(body, /not control\.stripe_transfers_enabled or not control\.payouts_approved/i);
+    assert.match(body, /p_environment = 'live'[\s\S]*?not control\.stripe_live_mode_enabled or not control\.live_owner_approved/i);
+    assert.match(body, /p_environment = 'test'[\s\S]*?not control\.sandbox_provider_qa_approved/i);
+    assert.match(body, /sandbox_provider_qa_not_approved/i);
+  }
+  const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
+  assert.match(settlement, /invalid_transfer_eligibility_path/i);
+});
+.repeat(2), start);
     const end = migration.indexOf('$;', as + 5);
     assert.ok(as > start && end > as, `could not isolate ${name}`);
     return migration.slice(start, end);
@@ -133,11 +153,50 @@ test('settlement and tip transfer preparation require explicit payout approval a
     'stripe_server_prepare_tip_transfer_v1',
   ]) {
     const body = bodyFor(name);
-    assert.match(body, /perform private\\.require_stripe_service_role\\(\\)/i);
-    assert.match(body, /p_environment is distinct from private\\.stripe_environment_for_mode\\(control\\.mode\\)/i);
-    assert.match(body, /not control\\.stripe_transfers_enabled or not control\\.payouts_approved/i);
-    assert.match(body, /p_environment = 'live'[\\s\\S]*?not control\\.stripe_live_mode_enabled or not control\\.live_owner_approved/i);
-    assert.match(body, /p_environment = 'test'[\\s\\S]*?not control\\.sandbox_provider_qa_approved/i);
+    assert.match(body, /perform private\.require_stripe_service_role\(\)/i);
+    assert.match(body, /p_environment is distinct from private\.stripe_environment_for_mode\(control\.mode\)/i);
+    assert.match(body, /not control\.stripe_transfers_enabled or not control\.payouts_approved/i);
+    assert.match(body, /p_environment = 'live'[\s\S]*?not control\.stripe_live_mode_enabled or not control\.live_owner_approved/i);
+    assert.match(body, /p_environment = 'test'[\s\S]*?not control\.sandbox_provider_qa_approved/i);
+    assert.match(body, /sandbox_provider_qa_not_approved/i);
+  }
+  const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
+  assert.match(settlement, /invalid_transfer_eligibility_path/i);
+});
+.repeat(2) + ';', as + 5);
+    assert.ok(as > start && end > as, `could not isolate ${name}`);
+    return migration.slice(start, end);
+  };
+  for (const name of [
+    'stripe_server_prepare_settlement_transfer_v1',
+    'stripe_server_prepare_tip_transfer_v1',
+  ]) {
+    const body = bodyFor(name);
+    assert.match(body, /perform private\.require_stripe_service_role\(\)/i);
+    assert.match(body, /p_environment is distinct from private\.stripe_environment_for_mode\(control\.mode\)/i);
+    assert.match(body, /not control\.stripe_transfers_enabled or not control\.payouts_approved/i);
+    assert.match(body, /p_environment = 'live'[\s\S]*?not control\.stripe_live_mode_enabled or not control\.live_owner_approved/i);
+    assert.match(body, /p_environment = 'test'[\s\S]*?not control\.sandbox_provider_qa_approved/i);
+    assert.match(body, /sandbox_provider_qa_not_approved/i);
+  }
+  const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
+  assert.match(settlement, /invalid_transfer_eligibility_path/i);
+});
+.repeat(2), start);
+    const end = migration.indexOf('$;', as + 5);
+    assert.ok(as > start && end > as, `could not isolate ${name}`);
+    return migration.slice(start, end);
+  };
+  for (const name of [
+    'stripe_server_prepare_settlement_transfer_v1',
+    'stripe_server_prepare_tip_transfer_v1',
+  ]) {
+    const body = bodyFor(name);
+    assert.match(body, /perform private\.require_stripe_service_role\(\)/i);
+    assert.match(body, /p_environment is distinct from private\.stripe_environment_for_mode\(control\.mode\)/i);
+    assert.match(body, /not control\.stripe_transfers_enabled or not control\.payouts_approved/i);
+    assert.match(body, /p_environment = 'live'[\s\S]*?not control\.stripe_live_mode_enabled or not control\.live_owner_approved/i);
+    assert.match(body, /p_environment = 'test'[\s\S]*?not control\.sandbox_provider_qa_approved/i);
     assert.match(body, /sandbox_provider_qa_not_approved/i);
   }
   const settlement = bodyFor('stripe_server_prepare_settlement_transfer_v1');
