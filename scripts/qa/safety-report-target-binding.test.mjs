@@ -8,6 +8,16 @@ const migrationPath = fileURLToPath(new URL(
   import.meta.url,
 ));
 const migration = readFileSync(migrationPath, 'utf8');
+const schemaPath = fileURLToPath(new URL(
+  '../../supabase/migrations/20261101022000_restore_safety_reports_clean_schema_base.sql',
+  import.meta.url,
+));
+const readPolicyPath = fileURLToPath(new URL(
+  '../../supabase/migrations/20261203151000_restore_safety_reports_reporter_staff_read_policy.sql',
+  import.meta.url,
+));
+const schema = readFileSync(schemaPath, 'utf8');
+const readPolicy = readFileSync(readPolicyPath, 'utf8');
 
 function reportFunction() {
   const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.submit_safety_report_v2(');
@@ -58,4 +68,23 @@ test('user-only and job-only reports remain possible without fabricated cross-ta
   assert.match(body, /p_target_user_id is null[\s\S]*?job\.poster_id = p_target_user_id/i);
   assert.match(body, /p_target_job_id is not null and not exists/i);
   assert.match(body, /p_target_user_id = reporter/i);
+});
+
+test('clean replay creates the production-compatible safety_reports base table before its RPC migration', () => {
+  assert.match(schema, /create table if not exists public\\.safety_reports/i);
+  assert.match(schema, /reporter_id uuid not null references public\\.profiles/i);
+  assert.match(schema, /application_id uuid references public\\.applications\\(id\\)/i);
+  assert.match(schema, /confidential_safety_feedback boolean not null default false/i);
+  assert.match(schema, /client_request_id uuid/i);
+  assert.match(schema, /enable row level security/i);
+  assert.match(schema, /force row level security/i);
+  assert.match(schema, /revoke all on table public\\.safety_reports from public, anon, authenticated/i);
+  assert.match(schema, /grant select on table public\\.safety_reports to authenticated/i);
+});
+
+test('report reads are restricted to the reporter or active admin/moderator', () => {
+  assert.match(readPolicy, /create policy reports_select_reporter_or_staff/i);
+  assert.match(readPolicy, /reporter_id = \\(select auth\\.uid\\(\\)\\)/i);
+  assert.match(readPolicy, /private\\.has_staff_role\\([\\s\\S]*?'admin'::public\\.mort_role[\\s\\S]*?'moderator'::public\\.mort_role/i);
+  assert.doesNotMatch(readPolicy, /for insert|for update|for delete/i);
 });
