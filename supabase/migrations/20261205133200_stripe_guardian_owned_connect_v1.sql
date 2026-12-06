@@ -597,9 +597,12 @@ as $$
 declare
   control private.stripe_runtime_controls%rowtype;
   payment private.stripe_job_payment_intents%rowtype;
+  contract public.job_contracts%rowtype;
   settlement private.stripe_job_settlements%rowtype;
   account private.stripe_connected_accounts%rowtype;
   transfer private.stripe_job_transfers%rowtype;
+  active_dispute boolean;
+  active_nonpayment_dispute boolean;
 begin
   perform private.require_stripe_service_role();
   select * into control from private.stripe_runtime_controls where singleton for share;
@@ -641,6 +644,33 @@ begin
     return jsonb_build_object('ok', true, 'existing', true,
       'transfer_record_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
       'status', transfer.status);
+  end if;
+
+  select * into contract from public.job_contracts
+   where id = payment.contract_id for share;
+  if contract.id is null or contract.status <> 'completed' then
+    raise exception 'completed_contract_required';
+  end if;
+
+  select exists(
+    select 1 from private.stripe_job_disputes dispute
+    where dispute.payment_intent_id = payment.id
+      and dispute.status not in ('won', 'closed')
+  ) into active_dispute;
+  select exists(
+    select 1 from public.payment_disputes dispute
+    where dispute.contract_id = contract.id
+      and dispute.status not in ('resolved', 'closed', 'dismissed')
+  ) into active_nonpayment_dispute;
+  if active_dispute or active_nonpayment_dispute then
+    raise exception 'active_dispute_blocks_transfer';
+  end if;
+  if exists(
+    select 1 from private.stripe_job_refunds refund
+    where refund.payment_intent_id = payment.id
+      and refund.status = 'succeeded'
+  ) then
+    raise exception 'refund_blocks_transfer';
   end if;
 
   account := private.stripe_connected_account_for_teen(payment.teen_id, p_environment);
