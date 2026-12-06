@@ -804,6 +804,23 @@ begin
       'status', transfer.status);
   end if;
 
+  -- A post-work tip must not be transferred while a provider dispute is open
+  -- or a refund is pending/succeeded. Failed/canceled refunds do not block.
+  if exists (
+    select 1 from private.stripe_tip_disputes dispute
+    where dispute.tip_attempt_id = tip.id
+      and dispute.status not in ('won', 'closed')
+  ) then
+    raise exception 'active_tip_dispute_blocks_transfer';
+  end if;
+  if exists (
+    select 1 from private.stripe_tip_refunds refund
+    where refund.tip_attempt_id = tip.id
+      and refund.status in ('pending', 'succeeded')
+  ) then
+    raise exception 'tip_refund_blocks_transfer';
+  end if;
+
   account := private.stripe_connected_account_for_teen(tip.worker_id, p_environment);
   if account.id is null or account.onboarding_status <> 'complete'
      or not account.payouts_enabled or account.transfers_capability_status <> 'active'
