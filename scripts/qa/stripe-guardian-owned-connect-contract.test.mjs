@@ -259,8 +259,12 @@ test('guardian recipient mappings are immutable and every in-flight transfer kee
   assert.match(migration, /guardian_recipient_mapping_id = coalesce\(guardian_recipient_mapping_id, v_mapping\.id\)/i);
   assert.match(migration, /where id = v_resolution\.guardian_recipient_mapping_id/i);
   assert.doesNotMatch(migration, /order by mapping\.created_at desc/i);
-  assert.match(migration, /p_provider_transfer_id is null or p_provider_transfer_id !~/i);
-  assert.match(migration, /p_provider_refund_id is null or p_provider_refund_id !~/i);
+  assert.match(migration, /p_provider_transfer_id is null/i);
+  assert.match(migration, /left\(p_provider_transfer_id, 3\) <> 'tr_'/i);
+  assert.match(migration, /substr\(p_provider_transfer_id, 4\) ~ '\[\^A-Za-z0-9\]'/i);
+  assert.match(migration, /p_provider_refund_id is null/i);
+  assert.match(migration, /left\(p_provider_refund_id, 3\) <> 're_'/i);
+  assert.match(migration, /substr\(p_provider_refund_id, 4\) ~ '\[\^A-Za-z0-9\]'/i);
   assert.match(migration, /p_provider_status is null or p_provider_status not in \('succeeded','processing','failed'\)/i);
   assert.match(migration, /insert into private\.stripe_job_transfers\([\s\S]*?payment_intent_id, connected_account_id, environment/i);
   assert.match(migration, /transfer\.connected_account_id <> account\.id[\s\S]*?recipient_changed_requires_financial_review/i);
