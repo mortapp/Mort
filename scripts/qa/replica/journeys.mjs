@@ -107,7 +107,7 @@ async function submitEvidence(a, type) {
   const up = await a.client.storage.from('verification-evidence').upload(path, JPEG, { contentType: 'image/jpeg' });
   if (up.error) {
     const [diagnostics, policies] = await Promise.all([
-      db.query(String.raw`
+      db.query(`
         select
           (storage.foldername($2))[1] = $1::text as owner_folder_match,
           exists (
@@ -115,7 +115,23 @@ async function submitEvidence(a, type) {
             where control.is_primary and control.real_document_collection
               and control.verification_intake_approved and not control.maintenance_mode
           ) as intake_gate_open,
-          $2 ~ ('^' || $1::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|heic|webp|pdf)
+          split_part($2, '/', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$' as path_shape_match
+      `, [a.id, path]),
+      db.query(`
+        select policyname, permissive, roles, cmd, with_check
+        from pg_policies
+        where schemaname = 'storage' and tablename = 'objects'
+          and cmd in ('INSERT', 'ALL')
+      `),
+    ]);
+    return {
+      ok: false, step: 'upload', error: up.error.message, path,
+      diagnostics: { ...(diagnostics.rows[0] ?? {}), insertPolicies: policies.rows },
+    };
+  }
+  const r = await rpc(a.client, 'submit_my_verification_evidence_v1', { p_verification_type: type, p_evidence_path: path });
+  return { ok: okData(r), r, path };
+}
 
 async function caseFor(a, type) {
   const { rows } = await db.query(
