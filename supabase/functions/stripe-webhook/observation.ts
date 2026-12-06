@@ -129,11 +129,19 @@ export async function observe(
       const item = await stripe.transfers.retrieve(id);
       validate(item, id, environment);
       const metadata = item.metadata ?? {};
-      // MORT tip transfers are a separate ledger; do not misclassify them as unrelated money.
-      if (metadata.mort_tip_attempt_ref) {
-        throw new Error("tip_transfer_reconciliation_required");
+      const hasTipReference = Object.hasOwn(metadata, "mort_tip_attempt_ref");
+      const tip = metadata.mort_tip_attempt_ref;
+      if (
+        hasTipReference &&
+        (typeof tip !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip))
+      ) {
+        throw new Error("tip_transfer_reference_invalid");
       }
-      if (!metadata.mort_payment_ref && !metadata.mort_resolution_ref) {
+      if (hasTipReference && (metadata.mort_payment_ref || metadata.mort_resolution_ref)) {
+        throw new Error("transfer_ownership_metadata_ambiguous");
+      }
+      if (!hasTipReference && !metadata.mort_payment_ref && !metadata.mort_resolution_ref) {
         return ignored("transfer_not_owned_by_mort");
       }
       if (metadata.mort_environment !== environment) {
@@ -150,6 +158,7 @@ export async function observe(
       }
       return {
         ...base,
+        ...(hasTipReference ? { tip } : {}),
         amount: item.amount,
         currency: item.currency.toUpperCase(),
         destination: ref(item.destination),
