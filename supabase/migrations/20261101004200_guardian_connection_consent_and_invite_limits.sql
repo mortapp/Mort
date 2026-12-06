@@ -27,7 +27,7 @@ $guardian_consent_columns$;
 create table if not exists private.guardian_invite_accept_limits (
   user_id uuid not null references auth.users(id) on delete cascade,
   window_started_at timestamptz not null,
-  attempt_count integer not null default 0 check (attempt_count >= 0),
+  attempt_count integer not null check (attempt_count > 0),
   created_at timestamptz not null default now(),
   primary key (user_id, window_started_at)
 );
