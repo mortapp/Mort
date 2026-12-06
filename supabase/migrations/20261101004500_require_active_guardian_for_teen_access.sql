@@ -300,7 +300,7 @@ DROP POLICY IF EXISTS guardian_preferences_update_teen ON public.guardian_prefer
 CREATE POLICY guardian_preferences_update_teen ON public.guardian_preferences
 FOR UPDATE TO authenticated
 USING (
-  public.is_admin()
+  private.has_staff_role(ARRAY['admin'::public.mort_role])
   OR EXISTS (
     SELECT 1 FROM public.guardian_links AS link
     WHERE link.id = guardian_preferences.link_id
@@ -311,7 +311,7 @@ USING (
   )
 )
 WITH CHECK (
-  public.is_admin()
+  private.has_staff_role(ARRAY['admin'::public.mort_role])
   OR EXISTS (
     SELECT 1 FROM public.guardian_links AS link
     WHERE link.id = guardian_preferences.link_id
