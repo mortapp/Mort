@@ -26,6 +26,8 @@ AS $function$
 declare
   reporter uuid := auth.uid();
   report_id uuid;
+  v_reported_category text := lower(btrim(coalesce(p_category, '')));
+  v_category text;
   clean_details text := btrim(coalesce(p_details, ''));
   clean_location_type text := nullif(btrim(coalesce(p_location_type, '')), '');
   clean_desired_outcome text := nullif(btrim(coalesce(p_desired_outcome, '')), '');
@@ -47,15 +49,44 @@ begin
   if char_length(clean_details) < 10 or char_length(clean_details) > 4000 then
     return jsonb_build_object('ok', false, 'code', 'safety_report_details_invalid');
   end if;
-  if p_category is null or p_category not in (
-    'harassment', 'unsafe_meeting', 'scam', 'inappropriate_content',
-    'privacy', 'underage_concern', 'payment', 'other'
-  ) then
+  if v_reported_category = '' or v_reported_category not in ('harassment', 'sexual_harassment', 'sexual_conduct', 'stalking', 'threats', 'assault', 'attempted_assault', 'coercion', 'kidnapping_abduction_concern', 'inappropriate_touching', 'property_damage', 'theft', 'scam', 'nonpayment', 'underpayment', 'false_accusation', 'blackmail', 'discrimination', 'hate_speech', 'intoxication', 'weapons', 'unsafe_job_conditions', 'unexpected_people', 'unexpected_location', 'off_platform_pressure', 'personal_information_request', 'repeated_unwanted_contact', 'inappropriate_images', 'child_safety_concern', 'adult_safety_concern', 'identity_mismatch', 'impersonation', 'fake_document', 'account_sharing', 'payment_threat', 'doxxing', 'other_urgent_concern', 'unsafe_meeting', 'inappropriate_content', 'privacy', 'underage_concern', 'payment', 'other') then
     return jsonb_build_object('ok', false, 'code', 'safety_report_category_invalid');
   end if;
-  if p_severity is null or p_severity not in ('low', 'normal', 'high', 'critical') then
+  if p_severity is null or p_severity not in ('low', 'moderate', 'normal', 'high', 'critical') then
     return jsonb_build_object('ok', false, 'code', 'safety_report_severity_invalid');
   end if;
+
+  -- Keep the original reason for triage, while mapping it into one of the
+  -- existing eight production categories so the established table constraint
+  -- and staff queue remain compatible.
+  v_category := case
+    when v_reported_category in (
+      'harassment', 'sexual_harassment', 'stalking', 'threats', 'assault',
+      'attempted_assault', 'coercion', 'kidnapping_abduction_concern',
+      'inappropriate_touching', 'property_damage', 'theft', 'false_accusation',
+      'blackmail', 'discrimination', 'hate_speech', 'repeated_unwanted_contact'
+    ) then 'harassment'
+    when v_reported_category in ('sexual_conduct', 'inappropriate_images')
+      then 'inappropriate_content'
+    when v_reported_category in ('scam', 'identity_mismatch', 'impersonation', 'fake_document', 'account_sharing')
+      then 'scam'
+    when v_reported_category in ('nonpayment', 'underpayment', 'payment_threat')
+      then 'payment'
+    when v_reported_category in ('personal_information_request', 'doxxing')
+      then 'privacy'
+    when v_reported_category in (
+      'unsafe_job_conditions', 'unexpected_people', 'unexpected_location',
+      'weapons', 'intoxication', 'off_platform_pressure'
+    ) then 'unsafe_meeting'
+    when v_reported_category = 'child_safety_concern'
+      then 'underage_concern'
+    when v_reported_category in (
+      'unsafe_meeting', 'inappropriate_content', 'privacy',
+      'underage_concern', 'payment', 'other', 'other_urgent_concern'
+    ) then case when v_reported_category = 'other_urgent_concern' then 'other' else v_reported_category end
+    when v_reported_category = 'adult_safety_concern' then 'other'
+    else 'other'
+  end;
 
   -- p_severity is accepted for compatibility with existing clients, but a
   -- submitter cannot set moderation priority. New reports always start at
@@ -226,7 +257,8 @@ begin
       or v_existing.message_id is distinct from p_target_message_id
       or v_existing.target_review_id is distinct from p_target_review_id
       or v_existing.application_id is distinct from p_application_id
-      or v_existing.category is distinct from p_category
+      or v_existing.category is distinct from v_category
+      or v_existing.reported_category is distinct from v_reported_category
       -- Severity is assigned by staff, not the submitter; it is not part of the client replay payload.
       or v_existing.immediate_danger is distinct from coalesce(p_immediate_danger, false)
       or v_existing.description is distinct from clean_details
@@ -274,12 +306,12 @@ begin
 
   insert into public.safety_reports (
     reporter_id, reported_user_id, job_id, message_id, target_review_id,
-    application_id, category, description, status, severity, immediate_danger,
+    application_id, category, reported_category, description, status, severity, immediate_danger,
     occurred_at, location_type, desired_outcome, confidential_safety_feedback,
     client_request_id
   ) values (
     reporter, p_target_user_id, p_target_job_id, p_target_message_id,
-    p_target_review_id, p_application_id, p_category, clean_details, 'open',
+    p_target_review_id, p_application_id, v_category, v_reported_category, clean_details, 'open',
     'normal', coalesce(p_immediate_danger, false), p_occurred_at,
     clean_location_type, clean_desired_outcome,
     coalesce(p_confidential_safety_feedback, false), p_client_request_id
