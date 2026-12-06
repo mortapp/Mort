@@ -768,6 +768,15 @@ alter table private.stripe_tip_transfers
 alter table private.stripe_tip_transfers
   add constraint stripe_tip_transfers_status_check
   check (status in ('pending','created','paid','failed','partially_reversed','reversed'));
+update private.stripe_tip_transfers
+   set amount_reversed_cents = 0
+ where amount_reversed_cents is null;
+alter table private.stripe_tip_transfers
+  alter column amount_reversed_cents set default 0;
+alter table private.stripe_tip_transfers
+  alter column amount_reversed_cents set not null;
+alter table private.stripe_tip_transfers
+  drop constraint if exists stripe_tip_transfers_reversed_amount_check;
 alter table private.stripe_tip_transfers
   add constraint stripe_tip_transfers_reversed_amount_check
   check (amount_reversed_cents between 0 and amount_cents);
