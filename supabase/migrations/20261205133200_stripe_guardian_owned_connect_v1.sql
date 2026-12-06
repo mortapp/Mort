@@ -72,9 +72,23 @@ create table private.stripe_guardian_recipient_mappings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   revoked_at timestamptz,
-  unique (teen_user_id, environment),
+  unique (authorization_id),
   check ((status = 'revoked') = (revoked_at is not null))
 );
+
+-- Preserve each authorization's recipient snapshot. A later guardian must
+-- create a new mapping row; it must never rewrite the destination of an
+-- already-started financial operation.
+create unique index stripe_guardian_recipient_active_teen_environment
+  on private.stripe_guardian_recipient_mappings(teen_user_id, environment)
+  where status = 'active';
+create unique index stripe_guardian_recipient_active_guardian_environment
+  on private.stripe_guardian_recipient_mappings(guardian_user_id, environment)
+  where status = 'active';
+
+alter table private.stripe_payment_resolutions
+  add column if not exists guardian_recipient_mapping_id uuid
+  references private.stripe_guardian_recipient_mappings(id) on delete restrict;
 
 create index stripe_guardian_recipient_account_idx
   on private.stripe_guardian_recipient_mappings(connected_account_id, environment, status);
@@ -461,16 +475,23 @@ begin
   ) values (
     p_teen_user_id, p_guardian_user_id, account.id, auth_record.id, p_environment, 'active'
   )
-  on conflict (teen_user_id, environment) do update
-    set guardian_user_id = excluded.guardian_user_id,
-        connected_account_id = excluded.connected_account_id,
-        authorization_id = excluded.authorization_id,
-        status = 'active', revoked_at = null, updated_at = now()
-    where private.stripe_guardian_recipient_mappings.status = 'revoked'
-       or (private.stripe_guardian_recipient_mappings.guardian_user_id = excluded.guardian_user_id
-           and private.stripe_guardian_recipient_mappings.connected_account_id = excluded.connected_account_id)
+  on conflict (authorization_id) do nothing
   returning * into mapping;
-  if mapping.id is null then raise exception 'active_recipient_mapping_conflict'; end if;
+  if mapping.id is null then
+    select * into mapping
+      from private.stripe_guardian_recipient_mappings
+     where authorization_id = auth_record.id
+     for update;
+    if mapping.id is null
+       or mapping.teen_user_id <> p_teen_user_id
+       or mapping.guardian_user_id <> p_guardian_user_id
+       or mapping.connected_account_id <> account.id
+       or mapping.environment <> p_environment
+       or mapping.status <> 'active'
+       or mapping.revoked_at is not null then
+      raise exception 'active_recipient_mapping_conflict';
+    end if;
+  end if;
 
   insert into private.stripe_financial_audit_events(
     actor_id, environment, event_type, subject_type, subject_id, field_names
@@ -1390,6 +1411,7 @@ declare
   v_resolution private.stripe_payment_resolutions%rowtype;
   v_payment private.stripe_job_payment_intents%rowtype;
   v_account private.stripe_connected_accounts%rowtype;
+  v_mapping private.stripe_guardian_recipient_mappings%rowtype;
 begin
   perform private.require_stripe_service_role();
   if not private.has_stripe_financial_role(p_actor_id, array['payment_operations']) then raise exception 'payment_operations_role_required'; end if;
@@ -1410,7 +1432,38 @@ begin
   ) then raise exception 'resolution_changed_or_reopened'; end if;
   select * into v_payment from private.stripe_job_payment_intents where id = v_resolution.payment_intent_id for update;
   if v_payment.status not in ('funded', 'disputed', 'transfer_pending') then raise exception 'payment_state_blocks_resolution'; end if;
-  v_account := private.stripe_connected_account_for_teen(v_payment.teen_id, p_environment);
+
+  if v_resolution.status in ('financial_execution_started', 'provider_processing') then
+    -- A retry of an already-claimed operation must reuse its original
+    -- destination, even if the guardian has since revoked or changed.
+    if v_resolution.guardian_recipient_mapping_id is null then
+      raise exception 'historical_recipient_mapping_missing';
+    end if;
+    select * into v_mapping
+      from private.stripe_guardian_recipient_mappings
+     where id = v_resolution.guardian_recipient_mapping_id
+       and teen_user_id = v_payment.teen_id
+       and environment = p_environment;
+    if v_mapping.id is null then raise exception 'historical_recipient_mapping_missing'; end if;
+    select * into v_account
+      from private.stripe_connected_accounts
+     where id = v_mapping.connected_account_id
+       and user_id = v_mapping.guardian_user_id
+       and environment = p_environment;
+  else
+    v_account := private.stripe_connected_account_for_teen(v_payment.teen_id, p_environment);
+    if v_account.id is not null then
+      select * into v_mapping
+        from private.stripe_guardian_recipient_mappings
+       where teen_user_id = v_payment.teen_id
+         and environment = p_environment
+         and connected_account_id = v_account.id
+         and status = 'active'
+         and revoked_at is null;
+    end if;
+    if v_mapping.id is null then raise exception 'eligible_guardian_recipient_mapping_required'; end if;
+  end if;
+
   if v_account.id is not null and (
     v_account.onboarding_status <> 'complete' or not v_account.payouts_enabled
     or v_account.transfers_capability_status <> 'active'
@@ -1419,7 +1472,9 @@ begin
   if v_account.id is null then raise exception 'eligible_connected_account_required'; end if;
   update private.stripe_payment_resolutions set
     status = 'financial_execution_started', financial_operator_id = p_actor_id,
-    execution_request_id = p_request_id, updated_at = now()
+    execution_request_id = p_request_id,
+    guardian_recipient_mapping_id = coalesce(guardian_recipient_mapping_id, v_mapping.id),
+    updated_at = now()
   where id = v_resolution.id returning * into v_resolution;
   insert into private.stripe_financial_audit_events(actor_id, environment, event_type, subject_type, subject_id, safe_reason_code, field_names)
   values (p_actor_id, p_environment, 'resolution_execution_claimed', 'stripe_payment_resolution', v_resolution.id, 'server_resolution_loaded', array['financial_operator_id', 'execution_request_id']);
@@ -1456,6 +1511,7 @@ declare
   v_resolution private.stripe_payment_resolutions%rowtype;
   v_payment private.stripe_job_payment_intents%rowtype;
   v_account private.stripe_connected_accounts%rowtype;
+  v_mapping private.stripe_guardian_recipient_mappings%rowtype;
   v_status text;
 begin
   perform private.require_stripe_service_role();
@@ -1464,18 +1520,23 @@ begin
   if v_resolution.status = 'completed' then return jsonb_build_object('ok', true, 'replayed', true, 'status', v_resolution.status); end if;
   if v_resolution.status not in ('financial_execution_started', 'provider_processing') then raise exception 'resolution_execution_not_claimed'; end if;
   select * into v_payment from private.stripe_job_payment_intents where id = v_resolution.payment_intent_id for update;
-  -- Keep historical mapping lookup so a transfer already executed at Stripe
-  -- can still be reconciled if guardian authorization was revoked mid-flight.
-  select connected.* into v_account
-    from private.stripe_guardian_recipient_mappings mapping
-    join private.stripe_connected_accounts connected
-      on connected.id = mapping.connected_account_id
-     and connected.user_id = mapping.guardian_user_id
-     and connected.environment = mapping.environment
-   where mapping.teen_user_id = v_payment.teen_id
-     and mapping.environment = p_environment
-   order by mapping.created_at desc
-   limit 1;
+  -- Reconcile against the exact recipient captured when this operation was
+  -- claimed; never substitute a later guardian's mapping.
+  select * into v_mapping
+    from private.stripe_guardian_recipient_mappings
+   where id = v_resolution.guardian_recipient_mapping_id
+     and teen_user_id = v_payment.teen_id
+     and environment = p_environment;
+  if v_resolution.transfer_amount_cents > 0 and v_mapping.id is null then
+    raise exception 'historical_recipient_mapping_missing';
+  end if;
+  if v_mapping.id is not null then
+    select * into v_account
+      from private.stripe_connected_accounts
+     where id = v_mapping.connected_account_id
+       and user_id = v_mapping.guardian_user_id
+       and environment = p_environment;
+  end if;
   if v_resolution.transfer_amount_cents > 0 and p_provider_transfer_id !~ '^tr_[A-Za-z0-9]+$' then raise exception 'provider_transfer_reference_required'; end if;
   if v_resolution.refund_amount_cents > 0 and p_provider_refund_id !~ '^re_[A-Za-z0-9]+$' then raise exception 'provider_refund_reference_required'; end if;
   v_status := case p_provider_status when 'succeeded' then 'completed' when 'processing' then 'provider_processing' else 'failed' end;
