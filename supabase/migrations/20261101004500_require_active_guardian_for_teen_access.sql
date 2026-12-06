@@ -8,7 +8,7 @@
 drop function if exists public.accept_guardian_invite(text);
 
 CREATE FUNCTION public.accept_guardian_invite(p_invite_code text)
- RETURNS uuid
+ RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -18,58 +18,170 @@ declare
   guardian_profile public.profiles%rowtype;
   auth_email text;
   invite private.guardian_invite_codes%rowtype;
-  link public.guardian_links%rowtype;
+  link_row jsonb;
   code_hash text;
-  window_start timestamptz := date_trunc('minute', now());
+  window_start timestamptz := date_trunc('hour', now());
   attempts integer;
+  link_kind "char";
+  link_relation regclass;
+  guardian_column text;
+  teen_column text;
+  expected_pending_status text;
+  link_status text;
+  link_guardian_id uuid;
+  link_teen_id uuid;
+  active_link_exists boolean;
 begin
-  if guardian_id is null then raise exception 'authentication_required' using errcode = '42501'; end if;
+  if guardian_id is null then
+    return jsonb_build_object('ok', false, 'code', 'authentication_required');
+  end if;
+
+  -- Return normally on every rejected attempt so the rate-limit write commits.
   insert into private.guardian_invite_accept_limits(user_id, window_started_at, attempt_count)
   values (guardian_id, window_start, 1)
   on conflict (user_id, window_started_at) do update
   set attempt_count = private.guardian_invite_accept_limits.attempt_count + 1
   returning attempt_count into attempts;
-  if attempts > 10 then raise exception 'guardian_invite_accept_rate_limit_reached' using errcode = '42501'; end if;
 
-  select * into guardian_profile from public.profiles where id = guardian_id for update;
-  if not found or guardian_profile.role::text <> 'guardian'
-    or guardian_profile.account_status <> 'active'
-    or guardian_profile.date_of_birth is null
-    or extract(year from age(current_date, guardian_profile.date_of_birth)) < 18 then
-    raise exception 'adult_guardian_account_required' using errcode = '42501';
+  if attempts > 10 then
+    return jsonb_build_object(
+      'ok', false,
+      'code', 'guardian_invite_accept_rate_limit_reached',
+      'message', 'Too many attempts. Please wait a while before trying again.'
+    );
   end if;
-  select lower(u.email) into auth_email from auth.users u where u.id = guardian_id;
+
+  select * into guardian_profile
+  from public.profiles
+  where id = guardian_id
+  for update;
+
+  if not found
+     or guardian_profile.role::text <> 'guardian'
+     or guardian_profile.account_status <> 'active'
+     or guardian_profile.date_of_birth is null
+     or extract(year from age(current_date, guardian_profile.date_of_birth)) < 18 then
+    return jsonb_build_object('ok', false, 'code', 'adult_guardian_account_required');
+  end if;
+
+  select lower(u.email) into auth_email
+  from auth.users u
+  where u.id = guardian_id;
+
   if not exists (
     select 1 from auth.users u
     where u.id = guardian_id and u.email_confirmed_at is not null
   ) then
-    raise exception 'guardian_email_confirmation_required' using errcode = '42501';
+    return jsonb_build_object('ok', false, 'code', 'guardian_email_confirmation_required');
   end if;
+
   if p_invite_code is null or p_invite_code !~* '^[a-f0-9]{64}$' then
-    raise exception 'guardian_invite_invalid_or_expired' using errcode = '22023';
+    return jsonb_build_object('ok', false, 'code', 'guardian_invite_invalid_or_expired');
   end if;
-  code_hash := encode(extensions.digest(convert_to(lower(p_invite_code), 'utf8'), 'sha256'), 'hex');
-  select * into invite from private.guardian_invite_codes
-  where code_sha256 = code_hash and consumed_at is null and expires_at > now()
+
+  code_hash := encode(
+    extensions.digest(convert_to(lower(btrim(p_invite_code)), 'utf8'), 'sha256'),
+    'hex'
+  );
+
+  select * into invite
+  from private.guardian_invite_codes
+  where code_sha256 = code_hash
+    and consumed_at is null
+    and expires_at > now()
   for update;
-  if not found or (invite.invited_email is not null and invite.invited_email <> coalesce(auth_email, '')) then
-    raise exception 'guardian_invite_invalid_or_expired' using errcode = '22023';
+
+  if not found
+     or (invite.invited_email is not null and invite.invited_email <> coalesce(auth_email, '')) then
+    return jsonb_build_object('ok', false, 'code', 'guardian_invite_invalid_or_expired');
   end if;
-  select * into link from public.guardian_links where id = invite.guardian_link_id for update;
-  if not found or link.status <> 'pending' or link.guardian_user_id is not null
-    or link.teen_user_id = guardian_id then
-    raise exception 'guardian_invite_invalid_or_expired' using errcode = '22023';
+
+  select relkind into link_kind
+  from pg_class
+  where oid = to_regclass('public.guardian_links');
+
+  if link_kind in ('r', 'p') then
+    link_relation := 'public.guardian_links'::regclass;
+    guardian_column := 'guardian_user_id';
+    teen_column := 'teen_user_id';
+    expected_pending_status := 'pending';
+  elsif link_kind = 'v'
+        and to_regclass('public.guardian_connections') is not null then
+    link_relation := 'public.guardian_connections'::regclass;
+    guardian_column := 'guardian_id';
+    teen_column := 'teen_id';
+    expected_pending_status := 'invited';
+  else
+    return jsonb_build_object('ok', false, 'code', 'guardian_link_schema_unavailable');
   end if;
-  if exists (select 1 from public.guardian_links active
-    where active.teen_user_id = link.teen_user_id and active.status = 'active') then
-    raise exception 'guardian_link_already_exists' using errcode = '23505';
+
+  execute format(
+    'select to_jsonb(link_row) from %s link_row where id = $1 for update',
+    link_relation
+  )
+  into link_row
+  using invite.guardian_link_id;
+
+  if link_row is null then
+    return jsonb_build_object('ok', false, 'code', 'guardian_invite_invalid_or_expired');
   end if;
-  update public.guardian_links
-  set guardian_user_id = guardian_id, status = 'active', guardian_consent_at = now(), updated_at = now()
-  where id = link.id;
-  update private.guardian_invite_codes set consumed_at = now() where id = invite.id;
-  update public.profiles set guardian_setup_status = 'linked', updated_at = now() where id = link.teen_user_id;
-  return link.id;
+
+  link_status := link_row->>'status';
+  link_guardian_id := coalesce(
+    nullif(link_row->>'guardian_user_id', ''),
+    nullif(link_row->>'guardian_id', '')
+  )::uuid;
+  link_teen_id := coalesce(
+    nullif(link_row->>'teen_user_id', ''),
+    nullif(link_row->>'teen_id', '')
+  )::uuid;
+
+  if link_status <> expected_pending_status
+     or link_guardian_id is not null
+     or link_teen_id is null
+     or link_teen_id = guardian_id
+     or nullif(link_row->>'teen_consent_at', '') is null then
+    return jsonb_build_object('ok', false, 'code', 'guardian_invite_invalid_or_expired');
+  end if;
+
+  execute format(
+    'select exists (select 1 from %s active_link where %I = $1 and status = $2)',
+    link_relation,
+    teen_column
+  )
+  into active_link_exists
+  using link_teen_id, 'active';
+
+  if active_link_exists then
+    return jsonb_build_object('ok', false, 'code', 'guardian_link_already_exists');
+  end if;
+
+  if link_kind = 'v' then
+    update public.guardian_connections
+    set guardian_id = guardian_id,
+        status = 'active',
+        guardian_consent_at = now(),
+        accepted_at = now(),
+        updated_at = now()
+    where id = invite.guardian_link_id;
+  else
+    execute format(
+      'update %s set %I = $1, status = $2, guardian_consent_at = now(), updated_at = now() where id = $3',
+      link_relation,
+      guardian_column
+    )
+    using guardian_id, 'active', invite.guardian_link_id;
+  end if;
+
+  update private.guardian_invite_codes
+  set consumed_at = now()
+  where id = invite.id;
+
+  update public.profiles
+  set guardian_setup_status = 'linked', updated_at = now()
+  where id = link_teen_id;
+
+  return jsonb_build_object('ok', true, 'link_id', invite.guardian_link_id);
 end;
 $function$
 ;
