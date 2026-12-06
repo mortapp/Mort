@@ -28,6 +28,7 @@ declare
   report_id uuid;
   v_reported_category text := lower(btrim(coalesce(p_category, '')));
   v_category text;
+  v_server_severity text := 'normal';
   clean_details text := btrim(coalesce(p_details, ''));
   clean_location_type text := nullif(btrim(coalesce(p_location_type, '')), '');
   clean_desired_outcome text := nullif(btrim(coalesce(p_desired_outcome, '')), '');
@@ -88,9 +89,22 @@ begin
     else 'other'
   end;
 
+  -- Determine initial triage priority from server-observed danger signals,
+  -- never from the caller-supplied p_severity value.
+  if coalesce(p_immediate_danger, false) then
+    v_server_severity := 'critical';
+  elsif v_reported_category in (
+    'kidnapping_abduction_concern', 'assault', 'attempted_assault',
+    'sexual_harassment', 'sexual_conduct', 'inappropriate_touching',
+    'inappropriate_images', 'child_safety_concern', 'weapons', 'threats',
+    'stalking', 'coercion', 'blackmail', 'doxxing'
+  ) then
+    v_server_severity := 'high';
+  end if;
+
   -- p_severity is accepted for compatibility with existing clients, but a
-  -- submitter cannot set moderation priority. New reports always start at
-  -- normal; authorized staff update severity through the review RPC.
+  -- submitter cannot set moderation priority; priority is server-derived
+  -- above and can later be changed only by authorized staff.
 
   -- Private artifacts can only be reported by someone who participated in them.
   if p_target_message_id is not null and not exists (
@@ -312,7 +326,7 @@ begin
   ) values (
     reporter, p_target_user_id, p_target_job_id, p_target_message_id,
     p_target_review_id, p_application_id, v_category, v_reported_category, clean_details, 'open',
-    'normal', coalesce(p_immediate_danger, false), p_occurred_at,
+    v_server_severity, coalesce(p_immediate_danger, false), p_occurred_at,
     clean_location_type, clean_desired_outcome,
     coalesce(p_confidential_safety_feedback, false), p_client_request_id
   ) returning id into report_id;
