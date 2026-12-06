@@ -57,6 +57,10 @@ begin
     return jsonb_build_object('ok', false, 'code', 'safety_report_severity_invalid');
   end if;
 
+  -- p_severity is accepted for compatibility with existing clients, but a
+  -- submitter cannot set moderation priority. New reports always start at
+  -- normal; authorized staff update severity through the review RPC.
+
   -- Private artifacts can only be reported by someone who participated in them.
   if p_target_message_id is not null and not exists (
     select 1
@@ -223,7 +227,7 @@ begin
       or v_existing.target_review_id is distinct from p_target_review_id
       or v_existing.application_id is distinct from p_application_id
       or v_existing.category is distinct from p_category
-      or v_existing.severity is distinct from p_severity
+      -- Severity is assigned by staff, not the submitter; it is not part of the client replay payload.
       or v_existing.immediate_danger is distinct from coalesce(p_immediate_danger, false)
       or v_existing.description is distinct from clean_details
       or v_existing.occurred_at is distinct from p_occurred_at
@@ -276,7 +280,7 @@ begin
   ) values (
     reporter, p_target_user_id, p_target_job_id, p_target_message_id,
     p_target_review_id, p_application_id, p_category, clean_details, 'open',
-    p_severity, coalesce(p_immediate_danger, false), p_occurred_at,
+    'normal', coalesce(p_immediate_danger, false), p_occurred_at,
     clean_location_type, clean_desired_outcome,
     coalesce(p_confidential_safety_feedback, false), p_client_request_id
   ) returning id into report_id;
