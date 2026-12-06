@@ -14,6 +14,10 @@ const helper = fs.readFileSync(path.join(baseline, helperFile), 'utf8');
 const guardian = fs.readFileSync(path.join(baseline, guardianFile), 'utf8');
 const probes = fs.readFileSync(path.join(baseline, probesFile), 'utf8');
 const staff = fs.readFileSync(path.join(baseline, staffFile), 'utf8');
+const verificationEvidence = fs.readFileSync(
+  path.join(baseline, '20261204020000_harden_verification_evidence_account_eligibility.sql'),
+  'utf8',
+);
 const applied = fs.readFileSync(path.join(baseline, 'APPLIED_PRODUCTION_MIGRATIONS.txt'), 'utf8');
 const pending = fs.readFileSync(path.join(baseline, 'PENDING_PRODUCTION_APPROVAL.txt'), 'utf8');
 const guardianPolicy = fs.readFileSync(path.join(root, 'docs/architecture/GUARDIAN_MODE_REQUIRED_DECISION_2026-12-03.md'), 'utf8');
@@ -199,4 +203,18 @@ test('Guardian invite RPC returns structured JSONB so failed-attempt rate limits
     guardianAccess,
     /grant execute on function public\.accept_guardian_invite\(text\) to authenticated, service_role/i,
   );
+});
+
+
+test('Verification evidence intake admits only age-eligible teen, adult, and guardian roles', () => {
+  const start = verificationEvidence.indexOf('create or replace function private.can_collect_my_verification_evidence()');
+  const end = verificationEvidence.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start, 'verification evidence eligibility helper must exist');
+  const fn = verificationEvidence.slice(start, end);
+  assert.match(fn, /profile\.role::text = 'teen'/);
+  assert.match(fn, /profile\.role::text in \('adult', 'guardian'\)/);
+  assert.match(fn, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 18/);
+  assert.match(fn, /account\.email_confirmed_at is not null/);
+  assert.match(fn, /control\.verification_intake_approved/);
+  assert.doesNotMatch(fn, /profile\.role::text in \('teen', 'adult'\)/);
 });
