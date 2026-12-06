@@ -17,7 +17,7 @@ mkdir -p "$OUT"
 
 cd "$PROJ"
 supabase stop --no-backup >/dev/null 2>&1 || true
-supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta >"$OUT/start.log" 2>&1
+supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta,inbucket >"$OUT/start.log" 2>&1
 supabase status -o env 2>/dev/null | sed 's/^/export /' >"$OUT/replica.env"
 # shellcheck disable=SC1091
 . "$OUT/replica.env"
