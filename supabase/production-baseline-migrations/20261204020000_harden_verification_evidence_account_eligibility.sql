@@ -17,7 +17,7 @@ as $function$
     join auth.users account on account.id = profile.id
     join public.mort_release_control control on control.is_primary
     where profile.id = (select auth.uid())
-      and profile.account_status in ('pending', 'active')
+      and profile.account_status::text in ('pending', 'active')
       and profile.date_of_birth is not null
       and (
         (
