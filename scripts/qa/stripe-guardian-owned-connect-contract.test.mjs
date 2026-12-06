@@ -109,7 +109,7 @@ test('onboarding and account status are guardian-authenticated and teen-scoped',
 
 test('all server transfer preparations resolve through an active guardian recipient mapping', () => {
   assert.match(migration, /private\.stripe_connected_account_for_teen/i);
-  assert.match(migration, /authorization\.status = 'active'/i);
+  assert.match(migration, /payment_auth\.status = 'active'/i);
   assert.match(migration, /link\.status = 'active'/i);
   assert.match(migration, /public\.stripe_server_prepare_transfer/i);
   assert.match(migration, /account := private\.stripe_connected_account_for_teen\(contract\.teen_id, p_environment\)/i);
