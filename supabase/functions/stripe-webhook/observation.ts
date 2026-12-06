@@ -22,6 +22,9 @@ export const webhookRoutes = {
   connect: {
     "account.updated": "account",
     "account.deleted": "account",
+    "account.external_account.created": "account",
+    "account.external_account.updated": "account",
+    "account.external_account.deleted": "account",
     "payout.created": "payout",
     "payout.updated": "payout",
     "payout.paid": "payout",
@@ -55,7 +58,9 @@ type Provider = Pick<
 export function targetFor(event: Stripe.Event, source: Source) {
   const routes: Readonly<Record<string, Kind>> = webhookRoutes[source];
   const kind = Object.hasOwn(routes, event.type) ? routes[event.type] : null;
-  const id = ref(event.data?.object);
+  const objectId = ref(event.data?.object);
+  const isExternalAccountEvent = event.type.startsWith("account.external_account.");
+  const id = isExternalAccountEvent ? event.account ?? null : objectId;
   const prefix = kind && ({
     payment: "pi",
     dispute: "dp",
@@ -66,7 +71,71 @@ export function targetFor(event: Stripe.Event, source: Source) {
     payout: "po",
   } as const)[kind];
   if (
-    !kind || !id || !prefix || !new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(id)
+    !kind || !id || !prefix || !new RegExp(`^${prefix}_[A-Za-z0-9]+import type Stripe from "npm:stripe@23.2.0";
+
+export const webhookRoutes = {
+  platform: {
+    "payment_intent.succeeded": "payment",
+    "payment_intent.processing": "payment",
+    "payment_intent.requires_action": "payment",
+    "payment_intent.payment_failed": "payment",
+    "payment_intent.canceled": "payment",
+    "charge.dispute.created": "dispute",
+    "charge.dispute.updated": "dispute",
+    "charge.dispute.closed": "dispute",
+    "transfer.created": "transfer",
+    "transfer.updated": "transfer",
+    "transfer.reversed": "transfer",
+    "transfer.canceled": "transfer",
+    "refund.created": "refund",
+    "refund.updated": "refund",
+    "refund.failed": "refund",
+    "charge.refunded": "charge",
+  },
+  connect: {
+    "account.updated": "account",
+    "account.deleted": "account",
+    "account.external_account.created": "account",
+    "account.external_account.updated": "account",
+    "account.external_account.deleted": "account",
+    "payout.created": "payout",
+    "payout.updated": "payout",
+    "payout.paid": "payout",
+    "payout.failed": "payout",
+    "payout.canceled": "payout",
+  },
+} as const;
+
+export type Source = keyof typeof webhookRoutes;
+type Kind =
+  | "payment"
+  | "dispute"
+  | "transfer"
+  | "refund"
+  | "charge"
+  | "account"
+  | "payout";
+type Environment = "live" | "test";
+type Observation = Record<string, string | number | null | boolean>;
+type Provider = Pick<
+  Stripe,
+  | "paymentIntents"
+  | "charges"
+  | "disputes"
+  | "transfers"
+  | "refunds"
+  | "payouts"
+  | "accounts"
+>;
+
+export function targetFor(event: Stripe.Event, source: Source) {
+  const routes: Readonly<Record<string, Kind>> = webhookRoutes[source];
+  const kind = Object.hasOwn(routes, event.type) ? routes[event.type] : null;
+).test(id)
+  ) return null;
+  if (
+    isExternalAccountEvent &&
+    (!objectId || !/^(ba|card)_[A-Za-z0-9]+$/.test(objectId))
   ) return null;
   if (
     source === "connect" &&
@@ -78,6 +147,7 @@ export function targetFor(event: Stripe.Event, source: Source) {
     kind,
     id,
     account: event.account ?? null,
+    ...(isExternalAccountEvent ? { externalAccountId: objectId } : {}),
     key: `${kind}:${event.account ?? "platform"}:${id}`,
   };
 }
@@ -295,6 +365,12 @@ export async function observe(
     case "account": {
       const item = await stripe.accounts.retrieve(id);
       if (item.id !== id) throw new Error("stripe_account_reference_mismatch");
+      const externalAccountChange = eventType.startsWith(
+        "account.external_account.",
+      );
+      if (externalAccountChange && !target.externalAccountId) {
+        throw new Error("stripe_external_account_reference_missing");
+      }
       // A deleted Connect account must revoke recipient readiness. It is
       // normalized to the existing disconnected/restricted states supported
       // by the database contract, so no new database enum or live migration
@@ -354,6 +430,12 @@ export async function observe(
         disabled: item.requirements?.disabled_reason ?? null,
         country: item.country?.toUpperCase() ?? null,
         currency: item.default_currency?.toUpperCase() ?? null,
+        ...(externalAccountChange
+          ? {
+            payout_destination_change: true,
+            external_account_id: target.externalAccountId!,
+          }
+          : {}),
       };
     }  }
 }
