@@ -22,7 +22,7 @@ as $function$
       and to_jsonb(gl)->>'status' = 'active'
       and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
       and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
-      and gp.role = 'guardian'::public.mort_role
+      and gp.role::text = 'guardian'
       and gp.account_status = 'active'
       and gp.date_of_birth is not null
       and extract(year from age(current_date, gp.date_of_birth)) >= 18
