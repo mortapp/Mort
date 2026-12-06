@@ -163,9 +163,9 @@ USING (
     WHERE link.id = guardian_preferences.link_id
       AND link.status = 'active'
       AND (
-        link.teen_user_id = (SELECT auth.uid())
+        coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = (SELECT auth.uid())
         OR (
-          link.guardian_user_id = (SELECT auth.uid())
+          coalesce(nullif(to_jsonb(link)->>'guardian_user_id', ''), nullif(to_jsonb(link)->>'guardian_id', ''))::uuid = (SELECT auth.uid())
           AND EXISTS (
             SELECT 1 FROM public.profiles AS guardian_profile
             WHERE guardian_profile.id = (SELECT auth.uid())
@@ -189,8 +189,8 @@ USING (
       SELECT 1
       FROM public.guardian_links AS link
       LEFT JOIN public.guardian_preferences AS preferences ON preferences.link_id = link.id
-      WHERE link.teen_user_id = safety_pings.teen_id
-        AND link.guardian_user_id = (SELECT auth.uid())
+      WHERE coalesce(nullif(to_jsonb(link)->>'teen_user_id', ''), nullif(to_jsonb(link)->>'teen_id', ''))::uuid = safety_pings.teen_id
+        AND coalesce(nullif(to_jsonb(link)->>'guardian_user_id', ''), nullif(to_jsonb(link)->>'guardian_id', ''))::uuid = (SELECT auth.uid())
         AND link.status = 'active'
         AND coalesce(preferences.safety_ping_alerts, true)
         AND EXISTS (
