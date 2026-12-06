@@ -28,7 +28,7 @@ subprojects {
         // finalizeDsl runs after each Flutter plugin's build script has set its
         // defaults, but before AGP finalizes the Android DSL. afterEvaluate is
         // too late and AGP rejects changes to compileSdk at that stage.
-        extensions.configure<com.android.build.api.variant.AndroidComponentsExtension<*, *, *>>("androidComponents") {
+        extensions.configure<com.android.build.api.variant.AndroidComponentsExtension<com.android.build.api.dsl.LibraryExtension, *, *>>("androidComponents") {
             finalizeDsl { libraryExtension ->
                 libraryExtension.compileSdk = 37
             }
