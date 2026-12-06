@@ -220,4 +220,14 @@ test('post-work tip disputes and refunds are persisted independently and block u
   assert.match(webhookObservation, /tip_dispute_reference_invalid/);
   assert.match(webhookObservation, /tip_refund_reference_invalid/);
   assert.doesNotMatch(webhookObservation, /tip_dispute_reconciliation_required|tip_refund_reconciliation_required/);
+  assert.match(finish, /if p_observation->>'tip' is not null then[\\s\\S]*?select \\* into v_tip_transfer from private\\.stripe_tip_transfers/i);
+  assert.match(finish, /stripe_tip_transfer_reference_mismatch/i);
+  assert.match(finish, /stripe_tip_transfer_value_or_recipient_mismatch/i);
+  assert.match(finish, /v_reversed not between coalesce\\(v_tip_transfer\\.amount_reversed_cents, 0\\) and v_tip_transfer\\.amount_cents/i);
+  assert.match(migration, /add column if not exists amount_reversed_cents integer not null default 0/i);
+  assert.match(migration, /'partially_reversed'/i);
+  assert.match(webhookObservation, /hasTipReference/);
+  assert.match(webhookObservation, /tip_transfer_reference_invalid/);
+  assert.doesNotMatch(webhookObservation, /tip_transfer_reconciliation_required/);
+
 });
