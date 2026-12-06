@@ -87,7 +87,7 @@ async function enableSyntheticEvidenceApprovalForLocalTests(actor) {
 
   const enabled = await db.query(
     `update public.mort_release_control
-       set verification_intake_approved = true, updated_at = now()
+       set verification_intake_approved = true
      where is_primary
        and real_document_collection
        and not maintenance_mode
