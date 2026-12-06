@@ -28,6 +28,13 @@ The notification migration adds the message-recipient notification trigger, the 
 
 - `20261114160600_harden_additional_message_safety_patterns.sql` — corrects regex boundary handling for PII requests, payment pressure, and harassment.
 
+## Message scanner Unicode isolate hardening — 2026-12-06 (PENDING)
+
+- `20261206110000_harden_message_safety_unicode_isolates.sql` extends the existing production message scanner normalization to remove bidirectional isolate controls, soft hyphens, combining grapheme joiners, and related format controls.
+- Adds a compact-form fallback for sensitive-information requests, payment pressure, and harassment so punctuation or remaining non-ASCII controls inserted inside a trigger phrase cannot defeat the phrase rule.
+- Regression coverage extends `message_safety_normalization.test.sql` from 10 to 15 pgTAP assertions, including a bidirectional-isolate insertion inside “send me your home address”.
+- This migration is staged in `PENDING_PRODUCTION_APPROVAL.txt` for disposable production-baseline replica QA only. It has **not** been applied to production; deployment requires the separate review and approval already required by this repository.
+
 ## Chat attachment authorization and private-table deny-all — 2026-11-14 (relocated 2026-11-14)
 
 - `20261114170000_chat_attachment_authorization.sql`
