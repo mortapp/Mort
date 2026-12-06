@@ -93,7 +93,7 @@ begin
           invite_expires_at, last_sent_at, teen_consent_at
         ) values (
           v_teen_id, 'invited',
-          upper(substr(encode(extensions.gen_random_bytes(16), 'hex'), 1, 24)),
+          upper(substr(encode(extensions.gen_random_bytes(16), 'hex'), 1, 8)),
           v_code_hash, v_email, v_expires_at, now(), now()
         ) returning id into v_link_id;
         insert into private.guardian_invite_codes (
