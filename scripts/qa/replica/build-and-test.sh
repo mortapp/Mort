@@ -13,7 +13,14 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 REC="$ROOT/supabase/production-baseline-recovery"
 PROJ="$ROOT/supabase/production-replica"
 OUT="${REPLICA_OUT:-$ROOT/.replica-out}"
+UNRESOLVED_FILE="$ROOT/supabase/production-baseline-migrations/UNRESOLVED_PRODUCTION_MIGRATIONS.txt"
 mkdir -p "$OUT"
+if [ -f "$UNRESOLVED_FILE" ]; then
+  cp "$UNRESOLVED_FILE" "$OUT/unresolved-production-migrations.txt"
+  if grep -Eq '^[[:space:]]*[^#[:space:]]' "$UNRESOLVED_FILE"; then
+    echo "WARNING: production migration source manifest is incomplete; replica results cannot certify full production parity."
+  fi
+fi
 
 cd "$PROJ"
 supabase stop --no-backup >/dev/null 2>&1 || true
@@ -96,4 +103,10 @@ const j=require(process.argv[1]), a=require(process.argv[2]);
 const f=[...j,...a].filter(r=>!r.pass);
 console.log(`journeys ${j.length-j.filter(r=>!r.pass).length}/${j.length}, authz ${a.length-a.filter(r=>!r.pass).length}/${a.length}`);
 process.exit(f.length?1:0);' "$OUT/journeys.json" "$OUT/authz.json"
-[ "$J" = 0 ] && [ "$A" = 0 ] && [ "$P" = 0 ]
+if [ "$J" != 0 ] || [ "$A" != 0 ] || [ "$P" != 0 ]; then
+  exit 1
+fi
+if [ -f "$OUT/unresolved-production-migrations.txt" ] && grep -Eq '^[[:space:]]*[^#[:space:]]' "$OUT/unresolved-production-migrations.txt"; then
+  echo "Replica functional tests passed on a partial replay, but acceptance is blocked by unresolved production migration sources."
+  exit 1
+fi
