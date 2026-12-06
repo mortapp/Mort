@@ -81,7 +81,8 @@ test('forward eligibility hardening uses a narrow definer helper for private aut
     eligibilityGeneric,
     /create or replace function private\.can_collect_my_verification_evidence\(\)[\s\S]*?security definer\s+set search_path = ''/i,
   );
-  assert.match(eligibilityGeneric, /profile\.role::text in \('teen', 'adult'\)/i);
+  assert.match(eligibilityGeneric, /profile\.role::text = 'teen'/i);
+  assert.match(eligibilityGeneric, /profile\.role::text in \('adult', 'guardian'\)/i);
   assert.match(eligibilityGeneric, /profile\.account_status in \('pending', 'active'\)/i);
   assert.match(eligibilityGeneric, /profile\.date_of_birth is not null/i);
   assert.match(eligibilityGeneric, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 13/i);
