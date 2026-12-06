@@ -716,9 +716,15 @@ begin
   select * into transfer from private.stripe_tip_transfers
    where tip_attempt_id = tip.id for update;
   if transfer.id is not null then
+    if transfer.connected_account_id <> account.id then
+      raise exception 'recipient_changed_requires_financial_review';
+    end if;
     return jsonb_build_object('ok', true, 'existing', true,
       'tip_transfer_id', transfer.id, 'provider_transfer_id', transfer.provider_transfer_id,
-      'status', transfer.status);
+      'status', transfer.status, 'amount_cents', transfer.amount_cents,
+      'currency_code', transfer.currency_code,
+      'provider_connected_account_id', account.provider_account_id,
+      'provider_source_charge_id', null, 'idempotency_key', transfer.idempotency_key);
   end if;
   insert into private.stripe_tip_transfers(
     tip_attempt_id, connected_account_id, environment, amount_cents,
