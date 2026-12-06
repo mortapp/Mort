@@ -1,7 +1,7 @@
 -- Strengthen verification evidence authorization for future approved intake.
 -- The false-by-default approval migration is already applied. This migration
 -- keeps intake closed until approval and requires an eligible, confirmed
--- teen/adult account for both Storage writes and evidence-bearing case inserts.
+-- age-eligible teen/adult/guardian account for Storage writes and evidence-bearing case inserts.
 begin;
 
 create or replace function private.can_collect_my_verification_evidence()
