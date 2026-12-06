@@ -29,7 +29,7 @@ test('guardian-owned Connect migration has one authoritative definition per func
   assert.equal((migration.match(/create table private\.stripe_guardian_recipient_mappings/gi) ?? []).length, 1);
   assert.match(migration, /teen_consent_text_sha256, status, teen_requested_at/i);
   assert.match(migration, /guardian_consent_text_sha256 = encode\(extensions\.digest/i);
-  assert.doesNotMatch(migration, /consent_text_sha256, status, teen_requested_at/i);
+  assert.doesNotMatch(migration, /^\s*consent_text_sha256\s+text\b/im, 'legacy unqualified consent hash column must not be present');
   assert.doesNotMatch(migration, /,\s*\)\s*;/m, 'SQL statements must not contain trailing commas');
 });
 
