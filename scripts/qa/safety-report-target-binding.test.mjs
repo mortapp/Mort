@@ -85,6 +85,6 @@ test('clean replay creates the production-compatible safety_reports base table b
 test('report reads are restricted to the reporter or active admin/moderator', () => {
   assert.match(readPolicy, /create policy reports_select_reporter_or_staff/i);
   assert.match(readPolicy, /reporter_id = \(select auth\.uid\(\)\)/i);
-  assert.match(readPolicy, /private\.has_staff_role\([\\s\\S]*?'admin'::public\.mort_role[\\s\\S]*?'moderator'::public\.mort_role/i);
+  assert.match(readPolicy, /private\.has_staff_role\([\s\S]*?'admin'::public\.mort_role[\s\S]*?'moderator'::public\.mort_role/i);
   assert.doesNotMatch(readPolicy, /for insert|for update|for delete/i);
 });
