@@ -106,6 +106,7 @@ async function submitEvidence(a, type) {
   const path = `${a.id}/${randomUUID()}.jpg`;
   const up = await a.client.storage.from('verification-evidence').upload(path, JPEG, { contentType: 'image/jpeg' });
   if (up.error) {
+    const session = await a.client.auth.getUser();
     const [diagnostics, policies] = await Promise.all([
       db.query(`
         select
@@ -126,7 +127,13 @@ async function submitEvidence(a, type) {
     ]);
     return {
       ok: false, step: 'upload', error: up.error.message, path,
-      diagnostics: { ...(diagnostics.rows[0] ?? {}), insertPolicies: policies.rows },
+      diagnostics: {
+        actorId: a.id,
+        sessionUserId: session.data.user?.id ?? null,
+        sessionError: session.error?.message ?? null,
+        ...(diagnostics.rows[0] ?? {}),
+        insertPolicies: policies.rows,
+      },
     };
   }
   const r = await rpc(a.client, 'submit_my_verification_evidence_v1', { p_verification_type: type, p_evidence_path: path });
