@@ -123,3 +123,10 @@ The password guard source and client contract are included for review. The follo
 - `20261121200100_server_enforced_password_attestation.sql`
 
 Rollback source is retained under `supabase/production-baseline-recovery/20261121200100_password_guard.rollback.sql`. This does not mean the production password guard is deployed or that Supabase-native leaked-password protection is enabled. The exact production baseline is still incomplete; no production apply is authorized by this PR.
+
+## Safety-report reason preservation — 2026-12-06 (PENDING)
+
+- The existing production `safety_reports.category` constraint intentionally remains the eight-value moderation grouping. The app's canonical `safety_report_category` enum contains more specific reasons (for example threats, stalking, child safety, PII requests, impersonation, and weapons).
+- `20261206120000_add_safety_report_reported_category.sql` adds a separately constrained `reported_category` field so the server can map into the compatible broad category while preserving the exact reason submitted by the user.
+- This additive migration is staged in `PENDING_PRODUCTION_APPROVAL.txt`; it has not been applied to production. Generic clean replay adds the same field before the server-only submit RPC.
+
