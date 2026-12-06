@@ -43,27 +43,25 @@ if ! diff -u "$ROOT/scripts/qa/replica/production-fingerprint-2026-11-16.txt" "$
 fi
 echo "parity: identical"
 
-echo "== production migrations already applied after the 2026-11-16 baseline"
-while read -r m; do
-  case "$m" in ""|'#'*) continue ;; esac
-  echo "== applied production-baseline migration: $m"
-  psqlf "$ROOT/supabase/production-baseline-migrations/$m"
-done <"$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt"
+echo "== replay production-applied and pending migrations in version order"
+{
+  cat "$ROOT/supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt"
+  if [ "${PRE_FIX:-0}" != "1" ]; then
+    cat "$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
+  fi
+} | sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' | sort -u >"$OUT/replay-migrations.txt"
 
-if [ "${PRE_FIX:-0}" != "1" ]; then
-  while read -r m; do
-    case "$m" in ""|'#'*) continue ;; esac
-    echo "== pending production migration: $m"
-    MIGRATION="$ROOT/supabase/production-baseline-migrations/$m"
-    if [ ! -f "$MIGRATION" ]; then
-      MIGRATION="$ROOT/supabase/migrations/$m"
-    fi
-    if [ ! -f "$MIGRATION" ]; then
-      echo "Missing pending migration source: $m"; exit 1
-    fi
-    psqlf "$MIGRATION"
-  done <"$ROOT/supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt"
-fi
+while read -r m; do
+  echo "== replay migration: $m"
+  MIGRATION="$ROOT/supabase/production-baseline-migrations/$m"
+  if [ ! -f "$MIGRATION" ]; then
+    MIGRATION="$ROOT/supabase/migrations/$m"
+  fi
+  if [ ! -f "$MIGRATION" ]; then
+    echo "Missing migration source: $m"; exit 1
+  fi
+  psqlf "$MIGRATION"
+done <"$OUT/replay-migrations.txt"
 
 GUARD_PID=""
 cleanup() { [ -n "$GUARD_PID" ] && kill "$GUARD_PID" 2>/dev/null || true; }
