@@ -31,6 +31,8 @@ declare
   clean_desired_outcome text := nullif(btrim(coalesce(p_desired_outcome, '')), '');
   v_existing public.safety_reports%rowtype;
   v_count integer;
+  v_context_job_id uuid;
+  v_related_job_id uuid;
 begin
   if reporter is null then
     return jsonb_build_object('ok', false, 'code', 'authentication_required');
@@ -131,8 +133,76 @@ begin
           )
         )
       )
+      -- If the report names a person as well as a job, the person must be the
+      -- poster, the reporter's applicant counterpart, or a participant in the
+      -- same job conversation. A public job ID must not be a vehicle for
+      -- attaching an unrelated user's UUID to a report.
+      and (
+        p_target_user_id is null
+        or job.poster_id = p_target_user_id
+        or (
+          job.poster_id = reporter
+          and exists (
+            select 1 from public.job_applications application
+            where application.job_id = job.id
+              and application.applicant_id = p_target_user_id
+          )
+        )
+        or exists (
+          select 1
+          from public.conversations conversation
+          join public.conversation_members reporter_member
+            on reporter_member.conversation_id = conversation.id
+           and reporter_member.user_id = reporter
+          join public.conversation_members target_member
+            on target_member.conversation_id = conversation.id
+           and target_member.user_id = p_target_user_id
+          where conversation.job_id = job.id
+        )
+      )
   ) then
     return jsonb_build_object('ok', false, 'code', 'report_target_not_authorized');
+  end if;
+
+  -- All supplied context identifiers must describe the same job. The
+  -- individual authorization checks above establish participation; these
+  -- bindings prevent mixing a valid message/application/review from one job
+  -- with an unrelated public job in a single report.
+  v_context_job_id := p_target_job_id;
+
+  if p_application_id is not null then
+    select application.job_id into v_related_job_id
+    from public.job_applications application
+    where application.id = p_application_id;
+    if v_context_job_id is not null
+       and v_context_job_id is distinct from v_related_job_id then
+      return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
+    end if;
+    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
+  end if;
+
+  if p_target_message_id is not null then
+    select conversation.job_id into v_related_job_id
+    from public.messages message
+    join public.conversations conversation
+      on conversation.id = message.conversation_id
+    where message.id = p_target_message_id;
+    if v_context_job_id is not null
+       and v_context_job_id is distinct from v_related_job_id then
+      return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
+    end if;
+    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
+  end if;
+
+  if p_target_review_id is not null then
+    select review.job_id into v_related_job_id
+    from public.reviews review
+    where review.id = p_target_review_id;
+    if v_context_job_id is not null
+       and v_context_job_id is distinct from v_related_job_id then
+      return jsonb_build_object('ok', false, 'code', 'report_target_context_mismatch');
+    end if;
+    v_context_job_id := coalesce(v_context_job_id, v_related_job_id);
   end if;
 
   -- Serialize retries for the same request ID before applying rate limits.
