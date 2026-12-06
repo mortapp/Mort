@@ -181,12 +181,16 @@ test('Guardian Mode stays optional; approval is scoped to individual jobs', () =
 });
 
 
-test('Guardian invite RPC changes return type with an explicit drop and safe grants', () => {
+test('Guardian invite RPC returns structured JSONB so failed-attempt rate limits commit', () => {
   const drop = guardianAccess.indexOf('drop function if exists public.accept_guardian_invite(text)');
   const create = guardianAccess.indexOf('CREATE FUNCTION public.accept_guardian_invite(p_invite_code text)');
-  assert.ok(drop >= 0, 'the old JSONB-returning function must be dropped before changing its return type');
-  assert.ok(create > drop, 'UUID-returning function must be created after the drop');
-  assert.match(guardianAccess.slice(create), /RETURNS uuid/i);
+  assert.ok(drop >= 0, 'the production UUID-returning function must be dropped before changing its return type');
+  assert.ok(create > drop, 'the structured JSONB function must be created after the drop');
+  const fn = guardianAccess.slice(create);
+  assert.match(fn, /RETURNS jsonb/i);
+  assert.match(fn, /return jsonb_build_object\('ok', false, 'code', 'guardian_invite_accept_rate_limit_reached'/i);
+  assert.match(fn, /return jsonb_build_object\('ok', true, 'link_id', invite\.guardian_link_id\)/i);
+  assert.doesNotMatch(fn, /raise exception 'guardian_invite_accept_rate_limit_reached'/i);
   assert.match(
     guardianAccess,
     /revoke all on function public\.accept_guardian_invite\(text\) from public, anon/i,
