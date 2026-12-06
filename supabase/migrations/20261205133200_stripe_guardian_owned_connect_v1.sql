@@ -595,12 +595,38 @@ security definer
 set search_path = ''
 as $$
 declare
+  control private.stripe_runtime_controls%rowtype;
   payment private.stripe_job_payment_intents%rowtype;
   settlement private.stripe_job_settlements%rowtype;
   account private.stripe_connected_accounts%rowtype;
   transfer private.stripe_job_transfers%rowtype;
 begin
   perform private.require_stripe_service_role();
+  select * into control from private.stripe_runtime_controls where singleton for share;
+  if p_environment is distinct from private.stripe_environment_for_mode(control.mode) then
+    raise exception 'stripe_environment_mismatch';
+  end if;
+  if not control.stripe_transfers_enabled or not control.payouts_approved then
+    raise exception 'stripe_transfers_disabled';
+  end if;
+  if p_environment = 'live' and (not control.stripe_live_mode_enabled or not control.live_owner_approved) then
+    raise exception 'stripe_live_disabled';
+  end if;
+  if p_environment = 'test' and (
+    control.mode <> 'sandbox' or not control.sandbox_provider_qa_approved
+    or control.stripe_live_mode_enabled or control.live_owner_approved
+  ) then
+    raise exception 'sandbox_provider_qa_not_approved';
+  end if;
+  if p_eligibility_path not in (
+    'mutual_completion_confirmed',
+    'completion_confirmed_after_review',
+    'completion_without_code_approved',
+    'partial_completion_approved',
+    'authorized_safety_exit_payment'
+  ) then
+    raise exception 'invalid_transfer_eligibility_path';
+  end if;
   select * into payment from private.stripe_job_payment_intents
    where id = p_payment_intent_id and environment = p_environment for share;
   if payment.id is null then raise exception 'payment_intent_not_found'; end if;
@@ -656,11 +682,28 @@ security definer
 set search_path = ''
 as $$
 declare
+  control private.stripe_runtime_controls%rowtype;
   tip private.stripe_tip_attempts%rowtype;
   account private.stripe_connected_accounts%rowtype;
   transfer private.stripe_tip_transfers%rowtype;
 begin
   perform private.require_stripe_service_role();
+  select * into control from private.stripe_runtime_controls where singleton for share;
+  if p_environment is distinct from private.stripe_environment_for_mode(control.mode) then
+    raise exception 'stripe_environment_mismatch';
+  end if;
+  if not control.stripe_transfers_enabled or not control.payouts_approved then
+    raise exception 'stripe_transfers_disabled';
+  end if;
+  if p_environment = 'live' and (not control.stripe_live_mode_enabled or not control.live_owner_approved) then
+    raise exception 'stripe_live_disabled';
+  end if;
+  if p_environment = 'test' and (
+    control.mode <> 'sandbox' or not control.sandbox_provider_qa_approved
+    or control.stripe_live_mode_enabled or control.live_owner_approved
+  ) then
+    raise exception 'sandbox_provider_qa_not_approved';
+  end if;
   select * into tip from private.stripe_tip_attempts
    where id = p_tip_attempt_id and environment = p_environment for share;
   if tip.id is null then raise exception 'tip_attempt_not_found'; end if;
