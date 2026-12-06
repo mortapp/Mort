@@ -8871,7 +8871,7 @@ begin
             and provider_payment_intent_id = p_observation->>'payment'
           for update;
           if not found then raise exception 'stripe_tip_dispute_payment_not_found'; end if;
-          if v_amount is distinct from v_tip.amount_cents
+          if v_amount is null or v_amount <= 0 or v_amount > v_tip.amount_cents
              or v_currency is distinct from v_tip.currency_code then
             raise exception 'stripe_tip_dispute_value_or_payment_mismatch';
           end if;
