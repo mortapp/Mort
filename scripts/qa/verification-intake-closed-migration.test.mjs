@@ -83,7 +83,7 @@ test('forward eligibility hardening uses a narrow definer helper for private aut
   );
   assert.match(eligibilityGeneric, /profile\.role::text = 'teen'/i);
   assert.match(eligibilityGeneric, /profile\.role::text in \('adult', 'guardian'\)/i);
-  assert.match(eligibilityGeneric, /profile\.account_status in \('pending', 'active'\)/i);
+  assert.match(eligibilityGeneric, /profile\.account_status::text in \('pending', 'active'\)/i);
   assert.match(eligibilityGeneric, /profile\.date_of_birth is not null/i);
   assert.match(eligibilityGeneric, /extract\(year from age\(current_date, profile\.date_of_birth\)\) between 13 and 17/i);
   assert.match(eligibilityGeneric, /extract\(year from age\(current_date, profile\.date_of_birth\)\) >= 18/i);
