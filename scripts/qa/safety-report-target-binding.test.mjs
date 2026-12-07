@@ -152,3 +152,22 @@ test('report reads are restricted to the reporter or active admin/moderator', ()
   assert.match(readPolicy, /private\.has_staff_role\([\s\S]*?'admin'::public\.mort_role[\s\S]*?'moderator'::public\.mort_role/i);
   assert.doesNotMatch(readPolicy, /for insert|for update|for delete/i);
 });
+
+
+test('a forward migration updates the already-applied production RPC rather than relying on edited history', () => {
+  const forwardPath = fileURLToPath(new URL(
+    '../../supabase/migrations/20261206235704_safety_report_common_job_context_binding.sql',
+    import.meta.url,
+  ));
+  const forward = readFileSync(forwardPath, 'utf8');
+  const start = forward.indexOf('CREATE OR REPLACE FUNCTION public.submit_safety_report_v2(');
+  const end = forward.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start, 'forward migration must replace the live safety report RPC');
+  const body = forward.slice(start, end);
+  assert.match(body, /v_context_job_id := p_target_job_id/i);
+  assert.equal((body.match(/v_context_job_id is distinct from v_related_job_id/gi) ?? []).length, 3);
+  assert.equal((body.match(/v_context_found and v_context_job_id is distinct from v_related_job_id/gi) ?? []).length, 3);
+  assert.match(body, /report_target_context_mismatch/);
+  assert.match(forward, /REVOKE EXECUTE ON FUNCTION public\.submit_safety_report_v2\([\s\S]*?FROM PUBLIC, anon/i);
+  assert.match(forward, /GRANT EXECUTE ON FUNCTION public\.submit_safety_report_v2\([\s\S]*?TO authenticated, service_role/i);
+});
