@@ -132,7 +132,9 @@ const ledgerReconciliation = JSON.parse(
     "utf8",
   ),
 );
-assert.equal(ledgerReconciliation.verified_count, 21);
+assert.equal(ledgerReconciliation.verified_count, 48);
+assert.equal(ledgerReconciliation.migrations.length, 21);
+assert.equal(ledgerReconciliation.recovered_ledger_migrations.length, 27);
 const appliedProductionMigrations = await readFile(
   new URL(
     "../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt",
@@ -171,6 +173,42 @@ for (const migration of ledgerReconciliation.migrations) {
     `${migration.file} ledger payload length changed`,
   );
 }
+// Verify the 27 exact statement payloads recovered from the Nov 13–15 ledger.
+for (const migration of ledgerReconciliation.recovered_ledger_migrations) {
+  const bytes = await readFile(
+    new URL(
+      `../supabase/production-baseline-recovery/ledger-2026-11-13-to-2026-11-15/${migration.file}`,
+      import.meta.url,
+    ),
+  );
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    migration.file_sha256,
+    `${migration.file} no longer matches its recovered source hash`,
+  );
+  const source = bytes.toString("utf8").replace(/\r\n/g, "\n");
+  assert.ok(
+    source.startsWith(migration.provenance_header),
+    `${migration.file} provenance header changed`,
+  );
+  const payload = source.slice(migration.provenance_header.length);
+  const candidates = new Set([
+    payload,
+    payload.startsWith("\n") ? payload.slice(1) : `\n${payload}`,
+  ]);
+  for (const candidate of [...candidates]) {
+    candidates.add(candidate.endsWith("\n") ? candidate.slice(0, -1) : `${candidate}\n`);
+  }
+  assert.ok(
+    [...candidates].some((candidate) =>
+      candidate.length === migration.ledger_statements_length &&
+      createHash("md5").update(candidate).digest("hex") ===
+        migration.ledger_statements_md5
+    ),
+    `${migration.file} no longer matches its authoritative ledger payload`,
+  );
+}
+
 const aliasFiles = (await readdir(migrationsDirectory))
   .filter((file) => file.includes("_compatibility_alias_"))
   .sort();
@@ -181,5 +219,5 @@ assert.deepEqual(
 );
 
 console.log(
-  "[qa-migration-reconciliation-parity] Seven compatibility aliases remain verified no-ops, three restored hosted guardian migrations match their captured Git blob hashes, and 21 later production migration sources match the authoritative ledger.",
+  "[qa-migration-reconciliation-parity] Seven compatibility aliases remain verified no-ops, three restored hosted guardian migrations match their captured Git blob hashes, and 48 production migration sources match the authoritative ledger.",
 );
