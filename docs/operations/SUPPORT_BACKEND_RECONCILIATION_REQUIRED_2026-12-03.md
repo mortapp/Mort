@@ -59,3 +59,21 @@ Both queries target tables absent from the live production database. They theref
 The website integration PR was changed to show `support@mortapp.org` and Safety Center guidance, with no support-table queries or mutations. The unsafe parallel ticket migration was removed from the consolidated mobile PR and is no longer queued for production approval.
 
 No production support schema, Edge Function, secret, ticket, or user data was changed by this remediation. The current deployed Edge Functions remain on their prior source and are not protected by the new repository guard.
+
+
+## Source-recovery update — 2026-12-07
+
+The canonical support migration sources have now been located in the repository's historical migration chain, including the original ticket foundation, staff queue, evidence/payment extensions, chatbot foundation, provider budget, human-operations layer, and later AI hardening. This supersedes the earlier statement that the source history still needs to be recovered from Git.
+
+That recovery does **not** make those migrations safe to replay against the current production project. They were authored against the older MORT schema and older project generation; the current production project uses the October–December schema, different role/status types, current profile and job contracts, and newer authorization helpers. Several legacy migrations also extend pre-existing support tables rather than defining a complete standalone schema.
+
+The required next step remains an additive, reviewed compatibility port of the complete canonical support model into an isolated production-shaped Supabase branch. Preserve the existing contracts and privacy controls: ticket ownership, participant RLS, staff assignment and expiry, internal-note separation, audit/access events, evidence authorization and retention, idempotency, rate limits, knowledge-base publication review, and human escalation. Do not replay the July migration chain blindly and do not create a competing minimal ticket schema.
+
+Live production recheck on 2026-12-07 confirms:
+
+- No public support ticket, support message, or support conversation tables exist.
+- `public.support_internal_authorize()` exists and is service-role-only, but that probe does not provision the support schema or RPCs.
+- The integration Edge Function runtime checks `SUPPORT_SCHEMA_READY` before body parsing and authorization. This is source-only; the deployed production functions have not been updated with the guard.
+- The website integration PR uses an email/Safety Center fallback and removes support-table reads; the website PR remains unmerged.
+
+Support must remain unavailable until the compatibility port is tested, the schema and RPCs are deployed through the reviewed release process, and guarded Edge Functions pass hosted smoke tests. No production mutation was performed as part of this update.
