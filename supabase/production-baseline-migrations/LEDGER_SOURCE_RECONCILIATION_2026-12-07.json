@@ -1,0 +1,218 @@
+{
+  "source_project_ref": "jxbnrkasktbhtiujkhay",
+  "checked_at": "2026-12-07",
+  "method": "Read-only comparison against supabase_migrations.schema_migrations.statements joined with LF; each source file matches exactly, allowing only one terminal LF difference.",
+  "verified_count": 21,
+  "migrations": [
+    {
+      "version": "20261124132645",
+      "name": "enable_pg_net_for_deletion_scheduler_prerequisite",
+      "file": "20261124132645_enable_pg_net_for_deletion_scheduler_prerequisite.sql",
+      "ledger_statements_md5": "b575d941e06b05a77f5f50d32b2a5c31",
+      "ledger_statements_length": 61,
+      "file_bytes": 62,
+      "file_sha256": "300f02fa097199e0f43a3583134aa4762a1ac8bc6647e75614677f631ce6ed70",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261124132905",
+      "name": "enable_pg_cron_for_deletion_scheduler_prerequisite",
+      "file": "20261124132905_enable_pg_cron_for_deletion_scheduler_prerequisite.sql",
+      "ledger_statements_md5": "d78e5196bc668ec6de17e09a80320422",
+      "ledger_statements_length": 62,
+      "file_bytes": 63,
+      "file_sha256": "3dd4b29c8bbb8e52c5b3eb6518ee9ff48c69ff2384412dab2c657c13e16d60ce",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261126233017",
+      "name": "adult_identity_verification_gate_v1",
+      "file": "20261126233017_adult_identity_verification_gate_v1.sql",
+      "ledger_statements_md5": "b55c215deab3a4c701e99382782bc6a9",
+      "ledger_statements_length": 6085,
+      "file_bytes": 6086,
+      "file_sha256": "76862388633568b871f354977ccfa0db367a295f5624dc3cebed89e79e4cd823",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261126234508",
+      "name": "disable_graphql_endpoint_for_client_roles",
+      "file": "20261126234508_disable_graphql_endpoint_for_client_roles.sql",
+      "ledger_statements_md5": "a47dff4c1417161414979d85f6160e01",
+      "ledger_statements_length": 375,
+      "file_bytes": 376,
+      "file_sha256": "5eee3615cb202b3bb749d728797827ea745367f05e66ea0c3c94d9725fe5d590",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261126234738",
+      "name": "account_deletion_request_api_and_processor_state",
+      "file": "20261126234738_account_deletion_request_api_and_processor_state.sql",
+      "ledger_statements_md5": "20a6b50d2bd1202bc6996b0f538944ab",
+      "ledger_statements_length": 17766,
+      "file_bytes": 17766,
+      "file_sha256": "bf787b47f7032333143e7e414c1993cd77df253ea4da860a51d60c3a44cd40c6",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261126235004",
+      "name": "account_deletion_immediate_suspend_and_restore_on_cancel",
+      "file": "20261126235004_account_deletion_immediate_suspend_and_restore_on_cancel.sql",
+      "ledger_statements_md5": "a45a9a522aff7d067ac9cce0201451ab",
+      "ledger_statements_length": 5221,
+      "file_bytes": 5221,
+      "file_sha256": "767c26f6794aabcf4ba719dd77f08c4bb6fdbe7879bfb48395f35083cc78cc37",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261126235532",
+      "name": "account_deletion_hardening_staff_queue_and_alerts",
+      "file": "20261126235532_account_deletion_hardening_staff_queue_and_alerts.sql",
+      "ledger_statements_md5": "c54246100b732c05ab2f4d2add9f9b86",
+      "ledger_statements_length": 32345,
+      "file_bytes": 32345,
+      "file_sha256": "6d04d869ac8b02282d25b856729f16114bbbe8782f4b5e5aa910ebf3efa4cbf1",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261126235807",
+      "name": "account_deletion_worker_vault_secret",
+      "file": "20261126235807_account_deletion_worker_vault_secret.sql",
+      "ledger_statements_md5": "b2f60cd2d70d1bc93b641d87abf057dc",
+      "ledger_statements_length": 1034,
+      "file_bytes": 1035,
+      "file_sha256": "6b66ea839f75292f765b46f566a85826d2216836701532c26dd5fe9c3160e77b",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127001654",
+      "name": "staff_role_requires_active_account",
+      "file": "20261127001654_staff_role_requires_active_account.sql",
+      "ledger_statements_md5": "d896921477a1392b06696ce40c2c7aa4",
+      "ledger_statements_length": 745,
+      "file_bytes": 745,
+      "file_sha256": "18f2701c59a475a8a7601e7682d7d373a6e347c94632513e37d36dfd4fe1d2af",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261127010040",
+      "name": "require_poster_identity_for_application_actions_and_resume",
+      "file": "20261127010040_require_poster_identity_for_application_actions_and_resume.sql",
+      "ledger_statements_md5": "45d8f65692b33bbc74217c935e7fb4d7",
+      "ledger_statements_length": 1560,
+      "file_bytes": 1561,
+      "file_sha256": "fd9c37590e19f85419a1362c2fc561841850b6b47c16260198605b49c2c4fc59",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127010355",
+      "name": "auto_pause_open_jobs_of_unverified_posters",
+      "file": "20261127010355_auto_pause_open_jobs_of_unverified_posters.sql",
+      "ledger_statements_md5": "5e89e42fed53cecb8e62f74256ab43c2",
+      "ledger_statements_length": 1297,
+      "file_bytes": 1298,
+      "file_sha256": "9a44dbf108c319ca63027f984d2364ef5f635db62b948e3ad8a4b4b71aad7d51",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127153912",
+      "name": "missed_checkin_escalation_schema_and_worker",
+      "file": "20261127153912_missed_checkin_escalation_schema_and_worker.sql",
+      "ledger_statements_md5": "5847c69b8883b22ee5742a30b9c87f48",
+      "ledger_statements_length": 15547,
+      "file_bytes": 15548,
+      "file_sha256": "219d343ce908815082842dd27fe228ff105792f62d61a0ba55673d5a757b104d",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127211144",
+      "name": "add_adult_identity_verification_gate",
+      "file": "20261127211144_add_adult_identity_verification_gate.sql",
+      "ledger_statements_md5": "eec7ec589bc24d94ba978cb3aad3a860",
+      "ledger_statements_length": 41875,
+      "file_bytes": 41877,
+      "file_sha256": "bac1320deb0c43fc578f69269e6a5e029678de11c552c290a47cf2ebb085109d",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261127212102",
+      "name": "add_team_hustle_identity_verification_gate",
+      "file": "20261127212102_add_team_hustle_identity_verification_gate.sql",
+      "ledger_statements_md5": "df8e0f5d53da0f9a7ad87c8f64d7b9cf",
+      "ledger_statements_length": 10845,
+      "file_bytes": 10845,
+      "file_sha256": "9003b0759c966a242b9af7fc038801d1dfc3ec3f01bfe363f87637a950abb36e",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261127213245",
+      "name": "add_guardian_safe_teen_profile_rpc",
+      "file": "20261127213245_add_guardian_safe_teen_profile_rpc.sql",
+      "ledger_statements_md5": "6bbf8e4d3c43da63ef4d887be134254f",
+      "ledger_statements_length": 1865,
+      "file_bytes": 1865,
+      "file_sha256": "84c6970b003e6517f53e6999f76ce0876718fa36cf33c57515f0bf63f5583d2a",
+      "match": "byte_exact"
+    },
+    {
+      "version": "20261127221246",
+      "name": "missed_checkin_late_completion_staff_queue_and_resolution_fix",
+      "file": "20261127221246_missed_checkin_late_completion_staff_queue_and_resolution_fix.sql",
+      "ledger_statements_md5": "70ba10e876a21b327adc07816174c256",
+      "ledger_statements_length": 7924,
+      "file_bytes": 7925,
+      "file_sha256": "1461e617305a7890251e86488e9c301d7e537ca3ca7444a74754630136c78cf3",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127221309",
+      "name": "guardian_age_transitions_and_guardian_eligibility_worker",
+      "file": "20261127221309_guardian_age_transitions_and_guardian_eligibility_worker.sql",
+      "ledger_statements_md5": "f70806df3e6eafddf65e9ca9666df45c",
+      "ledger_statements_length": 12080,
+      "file_bytes": 12081,
+      "file_sha256": "6779a380ebdbfbf069ff9afac96b7a3362aeb83b7b03b836f07a12413cfef0d0",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127221316",
+      "name": "guardian_linked_teen_profile_projection_v1_function_only",
+      "file": "20261127221316_guardian_linked_teen_profile_projection_v1_function_only.sql",
+      "ledger_statements_md5": "397f08490658585eecaad51c76119e10",
+      "ledger_statements_length": 2711,
+      "file_bytes": 2712,
+      "file_sha256": "810768c7071d9e96177e7032f24151c9c0b8723cb6a786877d0b83bae6da28af",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261127221323",
+      "name": "schedule_missed_checkin_and_guardian_age_workers",
+      "file": "20261127221323_schedule_missed_checkin_and_guardian_age_workers.sql",
+      "ledger_statements_md5": "f9c09d2bc186caaa1f05afc89cdc09c8",
+      "ledger_statements_length": 378,
+      "file_bytes": 379,
+      "file_sha256": "2f9888e2450b8297c97b5c5e5801ecad61c12dd2fca33da37e0af45696c18839",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261128174606",
+      "name": "20261128_verification_applicant_message",
+      "file": "20261128174606_20261128_verification_applicant_message.sql",
+      "ledger_statements_md5": "8d83cb73702fbdfd15e1c82b50883ee3",
+      "ledger_statements_length": 3860,
+      "file_bytes": 3861,
+      "file_sha256": "a44a3d65b07c3a6f5238b97833a38b252243f9fc55fa75d7efbc4f02c78e7b5d",
+      "match": "byte_exact_after_removing_one_final_lf"
+    },
+    {
+      "version": "20261129212325",
+      "name": "remove_broad_guardian_profile_select_and_redundant_rpc",
+      "file": "20261129212325_remove_broad_guardian_profile_select_and_redundant_rpc.sql",
+      "ledger_statements_md5": "8d879fb8fb8182180b0be7285c51cf0c",
+      "ledger_statements_length": 148,
+      "file_bytes": 149,
+      "file_sha256": "4e62792e8f52cebcc918f3cc4fefb72a2d41a490594df773c93c2daf15694bcf",
+      "match": "byte_exact_after_removing_one_final_lf"
+    }
+  ]
+}
