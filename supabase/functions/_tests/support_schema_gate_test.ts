@@ -51,3 +51,25 @@ Deno.test("support readiness guard runs before body parsing and database context
     throw new Error("support schema not ready must return a 503 fallback");
   }
 });
+
+
+Deno.test("support evidence URL checks schema readiness before authentication, RPC, or privileged Storage access", () => {
+  const endpoint = Deno.readTextFileSync(
+    new URL("../support-evidence-url/index.ts", import.meta.url),
+  );
+  const methodGuard = endpoint.indexOf('if (request.method !== "POST")');
+  const schemaGate = endpoint.indexOf('if (!isSupportSchemaReady(Deno.env.get("SUPPORT_SCHEMA_READY")))');
+  const tokenRead = endpoint.indexOf('request.headers.get("authorization")');
+  const evidenceRead = endpoint.indexOf('await readJson(request)');
+  const authorizationRpc = endpoint.indexOf('"authorize_support_evidence_url"');
+  const signedUrl = endpoint.indexOf('.createSignedUrl(');
+  if ([methodGuard, schemaGate, tokenRead, evidenceRead, authorizationRpc, signedUrl].some((value) => value < 0)) {
+    throw new Error("support evidence endpoint is missing a required authorization or readiness boundary");
+  }
+  if (!(methodGuard < schemaGate && schemaGate < tokenRead && schemaGate < evidenceRead && schemaGate < authorizationRpc && schemaGate < signedUrl)) {
+    throw new Error("support evidence readiness must be checked before auth, body, RPC, and privileged Storage operations");
+  }
+  if (!endpoint.includes('return response(supportUnavailablePayload(), 503, traceId);')) {
+    throw new Error("support evidence must fail closed with the canonical unavailable response");
+  }
+});
