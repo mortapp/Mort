@@ -92,3 +92,17 @@ Supabase's default `db dump` excludes managed schemas such as `auth` and `storag
 - Protected environment reviewer approval
 
 No production data export or production mutation is authorized by this document. No Stripe activation or payouts were performed during this remediation.
+
+
+## Verified correction — 2026-12-07
+
+This document's earlier ledger-gap section is a historical snapshot and is superseded by the current reconciliation evidence:
+
+- The authoritative production project currently has **146 applied migrations**, latest `20261206154300`.
+- `supabase/production-baseline-migrations/LEDGER_SOURCE_RECONCILIATION_2026-12-07.json` records **48 verified source-to-ledger matches**: 27 Nov 13–15 recovery migrations matched after removing their documented provenance header and normalizing at most one boundary LF, plus 21 Nov 24–29 migrations matched to their exact SQL payloads (allowing one terminal LF).
+- The pinned 73-migration Nov 12 baseline archive passed its SHA-256 manifest verification; its one documented recovery matched the authoritative ledger hash.
+- The live `private.has_staff_role(public.mort_role[])` helper now grants EXECUTE to authenticated callers and remains unavailable to anon. A live privilege check confirms authenticated execution.
+- The common-job safety-report forward migration (`20261206235704`) and anonymous-RPC revocation migration (`20261206235800`) are present in the integration source but are **not applied to production**. Live inspection confirms the old safety-report implementation remains active and six authenticated-only RPCs remain anon-executable until the reviewed migrations are applied. The capability-token receipt endpoint is separately addressed by the pending invoker-wrapper migration.
+- This resolves the previously listed 21 Nov 24–29 source-mapping gap. It does **not** certify a full clean migration replay or production-replica acceptance; those remain blocked pending an isolated replay and exact-head CI evidence.
+
+No production mutation was performed as part of this correction.
