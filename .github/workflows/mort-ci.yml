@@ -355,6 +355,7 @@ jobs:
       - run: node --test scripts/qa/safety-report-review-rpc.test.mjs
       - run: node --test scripts/qa/safety-report-target-binding.test.mjs
       - run: node --test scripts/qa/support-internal-auth-probe.test.mjs
+      - run: node --test scripts/qa/support-authorize-fail-closed-migration.test.mjs
       - run: node --test scripts/qa/mort-role-compat-bootstrap.test.mjs
       - run: node --test scripts/qa/staff-role-active-status.test.mjs
       - run: node --test scripts/qa/mort-current-staff-roles-rpc.test.mjs
@@ -546,11 +547,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.47.2
           cache: true
+      - run: node --test scripts/qa/android-device-test-build-resilience.test.mjs
       - shell: pwsh
         run: ./scripts/build-android-device-test-apk.ps1
       - uses: actions/upload-artifact@v4
@@ -569,11 +572,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.47.2
           cache: true
+      - run: node --test scripts/qa/android-device-test-build-resilience.test.mjs
       - shell: pwsh
         run: ./scripts/build-android-prod-device-test-apk.ps1
       - uses: actions/upload-artifact@v4
