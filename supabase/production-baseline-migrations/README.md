@@ -89,11 +89,14 @@ production-baseline chain. Do not add it to the generic local chain.
 
 ## Production migration source reconciliation — 2026-12-07
 
-The 21 production migrations applied between 2026-11-24 and 2026-11-29 have now been recovered into this directory and compared read-only against the authoritative production `supabase_migrations.schema_migrations.statements` ledger. All 21 source files match their recorded ledger payloads byte-for-byte; for files with one terminal LF not present in the ledger payload, removing only that final LF yields an exact match.
+Two sets of production migration source payloads have now been checked read-only against the authoritative live `supabase_migrations.schema_migrations.statements` ledger:
 
-The per-migration ledger MD5, source length, source SHA-256, filename, and comparison result are recorded in `LEDGER_SOURCE_RECONCILIATION_2026-12-07.json`. The ordered source list remains `APPLIED_PRODUCTION_MIGRATIONS.txt`; `UNRESOLVED_PRODUCTION_MIGRATIONS.txt` has no unresolved entries.
+- **27 migrations from 2026-11-13 through 2026-11-15**, replayed by `scripts/qa/replica/build-and-test.sh`. Each recovery file's exact provenance header is removed, then the remaining SQL payload is compared to the ledger. All 27 match; only a single leading or trailing LF normalization is permitted.
+- **21 migrations from 2026-11-24 through 2026-11-29**, listed in `APPLIED_PRODUCTION_MIGRATIONS.txt`. All 21 source files match the ledger payloads exactly, allowing only one terminal LF difference.
 
-This closes the **source-recovery** gap only. It does not certify a complete clean production-baseline replay, authenticated PostgREST behavior, hosted QA, or release readiness. The isolated production-baseline runner still requires its Docker/Supabase CLI replay and focused pgTAP checks to pass before its result can be used as acceptance evidence. Never apply these sources to production without separate review and explicit deployment approval.
+The per-migration ledger MD5, payload length, source SHA-256, filename, and comparison result for all **48** migrations are recorded in `LEDGER_SOURCE_RECONCILIATION_2026-12-07.json`. `UNRESOLVED_PRODUCTION_MIGRATIONS.txt` contains no unresolved entries.
+
+This closes the **source-recovery** gap only. It does not certify a complete clean production-baseline replay, authenticated PostgREST behavior, hosted QA, or release readiness. The isolated production-replica runner still requires its Docker/Supabase CLI replay and focused pgTAP/API checks to pass before its result can be used as acceptance evidence. Never apply these sources to production without separate review and explicit deployment approval.
 
 ## Message safety scanner baseline (2026-11-13)
 
