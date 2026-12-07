@@ -45,7 +45,7 @@ Deno.serve(async (request: Request) => {
   }
 
   const token = (request.headers.get("authorization") ?? "").replace(
-    /^Bearer\\s+/i,
+    /^Bearer\s+/i,
     "",
   ).trim();
   if (!token) {
