@@ -28,7 +28,7 @@ test('anonymous EXECUTE is revoked from authenticated-only SECURITY DEFINER RPCs
     );
     assert.match(
       migration,
-      new RegExp('GRANT EXECUTE ON FUNCTION ' + escaped + '\\s+TO authenticated(?:, service_role)?\\s*;', 'i'),
+      new RegExp('GRANT EXECUTE ON FUNCTION ' + escaped + '\\s+TO authenticated\\s*;', 'i'),
       'missing authenticated grant for ' + signature,
     );
   }
