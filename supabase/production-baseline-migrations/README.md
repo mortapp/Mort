@@ -87,22 +87,13 @@ from the 2026-11-12 baseline dump. It is reconstructed by
 `20261203142300_restore_guardian_eligibility_helper_source_parity.sql` in this
 production-baseline chain. Do not add it to the generic local chain.
 
-## Blocking baseline drift discovered on 2026-12-03
+## Production migration source reconciliation — 2026-12-07
 
-The replay list is currently **incomplete**. The pinned 2026-11-12 dump plus the
-2026-11-13–15 ledger does not include 21 production migrations applied between
-2026-11-24 and 2026-11-29. Examples include the account-deletion request state
-machine (which creates `public.account_deletion_requests`) and the guardian
-eligibility worker. The production-replica CI currently fails at the missing
-`public.account_deletion_requests` relation.
+The 21 production migrations applied between 2026-11-24 and 2026-11-29 have now been recovered into this directory and compared read-only against the authoritative production `supabase_migrations.schema_migrations.statements` ledger. All 21 source files match their recorded ledger payloads byte-for-byte; for files with one terminal LF not present in the ledger payload, removing only that final LF yields an exact match.
 
-Do not use this partial replay list as release certification and do not merge
-changes that depend on a green production-replica result until this is resolved.
-The exact SQL for those 21 migrations is not present in the current GitHub
-repository. The safe fix is to refresh the production schema baseline from the
-authoritative live project using a protected, schema-only export, or restore the
-exact original migration SQL. Do not invent replacement SQL from table names.
+The per-migration ledger MD5, source length, source SHA-256, filename, and comparison result are recorded in `LEDGER_SOURCE_RECONCILIATION_2026-12-07.json`. The ordered source list remains `APPLIED_PRODUCTION_MIGRATIONS.txt`; `UNRESOLVED_PRODUCTION_MIGRATIONS.txt` has no unresolved entries.
 
+This closes the **source-recovery** gap only. It does not certify a complete clean production-baseline replay, authenticated PostgREST behavior, hosted QA, or release readiness. The isolated production-baseline runner still requires its Docker/Supabase CLI replay and focused pgTAP checks to pass before its result can be used as acceptance evidence. Never apply these sources to production without separate review and explicit deployment approval.
 
 ## Message safety scanner baseline (2026-11-13)
 
