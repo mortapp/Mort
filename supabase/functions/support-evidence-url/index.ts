@@ -4,6 +4,7 @@ import {
   correlationId,
   structuredLog,
 } from "../_shared/observability.ts";
+import { isSupportSchemaReady, supportUnavailablePayload } from "../_shared/support_schema_gate.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -27,6 +28,13 @@ Deno.serve(async (request: Request) => {
   const traceId = correlationId(request);
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return response({ ok: false, code: "post_required" }, 405, traceId);
+
+  if (!isSupportSchemaReady(Deno.env.get("SUPPORT_SCHEMA_READY"))) {
+    structuredLog("warn", "support.evidence_url.disabled", traceId, {
+      code: "support_schema_not_ready",
+    });
+    return response(supportUnavailablePayload(), 503, traceId);
+  }
 
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return response({ ok: false, code: "authentication_required" }, 401, traceId);
