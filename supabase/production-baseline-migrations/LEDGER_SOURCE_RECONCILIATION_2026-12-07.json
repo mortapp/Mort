@@ -1,8 +1,8 @@
 {
   "source_project_ref": "jxbnrkasktbhtiujkhay",
   "checked_at": "2026-12-07",
-  "method": "Read-only comparison against supabase_migrations.schema_migrations.statements joined with LF; each source file matches exactly, allowing only one terminal LF difference.",
-  "verified_count": 21,
+  "method": "Read-only comparison against authoritative production supabase_migrations.schema_migrations.statements. The 21 post-baseline applied sources match directly (allowing one terminal LF); 27 Nov 13–15 recovery files match after removing their exact provenance header and normalizing at most one leading/trailing LF.",
+  "verified_count": 48,
   "migrations": [
     {
       "version": "20261124132645",
@@ -213,6 +213,305 @@
       "file_bytes": 149,
       "file_sha256": "4e62792e8f52cebcc918f3cc4fefb72a2d41a490594df773c93c2daf15694bcf",
       "match": "byte_exact_after_removing_one_final_lf"
+    }
+  ],
+  "recovered_ledger_migrations": [
+    {
+      "version": "20261113131120",
+      "name": "revoke_public_job_applications_select",
+      "file": "20261113131120_revoke_public_job_applications_select.sql",
+      "ledger_statements_md5": "efbcc5e9dd8b96587670583f5c789697",
+      "ledger_statements_length": 72,
+      "file_bytes": 139,
+      "file_sha256": "7856313e6786577f77ca2fdb0388a8ff808a437203f9a4963abcff4ca4d3e0e4",
+      "provenance_header": "-- Exact statements from production ledger version 20261113131120\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261113214931",
+      "name": "team_hustle_staff_role_authorization",
+      "file": "20261113214931_team_hustle_staff_role_authorization.sql",
+      "ledger_statements_md5": "c829dc0b48543a37a9389b639d821e4d",
+      "ledger_statements_length": 3712,
+      "file_bytes": 3777,
+      "file_sha256": "3807c46bb53cd2a49dd9806de84754b939610e3bd42b6bcb40db02c6e9bc6237",
+      "provenance_header": "-- Exact statements from production ledger version 20261113214931\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261113215141",
+      "name": "checkin_idempotency_application_binding",
+      "file": "20261113215141_checkin_idempotency_application_binding.sql",
+      "ledger_statements_md5": "aefcd60a403802386d6b4d63c382a057",
+      "ledger_statements_length": 2366,
+      "file_bytes": 2431,
+      "file_sha256": "aa2e02d0cafb8d82d5c18f6491383d3e6d7f9081b7228457e8ecbaf95994e63c",
+      "provenance_header": "-- Exact statements from production ledger version 20261113215141\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261113215228",
+      "name": "guardian_settings_active_teen_guard",
+      "file": "20261113215228_guardian_settings_active_teen_guard.sql",
+      "ledger_statements_md5": "a1161d1b4fc94492954e17466db948ea",
+      "ledger_statements_length": 3508,
+      "file_bytes": 3573,
+      "file_sha256": "c40e944ebb82f17be2a1aa5384893d7277f9fad9367116aa4e8020f17e75e5e8",
+      "provenance_header": "-- Exact statements from production ledger version 20261113215228\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261113220025",
+      "name": "team_hustle_direct_table_grants_hardening",
+      "file": "20261113220025_team_hustle_direct_table_grants_hardening.sql",
+      "ledger_statements_md5": "4860ca2a01a9e5700c6ca3aa743ed675",
+      "ledger_statements_length": 257,
+      "file_bytes": 322,
+      "file_sha256": "1aec3e508de529d2f903c1424f6f0af197e250097671a75a334c30ccd1236926",
+      "provenance_header": "-- Exact statements from production ledger version 20261113220025\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261113220232",
+      "name": "team_hustle_active_account_gates",
+      "file": "20261113220232_team_hustle_active_account_gates.sql",
+      "ledger_statements_md5": "9e6f114f609bc64ba53ac3a6c3d8248d",
+      "ledger_statements_length": 6720,
+      "file_bytes": 6785,
+      "file_sha256": "183e957cc1a31f2a5f1e26004c44d2e5dee8c1a1b0a96f4071957624b1afa621",
+      "provenance_header": "-- Exact statements from production ledger version 20261113220232\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114145310",
+      "name": "team_hustle_location_notes_privacy",
+      "file": "20261114145310_team_hustle_location_notes_privacy.sql",
+      "ledger_statements_md5": "2f39dbc79cd854ff677bd3043d8d2419",
+      "ledger_statements_length": 2334,
+      "file_bytes": 2400,
+      "file_sha256": "3324b6df04a022fd414d89d53cbab018b03f45883e29c80a9ce0344a2e77f692",
+      "provenance_header": "-- Exact statements from production ledger version 20261114145310\n",
+      "match": "byte_exact_after_header"
+    },
+    {
+      "version": "20261114154430",
+      "name": "20261114160000_message_safety_scanner_launch",
+      "file": "20261114154430_20261114160000_message_safety_scanner_launch.sql",
+      "ledger_statements_md5": "8248774c1d8fac81ee18e72092d47526",
+      "ledger_statements_length": 15321,
+      "file_bytes": 15387,
+      "file_sha256": "5fff8c269c989a6341eec248a6442421cb08aae04ba275d8a23d47ab1ab42e2c",
+      "provenance_header": "-- Exact statements from production ledger version 20261114154430\n",
+      "match": "byte_exact_after_header"
+    },
+    {
+      "version": "20261114154434",
+      "name": "20261114160100_message_safety_normalization_and_moderation_queue",
+      "file": "20261114154434_20261114160100_message_safety_normalization_and_moderation_queue.sql",
+      "ledger_statements_md5": "2867fa42c5e56df3605aca9eb8e48be5",
+      "ledger_statements_length": 6531,
+      "file_bytes": 6621,
+      "file_sha256": "7681236f37b94305263d3efb851ea6258c13e3afdbb67b7484d7fa334562c422",
+      "provenance_header": "-- Exact statements from production ledger version 20261114154434\n",
+      "match": "byte_exact_after_header"
+    },
+    {
+      "version": "20261114154439",
+      "name": "20261114160200_message_safety_private_rls",
+      "file": "20261114154439_20261114160200_message_safety_private_rls.sql",
+      "ledger_statements_md5": "75404fd7d5c68b6805094f2ea4cba850",
+      "ledger_statements_length": 1279,
+      "file_bytes": 1345,
+      "file_sha256": "036900959315ed8cb616457898e49c829f20599711f04794855e8712582e4c6a",
+      "provenance_header": "-- Exact statements from production ledger version 20261114154439\n",
+      "match": "byte_exact_after_header"
+    },
+    {
+      "version": "20261114154532",
+      "name": "20261114160300_publish_messaging_realtime",
+      "file": "20261114154532_20261114160300_publish_messaging_realtime.sql",
+      "ledger_statements_md5": "25c789e421e5f0691cdb79da6fe0bbc5",
+      "ledger_statements_length": 784,
+      "file_bytes": 849,
+      "file_sha256": "54c3466a4312e683e9ab534c5e6b2bf54fa6aa48255ebdf353b137ef1dd35802",
+      "provenance_header": "-- Exact statements from production ledger version 20261114154532\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114155520",
+      "name": "20261114160400_message_notifications_and_preferences",
+      "file": "20261114155520_20261114160400_message_notifications_and_preferences.sql",
+      "ledger_statements_md5": "8000bdc54fc40e22815c9b592eb30d0d",
+      "ledger_statements_length": 8345,
+      "file_bytes": 8410,
+      "file_sha256": "ca629cc55119987a853211af7dfa86e003a75e920aee35590aff7894df3ced53",
+      "provenance_header": "-- Exact statements from production ledger version 20261114155520\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114155550",
+      "name": "20261114160500_expand_message_safety_rules",
+      "file": "20261114155550_20261114160500_expand_message_safety_rules.sql",
+      "ledger_statements_md5": "d844aa279c734363388613b2badf7d66",
+      "ledger_statements_length": 2246,
+      "file_bytes": 2311,
+      "file_sha256": "941c8368919399a6da29f1997c0257de31a629beefe1965df33bb6476ee522bc",
+      "provenance_header": "-- Exact statements from production ledger version 20261114155550\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114160416",
+      "name": "20261114160600_harden_additional_message_safety_patterns",
+      "file": "20261114160416_20261114160600_harden_additional_message_safety_patterns.sql",
+      "ledger_statements_md5": "2e8ff68cc69b48b0c9cb9182435ec027",
+      "ledger_statements_length": 929,
+      "file_bytes": 994,
+      "file_sha256": "4b1136fa280d54b80644bd95f5ce0d501e02c86f7d861f203d0faa534bf1c4ba",
+      "provenance_header": "-- Exact statements from production ledger version 20261114160416\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114180014",
+      "name": "chat_attachment_authorization",
+      "file": "20261114180014_chat_attachment_authorization.sql",
+      "ledger_statements_md5": "d919cff92f6bb7f1921bfa4b2c115066",
+      "ledger_statements_length": 3663,
+      "file_bytes": 3730,
+      "file_sha256": "1ade2ac53617ea1eaf74ca10e21e17fa3a6e941f650442b23e1661d1c1e15a10",
+      "provenance_header": "-- Exact statements from production ledger version 20261114180014\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114180110",
+      "name": "private_tables_explicit_deny_all",
+      "file": "20261114180110_private_tables_explicit_deny_all.sql",
+      "ledger_statements_md5": "c0e5d115b5ed7d355707b85fa1970c90",
+      "ledger_statements_length": 1285,
+      "file_bytes": 1352,
+      "file_sha256": "7f5b4a52cbda9ae8a6f6d2146efb0eb5d4a29aeec3854a2505c4afae59d23c70",
+      "provenance_header": "-- Exact statements from production ledger version 20261114180110\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114180248",
+      "name": "attach_fn_revoke_anon",
+      "file": "20261114180248_attach_fn_revoke_anon.sql",
+      "ledger_statements_md5": "ab32435d23f43a4a446e63245948492d",
+      "ledger_statements_length": 87,
+      "file_bytes": 154,
+      "file_sha256": "64bddea96f42662cebe2e12710fa76daddb2e3de799792babbabd52fb58b7b9f",
+      "provenance_header": "-- Exact statements from production ledger version 20261114180248\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114184400",
+      "name": "team_hustle_location_notes_privacy",
+      "file": "20261114184400_team_hustle_location_notes_privacy.sql",
+      "ledger_statements_md5": "ee8a8a8bde113223d0803d88b0572024",
+      "ledger_statements_length": 2106,
+      "file_bytes": 2173,
+      "file_sha256": "7830b53a12007af48c3e3ffd18ea7a15645d8e62ba44c6436602e86c76fd60b6",
+      "provenance_header": "-- Exact statements from production ledger version 20261114184400\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114223346",
+      "name": "mort_complete_repair_bundle",
+      "file": "20261114223346_mort_complete_repair_bundle.sql",
+      "ledger_statements_md5": "1bb50fa5983a3042421415cec1242140",
+      "ledger_statements_length": 15419,
+      "file_bytes": 15486,
+      "file_sha256": "b88ac200ca1c4f7375f44f2cffb7effec4eda7cc9c2b47da8d3c117377e622cb",
+      "provenance_header": "-- Exact statements from production ledger version 20261114223346\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114223714",
+      "name": "ignore_legacy_self_reported_age_cases",
+      "file": "20261114223714_ignore_legacy_self_reported_age_cases.sql",
+      "ledger_statements_md5": "643a4069119a6acfb4cd9b047ae39e46",
+      "ledger_statements_length": 3135,
+      "file_bytes": 3202,
+      "file_sha256": "7e13a02db941c7542fb633ca27ee037f871762123bfa3c57b5f4a83525070732",
+      "provenance_header": "-- Exact statements from production ledger version 20261114223714\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261114232736",
+      "name": "reload_postgrest_schema_cache_account_status_rpc",
+      "file": "20261114232736_reload_postgrest_schema_cache_account_status_rpc.sql",
+      "ledger_statements_md5": "a8f08d3d9b25f4eb91cffcaea915ff44",
+      "ledger_statements_length": 30,
+      "file_bytes": 97,
+      "file_sha256": "898af3b4b09583ed48ef364ddecfed6964db8579252f6e77d17302c740f0b1dc",
+      "provenance_header": "-- Exact statements from production ledger version 20261114232736\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005118",
+      "name": "fix_application_transition_idempotency_replay_20261115000000",
+      "file": "20261115005118_fix_application_transition_idempotency_replay_20261115000000.sql",
+      "ledger_statements_md5": "d009ea17eb462d304b44f77b64383c64",
+      "ledger_statements_length": 6860,
+      "file_bytes": 6927,
+      "file_sha256": "94ba658bc5a0e1ef4c90d97d8d8fec225f3fcb918c23de8aac32b8ecfb11a6f6",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005118\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005132",
+      "name": "harden_team_hustle_gate_and_capacity_20261115001000",
+      "file": "20261115005132_harden_team_hustle_gate_and_capacity_20261115001000.sql",
+      "ledger_statements_md5": "cdcccea06f52237f6d91c1d642d2ff84",
+      "ledger_statements_length": 6370,
+      "file_bytes": 6437,
+      "file_sha256": "25de6cbea0594476befb4161623792a574f282ea329fb35b5e2f7f392f8fc434",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005132\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005137",
+      "name": "allow_unregistered_verification_evidence_cleanup_20261115002000",
+      "file": "20261115005137_allow_unregistered_verification_evidence_cleanup_20261115002000.sql",
+      "ledger_statements_md5": "3ad4c3efd61598825ab859b277f8422f",
+      "ledger_statements_length": 1359,
+      "file_bytes": 1426,
+      "file_sha256": "ffc6913fcabdfd8148705e2d8d143aa6fdd7d1608dd62cb3d9764edb4362e115",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005137\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005152",
+      "name": "add_team_hustle_staff_review_20261115004000",
+      "file": "20261115005152_add_team_hustle_staff_review_20261115004000.sql",
+      "ledger_statements_md5": "ed6f081f23a243bca877f5ed89ded32d",
+      "ledger_statements_length": 7265,
+      "file_bytes": 7332,
+      "file_sha256": "d4bb2ba521b8a9cacc99ed2787b25bcb989dc8d2780574ba0a194586dd859e80",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005152\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005201",
+      "name": "prevent_team_hustle_self_review_20261115005000",
+      "file": "20261115005201_prevent_team_hustle_self_review_20261115005000.sql",
+      "ledger_statements_md5": "66184cfed3e6606a2feb0cea397fb288",
+      "ledger_statements_length": 3073,
+      "file_bytes": 3140,
+      "file_sha256": "931f03b87a84cf082da525e8175cf5583db6dacbb0f1119ca55960b9d7cedbda",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005201\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
+    },
+    {
+      "version": "20261115005234",
+      "name": "refresh_postgrest_rpc_schema_20261115006000",
+      "file": "20261115005234_refresh_postgrest_rpc_schema_20261115006000.sql",
+      "ledger_statements_md5": "f71f45b87f02e7e052cf9ed428549cab",
+      "ledger_statements_length": 30,
+      "file_bytes": 97,
+      "file_sha256": "3a6456d2efd00762693b699078fec9fcb180ff600ac84dc7b3f5ab4d1e9f4f55",
+      "provenance_header": "-- Exact statements from production ledger version 20261115005234\n",
+      "match": "byte_exact_after_header_and_boundary_lf_normalization"
     }
   ]
 }
