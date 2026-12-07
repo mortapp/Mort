@@ -358,6 +358,7 @@ jobs:
       - run: node --test scripts/qa/mort-role-compat-bootstrap.test.mjs
       - run: node --test scripts/qa/staff-role-active-status.test.mjs
       - run: node --test scripts/qa/mort-current-staff-roles-rpc.test.mjs
+      - run: node --test scripts/qa/stripe-guardian-connect-migration-structure.test.mjs
       - run: node --test scripts/qa/job-safety-review-schema-compatibility.test.mjs
       - run: node --test scripts/qa/profile-dob-compatibility.test.mjs
       - run: node --test scripts/qa/job-assignments-compatibility.test.mjs
