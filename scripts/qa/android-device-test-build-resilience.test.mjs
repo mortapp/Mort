@@ -9,7 +9,7 @@ const prodBuild = read("../build-android-prod-device-test-apk.ps1");
 const workflow = read("../../.github/workflows/mort-ci.yml");
 
 test("Android debug APK build retries only transient dependency repository failures", () => {
-  assert.match(helper, /HTTP\\s\*(429\|502\|503\|504)/i);
+  assert.match(helper, /HTTP\\s\*\(429\|502\|503\|504\)/i);
   assert.match(helper, /MaxAttempts = 4/);
   assert.match(helper, /Start-Sleep -Seconds/);
   assert.match(helper, /15 \* \[Math\]::Pow\(2, \$attempt - 1\)/);
