@@ -86,12 +86,19 @@ try {
   const targetTables = new Set(await scopeTables(client));
   const missing = Object.keys(payload.tables).filter((k) => !targetTables.has(k));
   const extra = [...targetTables].filter((k) => !payload.tables[k]);
+  const emptyDrift = [];
   for (const key of Object.keys(payload.tables)) {
     if (!targetTables.has(key)) continue;
     const cols = (await tableColumns(client, key)).filter((c) => !c.generated).map((c) => c.name);
     const want = payload.tables[key].columns;
-    if (want.some((c) => !cols.includes(c))) missing.push(`${key} (columns)`);
+    if (want.some((c) => !cols.includes(c))) {
+      // A newer source platform (e.g. GoTrue) can add columns. That is only
+      // safe to ignore when the backed-up table holds no rows.
+      if (payload.tables[key].count === 0) emptyDrift.push(key);
+      else missing.push(`${key} (columns)`);
+    }
   }
+  if (emptyDrift.length) check("column drift only on tables that are empty in the backup (no data at risk)", true, emptyDrift.join(", "));
   check("target schema contains every backed-up table and column", missing.length === 0, missing.join(", "));
   if (missing.length) throw new Error("dr_target_schema_incompatible: rebuild the target from supabase/production-baseline-recovery first");
   if (extra.length) check("target has no in-scope tables absent from the backup", false, extra.join(", "));

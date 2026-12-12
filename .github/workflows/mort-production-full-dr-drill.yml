@@ -11,8 +11,9 @@ name: MORT Production Full DR Drill
 # Until the owner adds it the drill runs in metadata-only mode and says so in
 # the report; once the secret exists it switches to full mode automatically.
 #
-# Encryption key: sha256("mort-full-dr-v1:" + BACKUP_ARCHIVE_PASSPHRASE),
-# base64. Anyone holding the passphrase (owner key manager) can decrypt.
+# Encryption key: MORT_BACKUP_ENCRYPTION_KEY when configured, otherwise
+# base64(sha256("mort-full-dr-v1:" + BACKUP_ARCHIVE_PASSPHRASE)). Whoever holds
+# that secret in the owner key manager can decrypt.
 
 on:
   workflow_dispatch:
@@ -50,11 +51,17 @@ jobs:
       - name: Derive envelope key and storage mode
         env:
           BACKUP_ARCHIVE_PASSPHRASE: ${{ secrets.BACKUP_ARCHIVE_PASSPHRASE }}
+          DEDICATED_KEY: ${{ secrets.MORT_BACKUP_ENCRYPTION_KEY }}
           HAS_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
         run: |
           set -euo pipefail
-          test -n "$BACKUP_ARCHIVE_PASSPHRASE"
-          key="$(printf '%s' "mort-full-dr-v1:$BACKUP_ARCHIVE_PASSPHRASE" | openssl dgst -sha256 -binary | base64)"
+          if [ -n "$DEDICATED_KEY" ]; then
+            key="$DEDICATED_KEY"; echo "Envelope key: MORT_BACKUP_ENCRYPTION_KEY"
+          else
+            test -n "$BACKUP_ARCHIVE_PASSPHRASE"
+            key="$(printf '%s' "mort-full-dr-v1:$BACKUP_ARCHIVE_PASSPHRASE" | openssl dgst -sha256 -binary | base64)"
+            echo "Envelope key: derived from BACKUP_ARCHIVE_PASSPHRASE"
+          fi
           echo "::add-mask::$key"
           echo "MORT_BACKUP_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
           if [ "$HAS_SERVICE_ROLE" = "true" ]; then mode=full; else mode=metadata-only; fi
