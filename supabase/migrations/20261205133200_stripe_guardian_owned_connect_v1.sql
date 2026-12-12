@@ -226,7 +226,7 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required' using errcode = '42501';
   end if;
-  if guardian.verification_status <> 'approved'
+  if coalesce(guardian.verification_status::text, '') not in ('verified', 'approved')
      or not exists (
        select 1 from public.verification_cases verification
         where verification.user_id = guardian.id
@@ -363,7 +363,7 @@ begin
   if guardian.date_of_birth is null or guardian.date_of_birth > (current_date - interval '18 years')::date then
     raise exception 'verified_adult_guardian_required';
   end if;
-  if guardian.verification_status <> 'approved'
+  if coalesce(guardian.verification_status::text, '') not in ('verified', 'approved')
      or not exists (
        select 1 from public.verification_cases verification
         where verification.user_id = guardian.id
@@ -578,7 +578,7 @@ begin
       on guardian.id = mapping.guardian_user_id
      and guardian.role = 'guardian'
      and guardian.account_status = 'active'
-     and guardian.verification_status = 'approved'
+     and guardian.verification_status::text in ('verified', 'approved')
      and guardian.date_of_birth <= (current_date - interval '18 years')::date
     join public.profiles teen
       on teen.id = mapping.teen_user_id
@@ -1052,7 +1052,7 @@ begin
         select 1 from public.profiles guardian
          where guardian.id = mapping.guardian_user_id
            and guardian.role = 'guardian' and guardian.account_status = 'active'
-           and guardian.verification_status = 'approved'
+           and guardian.verification_status::text in ('verified', 'approved')
            and guardian.date_of_birth <= (current_date - interval '18 years')::date
            and exists (
              select 1 from public.verification_cases verification
@@ -1087,7 +1087,7 @@ begin
         select 1 from public.profiles guardian
          where guardian.id = mapping.guardian_user_id
            and guardian.role = 'guardian' and guardian.account_status = 'active'
-           and guardian.verification_status = 'approved'
+           and guardian.verification_status::text in ('verified', 'approved')
            and guardian.date_of_birth <= (current_date - interval '18 years')::date
            and exists (
              select 1 from public.verification_cases verification
@@ -1146,7 +1146,7 @@ begin
   if not exists (
     select 1 from public.profiles
      where id = guardian_id and role = 'guardian' and account_status = 'active'
-       and verification_status = 'approved'
+       and verification_status::text in ('verified', 'approved')
        and date_of_birth is not null
        and date_of_birth <= (current_date - interval '18 years')::date
   ) or not exists (

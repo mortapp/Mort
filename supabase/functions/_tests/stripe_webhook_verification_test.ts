@@ -7,8 +7,8 @@ const platformSecret = "whsec_platform";
 const connectSecret = "whsec_connect";
 const stripe = new Stripe("sk_test_placeholder", { telemetry: false });
 
-async function signature(body: string, secret: string) {
-  const timestamp = Math.floor(Date.now() / 1000);
+async function signature(body: string, secret: string, ageSeconds = 0) {
+  const timestamp = Math.floor(Date.now() / 1000) - ageSeconds;
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -148,4 +148,24 @@ Deno.test("enforces platform and Connect event routing", async () => {
   await assertRejects(async () => {
     assertWebhookEventRoute(verifiedConnect.event, "platform");
   });
+});
+
+Deno.test("rejects a correctly signed but replayed (stale) platform payload", async () => {
+  const signed = await signedEvent();
+  const stale = await signature(signed.body, platformSecret, 60 * 60);
+  await assertRejects(
+    () => verifyWebhookEvent(stripe, signed.body, stale, { platform: platformSecret, connect: connectSecret }),
+    PublicError,
+    "invalid_webhook_signature_or_source",
+  );
+});
+
+Deno.test("rejects a tampered body under a valid signature", async () => {
+  const signed = await signedEvent();
+  const tampered = signed.body.replace("pi_test", "pi_attacker");
+  await assertRejects(
+    () => verifyWebhookEvent(stripe, tampered, signed.signature, { platform: platformSecret, connect: connectSecret }),
+    PublicError,
+    "invalid_webhook_signature_or_source",
+  );
 });
