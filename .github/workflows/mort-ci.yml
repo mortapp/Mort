@@ -168,7 +168,7 @@ jobs:
           set -euo pipefail
           if [[ -d /tmp/mort-clean-migration-exclusions ]]; then
             for migration in /tmp/mort-clean-migration-exclusions/*; do
-              [[ -f "$migration" ]] && mv "$migration" supabase/migrations/
+              if [[ -f "$migration" ]]; then mv "$migration" supabase/migrations/; fi
             done
           fi
 
