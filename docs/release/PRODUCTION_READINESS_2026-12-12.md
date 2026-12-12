@@ -58,7 +58,7 @@ chatbot RPCs such as `support_begin_chat` do not exist in production).
 | Item | Status | Evidence |
 |---|---|---|
 | Verify PR #148 / website PR #48 at latest heads | DONE | PR #148 head `23747ba` was merged with `main` on this branch. Website PR #48 head `442855f` is mergeable, with validate and Vercel preview checks green. |
-| CI on latest heads | DONE | See the CI run recorded under section 5. |
+| CI on latest heads | DONE | `MORT CI` run [48992110895](https://github.com/mortapp/Mort/actions/runs/48992110895): all 14 jobs passed, including `production-replica-acceptance`, `disaster-recovery-drill` (backup → destroy → restore → original-password sign-in → post-restore journeys), `backup-restore-drill`, Android APKs and `ios-unsigned-build`. The 4 hosted Stripe jobs were skipped because they need the sandbox secrets. |
 | Android QA with separate debug APK | PARTIAL | CI builds `android-device-test-apk` and `android-prod-device-test-apk`. The BrowserStack device runs fail with `BROWSERSTACK_TESTING_TIME_LIMIT_EXHAUSTED`. OWNER: restore the BrowserStack quota. |
 | Two-device marketplace/messaging/reporting/payment | OWNER | Needs two physical or cloud devices (BrowserStack quota). |
 | iOS source integrity + auth checks | DONE (CI) | CI `ios-release-policy` and `ios-unsigned-build` passed. |
@@ -73,7 +73,7 @@ chatbot RPCs such as `support_begin_chat` do not exist in production).
 | Resend email delivery | PARTIAL | Auth logs show `user_confirmation_requested` with status 200 and no send errors. `RESEND_API_KEY` is set in Vercel production. OWNER: confirm the test confirmation emails arrived in the mortapp.help inbox. |
 | Logging, alerting, incident response, moderation | DONE (docs + checks) | `MORT_INCIDENT_RESPONSE_PLAN.md`, `MORT_SUPPORT_CHAT_RUNBOOK.md`, `MORT_SENTRY_OWNER_SETUP.md`. Staff moderation queue covered by the support test. OWNER: Sentry DSN/alert routing per the setup doc. |
 | Verified production backup | DONE | `MORT Encrypted Backup` run 48991303885 (main) captured the schema snapshot plus feature data (58 tables, 190 rows, SHA-256 `6F0C45C6…BFCD`), encrypted it, and uploaded it with 30-day retention. |
-| Restore drill documented | DONE | See `docs/operations/MORT_BACKUP_AND_DR_REPORT.md`. |
+| Restore drill documented | DONE | The real production backup was restored into a disposable local replica in run [48992111885](https://github.com/mortapp/Mort/actions/runs/48992111885): 58 tables and 190 rows, 0 fingerprint mismatches, 0 column drift, 0 orphaned foreign keys. Details are in `docs/operations/MORT_BACKUP_AND_DR_REPORT.md`. |
 | Rollback procedures | DONE | `docs/operations/MORT_RELEASE_ROLLBACK_RUNBOOK.md` (web via Vercel promote, mobile, database). |
 
 ## Merge gate for PR #148
