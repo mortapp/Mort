@@ -67,7 +67,8 @@ test('staff helper requires active and unblocked status with explicit authentica
   assert.match(staff, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon, authenticated/);
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/);
   assert.match(applied, /20261203150000_harden_staff_role_active_status\.sql/);
-  assert.match(pending, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
+  // Resolved 2026-12-12: live ACL already grants authenticated and denies anon.
+  assert.doesNotMatch(pending, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
 });
 
 

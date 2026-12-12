@@ -32,8 +32,10 @@ declare
   guardian_link_relation regclass;
 begin
   select case
-    when link_table.relkind in ('r','p') then 'public.guardian_links'::regclass
-    when connection_table.relkind in ('r','p') then 'public.guardian_connections'::regclass
+    -- Cast the resolved OIDs, not text literals: a 'name'::regclass literal is
+    -- folded at plan time and errors when that table is absent.
+    when link_table.relkind in ('r','p') then link_table.oid::regclass
+    when connection_table.relkind in ('r','p') then connection_table.oid::regclass
     else null
   end
   into guardian_link_relation

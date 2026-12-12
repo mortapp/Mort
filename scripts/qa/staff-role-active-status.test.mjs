@@ -18,6 +18,10 @@ const appliedLedger = fs.readFileSync(
   path.resolve(import.meta.dirname, '../../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt'),
   'utf8',
 );
+const resolvedLedger = fs.readFileSync(
+  new URL('../../supabase/production-baseline-migrations/RESOLVED_FROM_PENDING_2026-12-12.md', import.meta.url),
+  'utf8',
+);
 const pendingLedger = fs.readFileSync(
   path.resolve(import.meta.dirname, '../../supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt'),
   'utf8',
@@ -96,7 +100,9 @@ test('staff-role check is caller-bound, least-privilege, and uses a fixed search
 test('already-applied staff hardening is recorded as applied, not pending', () => {
   assert.match(appliedLedger, /20261203150000_harden_staff_role_active_status\.sql/);
   assert.doesNotMatch(pendingLedger, /20261203150000_harden_staff_role_active_status\.sql/);
-  assert.match(pendingLedger, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
+  // Resolved 2026-12-12: production ACL already matched the forward repair.
+  assert.doesNotMatch(pendingLedger, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
+  assert.match(resolvedLedger, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql` \| superseded/);
 });
 
 test('forward ACL repair allows authenticated RLS evaluation but keeps anon denied', () => {
