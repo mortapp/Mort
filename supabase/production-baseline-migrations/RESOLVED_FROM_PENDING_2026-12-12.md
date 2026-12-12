@@ -22,7 +22,7 @@ Each was dry-run inside a rolled-back transaction on `jxbnrkasktbhtiujkhay` with
 
 `APPLIED_PRODUCTION_MIGRATIONS.txt` was compared with `supabase_migrations.schema_migrations` on `jxbnrkasktbhtiujkhay` (157 rows). Every production version after the pinned 2026-11-12 baseline and the 27 recovered 2026-11-13..15 sources is now listed, with one fix:
 
-- `20261205045000_support_authorize_fail_closed` was in the production ledger with **null `statements`** (applied without a recorded payload) and absent from the manifest. Live `public.support_internal_authorize()` was compared to `supabase/migrations/20261205045000_support_authorize_fail_closed.sql`: identical logic (only table aliases differ); EXECUTE is service_role only. The source was copied here and inserted in ledger order.
+- `20261205045000_support_authorize_fail_closed` was in the production ledger with **null `statements`** (applied without a recorded payload) and absent from the manifest. Live `public.support_internal_authorize()` was compared to `supabase/migrations/20261205045000_support_authorize_fail_closed.sql`: byte-identical logic to the `main` source (`function`/`namespace` aliases); EXECUTE is service_role only. The source was copied here and inserted in ledger order.
 
 New production entries this session: 20261212150316 support port, 20261212150755 guardian invite response, 20261212151014 attestation secret reader, 20261212151454 job execution gate.
 

@@ -13,11 +13,11 @@ as $$
     and to_regclass('public.support_ticket_messages') is not null
     and exists (
       select 1
-      from pg_proc as proc
-      join pg_namespace as ns on ns.oid = proc.pronamespace
-      where ns.nspname = 'public'
-        and proc.proname = 'support_begin_chat'
-    );
+      from pg_proc function
+      join pg_namespace namespace on namespace.oid = function.pronamespace
+      where namespace.nspname = 'public'
+        and function.proname = 'support_begin_chat'
+    )
 $$;
 
 revoke all on function public.support_internal_authorize() from public, anon, authenticated;

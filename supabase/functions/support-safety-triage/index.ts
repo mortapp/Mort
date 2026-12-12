@@ -1,3 +1,5 @@
 import { serveSupportFunction } from "../_shared/support_runtime.ts";
+import { serveSupportUnavailable, supportSchemaReady } from "../_shared/support_unavailable.ts";
 
-serveSupportFunction("safety-triage");
+if (supportSchemaReady()) serveSupportFunction("safety-triage");
+else serveSupportUnavailable();
