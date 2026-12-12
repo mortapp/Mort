@@ -51,6 +51,7 @@ const report = {
   rowsRestored: 0,
   fingerprintMismatches: [],
   missingTables: [],
+  columnDrift: [],
   orphanedForeignKeys: [],
   authReferencesNotInScope: [],
 };
@@ -90,8 +91,22 @@ try {
   for (const key of keys) {
     const { rows: src } = await client.query(`
       select count(*)::int as n, md5(coalesce(string_agg(v, E'\\n' order by v), '')) as h
-      from (select e::text as v from jsonb_array_elements($1::jsonb) e) s`,
+      from (select to_jsonb(jsonb_populate_record(null::${qualify(key)}, e))::text as v
+            from jsonb_array_elements($1::jsonb) e) s`,
       [JSON.stringify(snapshot.tables[key])]);
+    // Normalizing through the table's row type makes the comparison value-
+    // based (the backup writer serializes numerics as JS numbers, so 25.00 is
+    // stored as 25). Column drift is checked separately so a missing or extra
+    // column can never be hidden by that normalization.
+    const { rows: drift } = await client.query(`
+      with snap as (select distinct jsonb_object_keys(e) k from jsonb_array_elements($1::jsonb) e),
+           tgt as (select column_name::text k from information_schema.columns where table_schema = $2 and table_name = $3)
+      select (select coalesce(array_agg(k order by k), '{}') from snap where k not in (select k from tgt)) as snapshot_only,
+             (select coalesce(array_agg(k order by k), '{}') from tgt where k not in (select k from snap)) as target_only`,
+      [JSON.stringify(snapshot.tables[key]), ...key.split(".")]);
+    if (snapshot.tables[key].length && (drift[0].snapshot_only.length || drift[0].target_only.length)) {
+      report.columnDrift.push({ table: key, snapshotOnly: drift[0].snapshot_only, targetOnly: drift[0].target_only });
+    }
     const { rows: dst } = await client.query(`
       select count(*)::int as n, md5(coalesce(string_agg(v, E'\\n' order by v), '')) as h
       from (select to_jsonb(t)::text as v from ${qualify(key)} t) s`);
@@ -153,10 +168,13 @@ console.log(`[prod-restore-drill] restored rows=${report.rowsRestored} in ${repo
 console.log(`[prod-restore-drill] fingerprint mismatches=${report.fingerprintMismatches.length}`);
 for (const m of report.fingerprintMismatches) console.log(`  - ${m.table}: snapshot=${m.snapshotRows} restored=${m.restoredRows} hash_match=${m.hashMatch}`);
 for (const m of report.fingerprintMismatches) for (const c of m.differingColumns ?? []) console.log(`    ${m.table}.${c.column}: in_snapshot=${c.inSnapshot} in_restored=${c.inRestored} values_match=${c.valuesMatch}`);
+console.log(`[prod-restore-drill] column drift tables=${report.columnDrift.length}`);
+for (const d of report.columnDrift) console.log(`  - ${d.table}: snapshot_only=${d.snapshotOnly.join("|")} target_only=${d.targetOnly.join("|")}`);
 console.log(`[prod-restore-drill] orphaned public/storage foreign keys=${report.orphanedForeignKeys.length}`);
 for (const o of report.orphanedForeignKeys) console.log(`  - ${o.child} -> ${o.parent} (${o.constraint}): ${o.orphanRows}`);
 console.log(`[prod-restore-drill] references to auth.* (outside backup scope)=${report.authReferencesNotInScope.length}`);
 for (const o of report.authReferencesNotInScope) console.log(`  - ${o.child} -> ${o.parent} (${o.constraint}): ${o.orphanRows}`);
 if (report.fingerprintMismatches.length) fail("restored data does not match the production snapshot");
+if (report.columnDrift.length) fail("snapshot and target schemas differ");
 if (report.orphanedForeignKeys.length) fail("restored data has orphaned public/storage foreign keys");
 console.log("[prod-restore-drill] PASS");
