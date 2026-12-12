@@ -1,0 +1,113 @@
+name: MORT Production Full DR Drill
+
+# Read-only full disaster-recovery backup of production (auth identities,
+# private + public schemas, Storage buckets/object metadata, sequences) sealed
+# in the AES-256-GCM envelope, then restored into a disposable LOCAL replica on
+# the runner and verified (table hashes, FKs, sequences, Auth service accepts
+# every restored user, bcrypt hashes intact, a restored account signs in and is
+# RLS-scoped). Never writes to a hosted project.
+#
+# Storage object BYTES need SUPABASE_SERVICE_ROLE_KEY in `backend-operations`.
+# Until the owner adds it the drill runs in metadata-only mode and says so in
+# the report; once the secret exists it switches to full mode automatically.
+#
+# Encryption key: sha256("mort-full-dr-v1:" + BACKUP_ARCHIVE_PASSPHRASE),
+# base64. Anyone holding the passphrase (owner key manager) can decrypt.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 7 * * 1"
+  push:
+    branches:
+      - ops/prod-full-dr-drill
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mort-production-full-dr-drill
+  cancel-in-progress: false
+
+jobs:
+  full-dr-drill:
+    environment: backend-operations
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.1
+      - run: pnpm install --frozen-lockfile
+      - name: Derive envelope key and storage mode
+        env:
+          BACKUP_ARCHIVE_PASSPHRASE: ${{ secrets.BACKUP_ARCHIVE_PASSPHRASE }}
+          HAS_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_ARCHIVE_PASSPHRASE"
+          key="$(printf '%s' "mort-full-dr-v1:$BACKUP_ARCHIVE_PASSPHRASE" | openssl dgst -sha256 -binary | base64)"
+          echo "::add-mask::$key"
+          echo "MORT_BACKUP_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
+          if [ "$HAS_SERVICE_ROLE" = "true" ]; then mode=full; else mode=metadata-only; fi
+          echo "DR_STORAGE_BYTES=$mode" >> "$GITHUB_ENV"
+          echo "Storage mode: $mode"
+      - name: Back up production (read-only)
+        env:
+          DR_SOURCE: production
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DR_OUT: ${{ runner.temp }}/dr
+          DR_SUMMARY: ${{ runner.temp }}/dr-backup-summary.json
+        run: |
+          umask 077
+          node scripts/dr/dr-full-backup.mjs
+      - name: Upload encrypted full DR backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: mort-full-dr-backup
+          path: ${{ runner.temp }}/dr/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Build empty disposable production replica
+        env:
+          REPLICA_OUT: ${{ runner.temp }}/replica-out
+          BUILD_ONLY: "1"
+        run: scripts/qa/replica/build-and-test.sh
+      - name: Restore into replica and verify
+        env:
+          REPLICA_OUT: ${{ runner.temp }}/replica-out
+          DR_REPORT: ${{ runner.temp }}/dr-restore-report.json
+        run: |
+          set -euo pipefail
+          set -a; . "$REPLICA_OUT/replica.env"; set +a
+          f="$(ls "$RUNNER_TEMP"/dr/*.enc | head -1)"
+          DR_TARGET=local \
+          DR_LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres \
+          DR_LOCAL_API_URL="$API_URL" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          DR_BACKUP="$f" \
+          DR_EXPECTED_SOURCE_REF=jxbnrkasktbhtiujkhay \
+          DR_VERIFY_AUTH_SIGNIN=1 \
+          node scripts/dr/dr-full-restore.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-full-dr-drill-report
+          path: |
+            ${{ runner.temp }}/dr-backup-summary.json
+            ${{ runner.temp }}/dr-restore-report.json
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Destroy replica
+        if: always()
+        run: (cd supabase/production-replica && supabase stop --no-backup) || true
