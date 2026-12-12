@@ -6,6 +6,7 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261207180500_mort_current_staff_roles_rpc.sql", import.meta.url),
   "utf8",
 );
+const migrationCode = migration.replace(/--[^\n]*/g, "");
 
 test("current staff role RPC is caller-bound and exposes only booleans", () => {
   assert.match(migration, /create or replace function public\.mort_current_staff_roles_v1\(\)/i);
@@ -15,7 +16,7 @@ test("current staff role RPC is caller-bound and exposes only booleans", () => {
   assert.match(migration, /private\.has_staff_role\(array\['moderator'\]/i);
   assert.match(migration, /'is_admin'/i);
   assert.match(migration, /'is_moderator'/i);
-  assert.doesNotMatch(migration, /p_user_id|p_target_user_id|auth\.uid\(\)\s*,/i);
+  assert.doesNotMatch(migrationCode, /p_user_id|p_target_user_id|auth\.uid\(\)\s*,/i);
 });
 
 test("current staff role RPC is authenticated-only", () => {
