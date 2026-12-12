@@ -10,9 +10,11 @@ Status key: **DONE** = implemented and verified with the evidence listed.
 credential, device, paid quota or third-party approval. Nothing marked OWNER
 was faked.
 
-Stripe live mode stays **off**. `SUPPORT_SCHEMA_READY` stays **unset** (the
-chatbot RPCs such as `support_begin_chat` do not exist in production).
-`verification_intake_approved` stays **false** in production.
+Stripe live mode stays **off**. `SUPPORT_SCHEMA_READY` stays **unset**. The
+chatbot schema is now applied and verified (section 6), but enabling it is
+gated on support staffing (authorization A1 in
+`MORT_RELEASE_AUTHORIZATION_2026-12-12.md`). `verification_intake_approved`
+stays **false** in production.
 
 ## 1. Backend and database
 
@@ -76,6 +78,25 @@ chatbot RPCs such as `support_begin_chat` do not exist in production).
 | Restore drill documented | DONE | The real production backup was restored into a disposable local replica in run [48992111885](https://github.com/mortapp/Mort/actions/runs/48992111885): 58 tables and 190 rows, 0 fingerprint mismatches, 0 column drift, 0 orphaned foreign keys. Details are in `docs/operations/MORT_BACKUP_AND_DR_REPORT.md`. |
 | Rollback procedures | DONE | `docs/operations/MORT_RELEASE_ROLLBACK_RUNBOOK.md` (web via Vercel promote, mobile, database). |
 
+## 6. Support chatbot completion (evening update)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Chatbot schema | DONE | `20261212201124_support_chatbot_port.sql` applied to production: 15 tables, KB with 8 published and 4 draft articles, `support-attachments` bucket. The source is in `supabase/production-baseline-migrations/` and listed in the manifest. |
+| Safety boundaries | DONE | 192-case classifier evaluation on production: 192/192, 0 under-escalations, 0 over-escalations. Probing found and fixed several under-escalations: being followed home, bleeding/unconscious/overdose, a self-reported age of 12 or under, and raw SSN, card or password disclosures (previously level 0 with the AI provider allowed). Sensitive values are now redacted server-side before storage (`private.support_redact_sensitive`). Financial-safety config is disabled and routes to support. Dead KB links were replaced with live mortapp.org pages. |
+| Escalation and human handoff | DONE | DB suite `support_chatbot_port_test.sql` passed on the local replica, as a production dry run (rolled back), and post-apply on production. Covered: level 2 and 3 handoffs create tickets in the right queue, safety handoffs are exempt from the routine 5/h escalate limit, transcripts are visible to the assigned staff and safety reviewer only (audited), requester isolation holds, and the ops dashboard is manager-only. A negative control (planted anon grant) was caught. |
+| All 13 chat-dependent functions | DONE (verified, kept closed) | A local replica E2E of all 14 support functions with `SUPPORT_SCHEMA_READY=true` passed 59/59 (`scripts/qa/replica/e2e.mjs` and `harness.ts`). Production functions were redeployed at v5 from repo code and return `503 support_temporarily_unavailable` (verified). Per instructions, they stay closed until staffing is signed. |
+| Contract tests | DONE | `node --test scripts/qa/*.test.mjs`: 128/128 pass, including `support-chatbot-port.test.mjs`. |
+
+## 7. Evening updates to sections 3–5
+
+- **Stripe hosted CI:** a URL misconfiguration was fixed. The hosted jobs targeted the legacy `stripe-assignment-webhook`, which is not deployed on the test project, and the gate requires `stripe-webhook`. Hosted E2E is still **OWNER**: it needs the sandbox secrets listed in the release authorization doc (section 5), plus `sandbox_provider_qa_approved=true` on the test project only.
+- **`stripe-local-regression`:** the onboarding QA bug (`MORT_DOB_IMMUTABLE`) is fixed. The remaining pre-existing failure is dev-chain drift in `save_job_draft_or_publish` vs `jobs_check2`; it is not a production defect (see release doc, section 5).
+- **Backup completeness:** login accounts and auth records are now backed up and restore-verified from production (run [49022605263](https://github.com/mortapp/Mort/actions/runs/49022605263)). Storage bytes still need `SUPABASE_SERVICE_ROLE_KEY` (**OWNER**). Auth configuration recovery is documented in the DR report.
+- **Monitoring:** the scheduled production health probe was added (11/11 PASS against production). The Sentry DSN is still **OWNER**.
+- **Email:** inbound (IONOS MX) and outbound (Resend DKIM and return-path) DNS were verified. Inbox receipt is **OWNER**.
+- **Release authorization, final config review, rollback:** `docs/release/MORT_RELEASE_AUTHORIZATION_2026-12-12.md`.
+
 ## Merge gate for PR #148
 
 PR #148 switches the backup workflow to the AES-256-GCM envelope, which
@@ -91,9 +112,15 @@ requires `MORT_BACKUP_ENCRYPTION_KEY`. That key is not configured in the
 
 ## Remaining owner actions
 
+See the authorization table in `MORT_RELEASE_AUTHORIZATION_2026-12-12.md`
+(A1–A9: staffing, inboxes, monitoring, legal, tax, insurance, identity
+privacy, payment launch, go-live). In addition:
+
 1. Restore BrowserStack quota, then rerun the Android/iOS device workflows and the two-device QA.
 2. Provide Apple signing credentials for the iOS signed build and real-device QA.
 3. Add the Stripe sandbox `QA_*` secrets so the hosted Stripe E2E jobs can run. Live mode stays off until the payment launch review.
-4. Confirm receipt of the Resend test emails.
+4. Confirm receipt of the Resend test emails and of mail to support@, privacy@ and safety@.
+7. Add `SUPABASE_SERVICE_ROLE_KEY` to `backend-operations` so the weekly full DR drill also backs up and verifies Storage bytes.
+8. Merge the new workflows to `main` so the health probe and the weekly full DR drill run on schedule.
 5. Create `MORT_BACKUP_ENCRYPTION_KEY` and add environment reviewers before merging PR #148.
 6. Optional: upgrade to Supabase Pro for automatic daily backups/PITR and the dashboard leaked-password toggle.
