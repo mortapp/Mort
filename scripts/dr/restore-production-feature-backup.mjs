@@ -97,7 +97,20 @@ try {
       from (select to_jsonb(t)::text as v from ${qualify(key)} t) s`);
     report.rowsRestored += dst[0].n;
     if (src[0].n !== dst[0].n || src[0].h !== dst[0].h) {
-      report.fingerprintMismatches.push({ table: key, snapshotRows: src[0].n, restoredRows: dst[0].n, hashMatch: src[0].h === dst[0].h });
+      // Column-level diagnosis (names only): key-set drift and per-column hashes.
+      const { rows: diag } = await client.query(`
+        with s as (select e from jsonb_array_elements($1::jsonb) e),
+             d as (select to_jsonb(t) e from ${qualify(key)} t),
+             cols as (select distinct k from (select jsonb_object_keys(e) k from s union all select jsonb_object_keys(e) from d) x)
+        select k,
+               (select count(*) from s where s.e ? k)::int as in_snapshot,
+               (select count(*) from d where d.e ? k)::int as in_restored,
+               (select md5(coalesce(string_agg(coalesce(s.e->>k,'<null>'), ',' order by coalesce(s.e->>k,'<null>')),'')) from s)
+                 = (select md5(coalesce(string_agg(coalesce(d.e->>k,'<null>'), ',' order by coalesce(d.e->>k,'<null>')),'')) from d) as same
+        from cols order by k`, [JSON.stringify(snapshot.tables[key])]);
+      const differing = diag.filter((r) => !r.same || r.in_snapshot !== r.in_restored)
+        .map((r) => ({ column: r.k, inSnapshot: r.in_snapshot, inRestored: r.in_restored, valuesMatch: r.same }));
+      report.fingerprintMismatches.push({ table: key, snapshotRows: src[0].n, restoredRows: dst[0].n, hashMatch: src[0].h === dst[0].h, differingColumns: differing });
     }
   }
 
@@ -139,6 +152,7 @@ console.log(`[prod-restore-drill] snapshot sha256=${sha256} tables=${report.tabl
 console.log(`[prod-restore-drill] restored rows=${report.rowsRestored} in ${report.restoreMs}ms`);
 console.log(`[prod-restore-drill] fingerprint mismatches=${report.fingerprintMismatches.length}`);
 for (const m of report.fingerprintMismatches) console.log(`  - ${m.table}: snapshot=${m.snapshotRows} restored=${m.restoredRows} hash_match=${m.hashMatch}`);
+for (const m of report.fingerprintMismatches) for (const c of m.differingColumns ?? []) console.log(`    ${m.table}.${c.column}: in_snapshot=${c.inSnapshot} in_restored=${c.inRestored} values_match=${c.valuesMatch}`);
 console.log(`[prod-restore-drill] orphaned public/storage foreign keys=${report.orphanedForeignKeys.length}`);
 for (const o of report.orphanedForeignKeys) console.log(`  - ${o.child} -> ${o.parent} (${o.constraint}): ${o.orphanRows}`);
 console.log(`[prod-restore-drill] references to auth.* (outside backup scope)=${report.authReferencesNotInScope.length}`);
