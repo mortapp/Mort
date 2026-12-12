@@ -120,7 +120,7 @@ privacy, payment launch, go-live). In addition:
 2. Provide Apple signing credentials for the iOS signed build and real-device QA.
 3. Add the Stripe sandbox `QA_*` secrets so the hosted Stripe E2E jobs can run. Live mode stays off until the payment launch review.
 4. Confirm receipt of the Resend test emails and of mail to support@, privacy@ and safety@.
-7. Add `SUPABASE_SERVICE_ROLE_KEY` to `backend-operations` so the weekly full DR drill also backs up and verifies Storage bytes.
-8. Merge the new workflows to `main` so the health probe and the weekly full DR drill run on schedule.
-5. Create `MORT_BACKUP_ENCRYPTION_KEY` and add environment reviewers before merging PR #148.
-6. Optional: upgrade to Supabase Pro for automatic daily backups/PITR and the dashboard leaked-password toggle.
+5. Add `SUPABASE_SERVICE_ROLE_KEY` to `backend-operations` so the weekly full DR drill also backs up and verifies Storage bytes.
+6. Merge the new workflows to `main` so the health probe and the weekly full DR drill run on schedule.
+7. Create `MORT_BACKUP_ENCRYPTION_KEY` and add environment reviewers before merging PR #148.
+8. Optional: upgrade to Supabase Pro for automatic daily backups/PITR and the dashboard leaked-password toggle.
