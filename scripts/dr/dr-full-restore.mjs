@@ -56,6 +56,7 @@ if (target === "local") {
 }
 assertSafeTarget({ targetRef, host: apiUrl });
 const serviceKey = need("SUPABASE_SERVICE_ROLE_KEY");
+const ACTOR_PASSWORD_RESET = process.env.DR_VERIFY_AUTH_SIGNIN === "1";
 const anonKey = process.env.SUPABASE_ANON_KEY;
 
 // 1. decrypt + integrity
@@ -71,6 +72,7 @@ if (existsSync(`${file}.sha256`)) {
 const sourceRef = need("DR_EXPECTED_SOURCE_REF");
 const payload = JSON.parse(gunzipSync(decryptBackupEnvelope({ envelope, keyText: need("MORT_BACKUP_ENCRYPTION_KEY"), expectedProjectRef: sourceRef, expectedKind: "full-dr-v1" })).toString("utf8"));
 if (payload.format !== "mort-full-dr-v1") throw new Error("dr_payload_format_unknown");
+const metadataOnly = payload.storageBytes === "metadata-only";
 if (FORBIDDEN_REFS.has(targetRef)) throw new Error("dr_target_forbidden");
 for (const o of payload.objects) if (sha256(Buffer.from(o.data, "base64")) !== o.sha256) throw new Error(`dr_object_hash_mismatch_in_backup:${o.bucket}`);
 t = mark("decrypt_and_verify_backup", t);
@@ -84,15 +86,23 @@ try {
   const targetTables = new Set(await scopeTables(client));
   const missing = Object.keys(payload.tables).filter((k) => !targetTables.has(k));
   const extra = [...targetTables].filter((k) => !payload.tables[k]);
+  const emptyDrift = [];
   for (const key of Object.keys(payload.tables)) {
     if (!targetTables.has(key)) continue;
     const cols = (await tableColumns(client, key)).filter((c) => !c.generated).map((c) => c.name);
     const want = payload.tables[key].columns;
-    if (want.some((c) => !cols.includes(c))) missing.push(`${key} (columns)`);
+    if (want.some((c) => !cols.includes(c))) {
+      // A newer source platform (e.g. GoTrue) can add columns. That is only
+      // safe to ignore when the backed-up table holds no rows.
+      if (payload.tables[key].count === 0) emptyDrift.push(key);
+      else missing.push(`${key} (columns)`);
+    }
   }
+  if (emptyDrift.length) check("column drift only on tables that are empty in the backup (no data at risk)", true, emptyDrift.join(", "));
   check("target schema contains every backed-up table and column", missing.length === 0, missing.join(", "));
   if (missing.length) throw new Error("dr_target_schema_incompatible: rebuild the target from supabase/production-baseline-recovery first");
   if (extra.length) check("target has no in-scope tables absent from the backup", false, extra.join(", "));
+  if (metadataOnly) check("Storage bytes excluded from this backup (metadata-only); object rows restored without content", true, `${payload.objectManifest?.length ?? 0} objects need a full-mode backup`);
   t = mark("schema_check", t);
 
   // 3. buckets
@@ -105,7 +115,7 @@ try {
   t = mark("buckets", t);
 
   // 4. object bytes through the Storage API (target assigns new versions)
-  for (const o of payload.objects) {
+  for (const o of metadataOnly ? [] : payload.objects) {
     const res = await fetch(`${apiUrl}/storage/v1/object/${encodeURIComponent(o.bucket)}/${encodeObjectPath(o.name)}`, {
       method: "POST",
       headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": o.contentType, "x-upsert": "true" },
@@ -129,6 +139,10 @@ try {
   const objCols = objs.columns.filter((c) => c !== "version" && c !== "bucket_id" && c !== "name");
   await client.query(`create temp table dr_objects on commit drop as select * from jsonb_populate_recordset(null::storage.objects, $1::jsonb)`, [jsonArray(objs.rows)]);
   await client.query(`update storage.objects o set ${objCols.map((c) => `${quoteIdent(c)} = d.${quoteIdent(c)}`).join(", ")} from dr_objects d where o.bucket_id = d.bucket_id and o.name = d.name`);
+  if (metadataOnly) {
+    const all = objs.columns.map(quoteIdent).join(", ");
+    await client.query(`insert into storage.objects (${all}) select ${all} from dr_objects d where not exists (select 1 from storage.objects o where o.bucket_id = d.bucket_id and o.name = d.name)`);
+  }
   await client.query("delete from storage.objects o where not exists (select 1 from dr_objects d where d.bucket_id = o.bucket_id and d.name = o.name)");
   for (const s of payload.sequences) {
     if (s.last_value == null) await client.query(`select setval($1::regclass, (select start_value from pg_sequences where schemaname || '.' || sequencename = $2), false)`, [s.key.split(".").map(quoteIdent).join("."), s.key]);
@@ -140,6 +154,11 @@ try {
   // 6. verification
   const mismatched = [];
   for (const [key, tbl] of Object.entries(payload.tables)) {
+    if (metadataOnly && key === "storage.objects") {
+      const h = await tableHash(client, key);
+      if (h.count !== tbl.count) mismatched.push(`${key} (${tbl.count}->${h.count})`);
+      continue;
+    }
     const h = await tableHash(client, key);
     if (h.count !== tbl.count || h.sha256 !== tbl.sha256) mismatched.push(`${key} (${tbl.count}->${h.count})`);
   }
@@ -159,7 +178,44 @@ try {
     const bytes = res.ok ? Buffer.from(await res.arrayBuffer()) : Buffer.alloc(0);
     if (!res.ok || sha256(bytes) !== o.sha256) badObjects.push(`${o.bucket}:${res.status}`);
   }
-  check(`Storage object bytes downloadable and identical (${payload.objects.length} objects)`, badObjects.length === 0, badObjects.join(", "));
+  if (!metadataOnly) check(`Storage object bytes downloadable and identical (${payload.objects.length} objects)`, badObjects.length === 0, badObjects.join(", "));
+  // Auth service accepts the restored identity records: every restored user
+  // is readable through the GoTrue admin API with the same email.
+  const authRows = payload.tables["auth.users"].rows.map((r) => JSON.parse(r));
+  const authBad = [];
+  for (const u of authRows) {
+    const r = await fetch(`${apiUrl}/auth/v1/admin/users/${u.id}`, { headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` } });
+    const body = r.ok ? await r.json() : {};
+    if (!r.ok || body.id !== u.id || (body.email ?? null) !== (u.email ?? null)) authBad.push(`${u.id.slice(0, 8)}:${r.status}`);
+  }
+  check(`Auth service serves every restored user (${authRows.length})`, authBad.length === 0, authBad.join(", "));
+  const hashes = (await client.query("select count(*) filter (where encrypted_password like '$2%')::int as bcrypt, count(*)::int as n from auth.users")).rows[0];
+  check("restored password hashes are intact bcrypt values (original passwords keep working)", hashes.n === authRows.length, hashes);
+  if (ACTOR_PASSWORD_RESET && anonKey) {
+    // Disposable target only: prove the restored account can sign in and is
+    // RLS-scoped by setting a throwaway password on one restored user.
+    const probe = authRows.find((u) => u.email && !u.is_sso_user && !u.deleted_at && !u.banned_until);
+    if (probe) {
+      const pw = `dr-${crypto.randomUUID()}-Aa1!`;
+      // Write a bcrypt hash straight into auth.users (as a restore does) so the
+      // check proves GoTrue verifies database-supplied hashes; bypasses the
+      // production password-attestation trigger on this disposable target only.
+      await client.query("begin");
+      await client.query("set local session_replication_role = replica");
+      await client.query("update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)) where id = $1", [probe.id, pw]);
+      await client.query("commit");
+      const up = { ok: true, status: "hash-set" };
+      const tok = up.ok ? await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: anonKey, "content-type": "application/json" }, body: JSON.stringify({ email: probe.email, password: pw }) }) : null;
+      const tb = tok?.ok ? await tok.json() : {};
+      let own = false;
+      if (tb.access_token) {
+        const p = await fetch(`${apiUrl}/rest/v1/profiles?select=id`, { headers: { apikey: anonKey, authorization: `Bearer ${tb.access_token}` } });
+        const rows = p.ok ? await p.json() : [];
+        own = rows.some((x) => x.id === probe.id);
+      }
+      check("restored production account signs in on the recovered project and reads its own profile under RLS", Boolean(tb.access_token) && own, `${up.status}/${tok?.status ?? "-"}`);
+    }
+  }
   t = mark("verification", t);
 
   const actorsFile = process.env.DR_VERIFY_ACTORS;

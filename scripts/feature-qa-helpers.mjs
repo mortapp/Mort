@@ -712,7 +712,7 @@ export async function withQaUsers(scope, definitions, run) {
                 dob = $5::date,
                 city = 'Indianapolis',
                 state = 'IN',
-                onboarding_completed = true,
+                onboarding_completed = ($5::date is not null),
                 account_status = 'active',
                 verification_status = $6::public.verification_status,
                 payment_preference = 'cash',
@@ -726,7 +726,8 @@ export async function withQaUsers(scope, definitions, run) {
             definition.role,
             `QA ${definition.key}`,
             `qa_${definition.key}_${suffix.replaceAll("-", "_")}`.slice(0, 40),
-            teen ? "2011-01-15" : "1990-01-15",
+            // Fresh-account journeys start without a DOB; DOB is immutable once set.
+            definition.withoutDob ? null : teen ? "2011-01-15" : "1990-01-15",
             identityVerified ? "approved" : "not_started",
             user.isTest,
           ],

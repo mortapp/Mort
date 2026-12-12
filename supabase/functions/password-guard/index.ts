@@ -13,10 +13,24 @@ const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// The database verifies attestations with the Vault secret
+// `mort_password_attestation_secret`. Prefer an explicit function secret, and
+// otherwise load the same Vault value through the service-role-only reader so
+// the function and database can never drift. Missing secret => 503 (fail closed).
+let attestationSecret = Deno.env.get("MORT_PASSWORD_ATTESTATION_SECRET");
+if (!attestationSecret) {
+  const { data, error } = await admin.rpc(
+    "service_get_password_attestation_secret",
+  );
+  if (!error && typeof data === "string" && data.length >= 32) {
+    attestationSecret = data;
+  }
+}
+
 Deno.serve(createPasswordGuardHandler({
   supabaseUrl,
   anonKey,
-  attestationSecret: Deno.env.get("MORT_PASSWORD_ATTESTATION_SECRET"),
+  attestationSecret,
   consumeSignupQuota: async (bucketKey, limit, windowSeconds) => {
     const { data, error } = await admin.rpc(
       "mort_consume_password_guard_rate_limit",

@@ -26,7 +26,13 @@ import {
 const need = (k) => { const v = process.env[k]; if (!v) throw new Error(`${k}_required`); return v; };
 const source = need("DR_SOURCE");
 const keyText = need("MORT_BACKUP_ENCRYPTION_KEY");
-const serviceKey = need("SUPABASE_SERVICE_ROLE_KEY");
+// DR_STORAGE_BYTES=metadata-only backs up auth, private, public and Storage
+// metadata with only the database password; object bytes are recorded in a
+// manifest (bucket, name, size) but not downloaded. Use it until the
+// service-role key is provisioned; the full mode remains the target state.
+const storageMode = process.env.DR_STORAGE_BYTES ?? "full";
+if (!["full", "metadata-only"].includes(storageMode)) throw new Error("DR_STORAGE_BYTES must be full or metadata-only");
+const serviceKey = storageMode === "full" ? need("SUPABASE_SERVICE_ROLE_KEY") : null;
 const out = process.env.DR_OUT ?? "backups/dr";
 
 let projectRef, clientConfig, apiUrl;
@@ -58,6 +64,8 @@ const payload = {
   tables: {},
   sequences: [],
   objects: [],
+  storageBytes: storageMode,
+  objectManifest: [],
 };
 try {
   // One consistent snapshot for every table and the object list.
@@ -75,7 +83,8 @@ try {
   )).rows;
   await client.query("commit");
 
-  for (const o of objects) {
+  payload.objectManifest = objects.map((o) => ({ bucket: o.bucket_id, name: o.name, size: o.size == null ? null : Number(o.size) }));
+  for (const o of storageMode === "full" ? objects : []) {
     const res = await fetch(`${apiUrl}/storage/v1/object/authenticated/${encodeURIComponent(o.bucket_id)}/${encodeObjectPath(o.name)}`, {
       headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
     });
@@ -100,6 +109,7 @@ const tableCount = Object.keys(payload.tables).length;
 const rowCount = Object.values(payload.tables).reduce((n, t) => n + t.count, 0);
 const summary = { file, projectRef, generatedAt: payload.generatedAt, tables: tableCount, rows: rowCount,
   authUsers: payload.tables["auth.users"]?.count ?? 0, privateTables: Object.keys(payload.tables).filter((k) => k.startsWith("private.")).length,
+  storageBytes: storageMode, objectsInManifest: payload.objectManifest.length,
   objects: payload.objects.length, objectBytes: payload.objects.reduce((n, o) => n + o.size, 0), seconds: (Date.now() - started) / 1000 };
 console.log(JSON.stringify(summary));
 if (process.env.DR_SUMMARY) writeFileSync(process.env.DR_SUMMARY, JSON.stringify(summary, null, 2));
