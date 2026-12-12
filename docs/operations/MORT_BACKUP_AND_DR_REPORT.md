@@ -1,8 +1,47 @@
 # MORT Backup And Disaster-Recovery Report
 
-Updated: 3 December 2026
+Updated: 12 December 2026
 
-## Verified production target
+## Current evidence (12 December 2026)
+
+| Item | Current evidence |
+|---|---|
+| Authoritative project | `jxbnrkasktbhtiujkhay` (Supabase Free plan: **no** platform-managed daily backups or PITR) |
+| Applied migrations | 157 ledger rows; manifest reconciled |
+| Current verified encrypted production artifact | **Yes**: `MORT Encrypted Backup` run [48991303885](https://github.com/mortapp/Mort/actions/runs/48991303885) on `main`, 2026-12-12 15:25Z. Schema snapshot (100 relations, 113 policies, 263 functions, 157 migrations) plus feature data (58 tables, 190 rows, plaintext SHA-256 `6F0C45C61AB68450D1212D0260C5E089718CC5E02EB15FEBC5775A973692BFCD`). Ciphertext SHA-256 `6fc323fb…d8b0`. Artifact `mort-encrypted-backup` is retained until 2027-01-11. |
+| Production restore drill | **PASS**: `MORT Production Backup Restore Drill` run [48992111885](https://github.com/mortapp/Mort/actions/runs/48992111885) |
+| Synthetic full DR drill (auth + private + public + Storage bytes) | CI job `disaster-recovery-drill` (local replicas) |
+| Weekly schedule | `17 7 * * 1` on `main`, succeeding |
+
+### Production restore drill result
+
+`.github/workflows/mort-production-restore-drill.yml` together with
+`scripts/dr/restore-production-feature-backup.mjs`:
+
+1. Downloaded the real encrypted artifact from run 48991303885.
+2. Verified the ciphertext checksum (expected = actual).
+3. Confirmed that a wrong passphrase cannot decrypt it.
+4. Decrypted it with `BACKUP_ARCHIVE_PASSPHRASE` and confirmed the plaintext SHA-256 matches the value logged at backup time.
+5. Built an empty, disposable local replica of production (baseline plus ledger replay, `BUILD_ONLY=1`).
+6. Restored all 58 tables and 190 rows (about 100 ms), with fingerprints computed per table and per row:
+   - **0 mismatches**
+   - **0 column drift**
+   - **0 orphaned public/Storage foreign keys**
+7. Destroyed the plaintext and the replica. Only a counts-and-hashes report was uploaded.
+
+The drill never connects to a hosted database as a restore target.
+
+Findings:
+- **Out of scope for this backup:** `auth.users` rows. These are referenced by `profiles` (13), `job_status_events` (8) and `application_status_events` (2). Private Storage object **bytes** are also out of scope. A public-only restore therefore leaves those references dangling until auth is restored. The full DR path (`scripts/dr/dr-full-backup.mjs`, `DR_SOURCE=production`) captures auth and Storage bytes. However, it needs `SUPABASE_SERVICE_ROLE_KEY` in `backend-operations`, which is not configured yet (owner action).
+- **Backup format caveat:** the feature-data writer serializes rows through node-pg, so numerics lose trailing scale (for example `25.00` becomes `25`), and integers above 2^53 would lose precision. Current money columns are `numeric(10,2)`, so values round-trip exactly; the drill compares through the column types. Long term, the writer should emit `to_jsonb(row)::text` verbatim.
+- **RTO for the public-data restore:** under 15 minutes end to end on a CI runner. Replica build is the dominant cost; the data load itself takes about 0.1 s.
+- **RPO:** 7 days (weekly schedule) on the Free plan. A Pro plan adds daily platform backups, and PITR reduces RPO to minutes.
+
+---
+
+## Historical status (3 December 2026, superseded)
+
+
 
 | Item | Current evidence |
 |---|---|
