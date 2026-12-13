@@ -130,9 +130,6 @@ try {
         $env:SUPABASE_DB_URL = $local['DB_URL']
         $env:MORT_QA_LOCAL_SUPABASE = 'true'
       }
-      Invoke-Step 'Local QA release-control fixture' 'node scripts/local-qa-release-fixture.mjs' {
-        & node (Join-Path $PSScriptRoot 'local-qa-release-fixture.mjs')
-      }
     } finally {
       $env:MORT_LOCAL_SUPABASE_CONFIRM = $previousConfirm
     }
