@@ -120,3 +120,13 @@ backend). Feature-specific fast rollbacks, all reversible and non-destructive:
 Rollback is authorized by the engineering owner or the business owner. Either
 one alone may roll back. Re-enabling requires the original authorization line
 to be re-signed.
+
+## Update 2026-12-13
+
+Remaining owner steps for all six open areas, with commands, are in [MORT_OWNER_ACTIONS_2026-12-13.md](MORT_OWNER_ACTIONS_2026-12-13.md). Highlights:
+
+- Owner added the QA Supabase secrets. Provider E2E run 49114603130 is correctly blocked at the pre-provider gate until the Stripe test keys are installed (`scripts/owner/mort-owner-setup-wizard.sh`, steps 1–2).
+- The restore drill now decrypts AES-256-GCM backups. The weekly backup fails until `MORT_BACKUP_ENCRYPTION_KEY` is set (wizard step 4).
+- Android production builds now require `MORT_SENTRY_DSN`. Before this fix, production builds would have refused to start.
+- Staffing SQL (`scripts/owner/assign-support-staff.sql`) is tested on the replica. Production has 0 assignments, so the chatbot stays at 503.
+- Production unchanged: Stripe `mode=disabled`, `verification_intake_approved=false`, no `SUPPORT_SCHEMA_READY`.

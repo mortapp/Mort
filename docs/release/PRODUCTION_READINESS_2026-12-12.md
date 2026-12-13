@@ -124,3 +124,13 @@ privacy, payment launch, go-live). In addition:
 6. Merge the new workflows to `main` so the health probe and the weekly full DR drill run on schedule.
 7. Create `MORT_BACKUP_ENCRYPTION_KEY` and add environment reviewers before merging PR #148.
 8. Optional: upgrade to Supabase Pro for automatic daily backups/PITR and the dashboard leaked-password toggle.
+
+## Update 2026-12-13
+
+Remaining owner steps for all six open areas, with commands, are in [MORT_OWNER_ACTIONS_2026-12-13.md](MORT_OWNER_ACTIONS_2026-12-13.md). Highlights:
+
+- Owner added the QA Supabase secrets. Provider E2E run 49114603130 is correctly blocked at the pre-provider gate until the Stripe test keys are installed (`scripts/owner/mort-owner-setup-wizard.sh`, steps 1–2).
+- The restore drill now decrypts AES-256-GCM backups. The weekly backup fails until `MORT_BACKUP_ENCRYPTION_KEY` is set (wizard step 4).
+- Android production builds now require `MORT_SENTRY_DSN`. Before this fix, production builds would have refused to start.
+- Staffing SQL (`scripts/owner/assign-support-staff.sql`) is tested on the replica. Production has 0 assignments, so the chatbot stays at 503.
+- Production unchanged: Stripe `mode=disabled`, `verification_intake_approved=false`, no `SUPPORT_SCHEMA_READY`.
