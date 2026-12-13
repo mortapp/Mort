@@ -951,6 +951,7 @@ export async function saveJob(client, overrides = {}, publish = true) {
   };
   delete payload.client_request_id;
   delete payload.job_id;
+  delete payload.skipSafetyReview;
 
   const { data, error } = await client.rpc("save_job_draft_or_publish", {
     p_job_id: overrides.job_id ?? null,
@@ -959,7 +960,57 @@ export async function saveJob(client, overrides = {}, publish = true) {
     p_publish: publish,
   });
   if (error) throw new Error(`save_job_draft_or_publish failed: ${error.message}`);
-  return { result: data, clientRequestId, payload };
+  let result = data;
+  // Publishing is review-first (matches production): a published job lands in
+  // pending_review until staff approve it. Unless a test opts out, stand in
+  // for the staff safety review so marketplace journeys can continue. Jobs the
+  // closed-pilot evaluator sent to manual review or blocked stay pending.
+  if (publish && data?.ok === true && overrides.skipSafetyReview !== true) {
+    const jobId = data?.job?.id;
+    if (jobId && data?.job?.status === "pending_review") {
+      const approved = await approveJobSafetyReview(jobId);
+      if (approved) {
+        result = {
+          ...data,
+          job: { ...data.job, ...approved },
+          publication_state: approved.status === "open" && approved.applications_open ? "open" : data.publication_state,
+        };
+      }
+    }
+  }
+  return { result, clientRequestId, payload };
+}
+
+// QA stand-in for public.review_job_safety (staff-only RPC). Runs as the
+// database owner in one transaction and only touches pending_review jobs that
+// are not held by the closed-pilot evaluator.
+export async function approveJobSafetyReview(jobId) {
+  return withDatabase(async (database) => {
+    await database.query("begin");
+    try {
+      await database.query("select set_config('mort.internal_update', 'true', true)");
+      const { rows } = await database.query(
+        `
+          update public.jobs
+          set safety_review_status = 'approved',
+              status = 'open',
+              applications_open = true,
+              updated_at = now()
+          where id = $1
+            and status = 'pending_review'
+            and coalesce(to_jsonb(jobs)->>'pilot_review_status', 'eligible')
+                not in ('manual_review_required', 'blocked')
+          returning to_jsonb(jobs) as job
+        `,
+        [jobId],
+      );
+      await database.query("commit");
+      return rows[0]?.job ?? null;
+    } catch (error) {
+      await database.query("rollback").catch(() => {});
+      throw error;
+    }
+  });
 }
 
 export async function manageJob(
