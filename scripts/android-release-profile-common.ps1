@@ -162,6 +162,17 @@ foreach ($name in $defines.Keys) {
     throw "Forbidden secret-like dart-define key: $name"
   }
 }
+# Crash reporting needs the public Sentry DSN baked in; the app refuses to
+# start when crash reporting is enabled without one. The DSN is supplied at
+# build time from MORT_SENTRY_DSN and is never committed.
+if ($CrashReportingEnabled) {
+  $sentryDsn = [string]$env:MORT_SENTRY_DSN
+  $sentryUri = $null
+  if ([string]::IsNullOrWhiteSpace($sentryDsn) -or -not [Uri]::TryCreate($sentryDsn, [UriKind]::Absolute, [ref]$sentryUri) -or $sentryUri.Scheme -ne 'https' -or [string]::IsNullOrWhiteSpace($sentryUri.Host)) {
+    throw 'Crash reporting is enabled but MORT_SENTRY_DSN is not a valid https Sentry DSN.'
+  }
+  $defines['SENTRY_DSN'] = $sentryDsn
+}
 $defineJson = $defines | ConvertTo-Json -Compress
 if ($defineJson -match '(?i)(service_role|client_secret|db_password|private_key|webhook_secret)') {
   throw 'Release dart-defines contain a forbidden secret marker.'
