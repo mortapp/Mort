@@ -566,11 +566,12 @@ await withQaUsers(
       const earlyReview = await teenA.client
         .from("reviews")
         .insert({
+          application_id: applicationId,
           job_id: jobA.result.job.id,
           reviewer_id: teenA.id,
           subject_id: adultA.id,
           rating: 5,
-          body: "This review must be blocked before completion.",
+          moderation_status: "approved",
         })
         .select("id");
       assertRejectedOrHidden(earlyReview, "Teen A reviewed an unfinished job");
@@ -586,28 +587,30 @@ await withQaUsers(
         action: "completed",
       });
       assertQa(!completed.error && completed.data?.ok === true, "Adult A could not complete in-progress work");
-      const firstReview = await teenA.client
-        .from("reviews")
-        .insert({
-          job_id: jobA.result.job.id,
-          reviewer_id: teenA.id,
-          subject_id: adultA.id,
-          rating: 5,
-          body: "Safe public location and clear instructions.",
-        })
-        .select("id")
-        .single();
-      assertQa(!firstReview.error && firstReview.data?.id, "First completed-job review failed");
-      const duplicateReview = await teenA.client
-        .from("reviews")
-        .insert({
-          job_id: jobA.result.job.id,
-          reviewer_id: teenA.id,
-          subject_id: adultA.id,
-          rating: 4,
-        })
-        .select("id");
-      assertRejectedOrHidden(duplicateReview, "Teen A submitted a duplicate review from the same side");
+      const firstReview = await teenA.client.rpc("submit_review_v1", {
+        p_application_id: applicationId,
+        p_rating: 5,
+      });
+      assertQa(
+        !firstReview.error && firstReview.data?.ok === true && typeof firstReview.data?.id === "string",
+        `First completed-job review failed: ${JSON.stringify({
+          error: firstReview.error
+            ? { code: firstReview.error.code ?? null, message: firstReview.error.message ?? null }
+            : null,
+          response: firstReview.data
+            ? { ok: firstReview.data.ok ?? null, code: firstReview.data.code ?? null }
+            : null,
+        })}`,
+      );
+      const duplicateReview = await teenA.client.rpc("submit_review_v1", {
+        p_application_id: applicationId,
+        p_rating: 4,
+      });
+      assertQa(
+        !duplicateReview.error && duplicateReview.data?.ok === false &&
+          duplicateReview.data?.code === "already_reviewed",
+        "Teen A submitted a duplicate review from the same side",
+      );
       qaLog(scope, "25/30 one review per side is allowed only after completion");
 
       const visibleJobB = await teenA.client
