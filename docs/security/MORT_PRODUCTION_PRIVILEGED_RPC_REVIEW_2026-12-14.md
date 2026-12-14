@@ -1,0 +1,50 @@
+# MORT production privileged RPC review — 2026-12-14
+
+## Scope and status
+
+This is an incremental, read-only authorization review of production Supabase project `jxbnrkasktbhtiujkhay` performed on 2026-12-14. It records catalog and function-body evidence gathered through Supabase SQL access. No production migration, function, setting, row, Storage object, or account was changed.
+
+This document is not a complete certification. The live catalog contains 155 `SECURITY DEFINER` functions in `public`; the individually reviewed set below is a small, risk-selected subset. The remaining functions still require review, and the hosted role-isolation/API tests are not replaced by source or catalog inspection.
+
+## Catalog and advisor evidence
+
+The read-only `pg_proc` snapshot found:
+
+- 155 `public` `SECURITY DEFINER` functions.
+- 0 executable by `anon`; 126 executable by `authenticated`.
+- All 155 have an explicit `search_path` function setting.
+- Supabase Security Advisor returned three lint categories: 21 RLS-enabled tables without policies (INFO), 126 signed-in-executable `SECURITY DEFINER` functions (WARN), and leaked-password protection disabled (WARN).
+
+The authenticated-executable warning describes callable privileged routines; it does not establish a data leak by itself. Authorization must be checked in each function body and through role-specific requests. The leaked-password setting is a hosted Auth configuration item and remains unresolved here; changing production Auth configuration needs owner/release coordination and signup regression coverage.
+
+## Individually reviewed functions
+
+| Function | Authorization and mutation review | Result |
+| --- | --- | --- |
+| `admin_review_team_hustle_v1` | Requires caller identity, active account and admin staff role; blocks self-review; validates decision/reason and poster identity; locks the target row and audits the result. | No authorization defect found in the inspected body. |
+| `admin_set_account_status_v2` | Requires admin staff role, non-empty reason, no caller-supplied expiry, a pending role-activation request, and locks the profile/request before delegating to the review RPC. | No authorization defect found in the inspected body. |
+| `get_linked_teen_profile_v1` | Requires an eligible guardian relationship and returns a scoped projection (including age band and approximate area, not DOB or contact data). | No authorization defect found in the inspected body. |
+| `unlink_guardian` | Revokes only an active link containing the caller; clears the relevant guardian pause and redacts matching safety-ping notifications. | No authorization defect found in the inspected body. |
+| `get_my_assignment_payment_status` | Validates provider ID syntax and returns a payment row only when the caller is its payer or payee. | No authorization defect found in the inspected body. |
+| `get_my_stripe_payout_status` | Requires an authenticated caller and reads only the caller's connected-account row; returns status fields, not identity or bank details. | No authorization defect found in the inspected body. |
+| `list_message_moderation_queue` | Requires active admin/moderator staff role and caps requested results at 100. | No authorization defect found in the inspected body. |
+| `submit_safety_report_v2` | Requires auth and request ID; validates categories/context; binds related IDs to one authorized job; serializes retries and rate limits; derives severity server-side. | No authorization defect found in the inspected body. |
+| `create_support_ticket` → `create_support_conversation` | The wrapper itself has no caller check, but the delegated definer RPC checks the caller is active, validates source/category/body, binds related subjects to caller access, rate-limits, and scopes the ticket to `auth.uid()`. | No authorization bypass found. The compatibility wrapper supplies a random request UUID, so client retries through this legacy signature are not idempotent; no shipping client reference was found in the repository search. |
+| `get_runtime_feature_status` | Read-only status projection over the primary release and Stripe-control rows; returns a fail-closed object if controls are absent. | No mutation or caller-controlled row access found. It still reports the legacy `real_document_collection` bit directly; the separate effective-intake RPC and database/storage gates must remain authoritative. |
+
+## RLS and direct-write checks sampled
+
+- The production `jobs` table has `jobs_require_protected_mutation`, a `BEFORE INSERT OR DELETE OR UPDATE` trigger that rejects direct writes when `current_user` is `anon` or `authenticated`. This trigger is part of the protection around the owner update policy, which otherwise permits an `approved` safety-review field in its check expression.
+- The direct `job_applications` INSERT policy is not sufficient by itself to create an application. Migration `20261031235500_restrict_direct_job_application_inserts.sql` revokes `INSERT` from `authenticated`; applications must go through the eligibility RPC. Hosted tests should continue verifying the grant as well as RLS.
+- Sampled profile policies restrict profile reads to self/staff and self-updates to the caller. Storage object policies inspected were authenticated and folder/relationship scoped for avatars, proof uploads, chat attachments, support evidence, and verification evidence. Verification evidence additionally has a restrictive intake policy requiring the effective approval gate.
+- The 21 no-policy advisor entries are not considered exposed solely because RLS is enabled. A table-by-table effective-privilege review and API role tests remain necessary.
+
+## Open verification
+
+1. Review the remaining live `SECURITY DEFINER` functions individually, including every overload and the private helpers they call; capture function hashes so later definition changes invalidate the review.
+2. Execute authenticated and anonymous REST/RPC attempts against the isolated QA project for Teen, Adult, Guardian, Admin, Moderator, and unrelated accounts. Confirm job direct writes and application direct INSERT fail while authorized RPC paths succeed.
+3. Verify Storage policy behavior with owned, related, unrelated, and staff accounts; catalog predicates alone do not prove object-level behavior.
+4. Enable Supabase Auth leaked-password protection only through the owner-approved hosted configuration process, then run signup, password-change, and recovery regressions.
+5. Keep the legacy runtime status bit from enabling evidence intake; verify the effective readiness RPC, trigger, and restrictive Storage policy together.
+
+The latest production read-only findings do not authorize production changes. PR #149 and its exact-head CI remain the integration path for source changes.
