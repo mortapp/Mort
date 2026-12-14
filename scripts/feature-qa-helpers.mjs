@@ -756,6 +756,38 @@ export async function withQaUsers(scope, definitions, run) {
             [user.id],
           );
         }
+        if (definition.seedVerifiedAgeCase === true) {
+          // This synthetic case represents a teen whose age check was already
+          // completed. It is used only by the isolated local application-
+          // isolation regression; never seed verified age status into hosted
+          // QA or production from this generic fixture helper.
+          if (!localQa) {
+            throw new Error(
+              "Verified age-case fixtures are permitted only on the isolated local QA database.",
+            );
+          }
+          if (!teen || !identityVerified) {
+            throw new Error(
+              "A verified age-case fixture requires an identity-verified teen account.",
+            );
+          }
+          await database.query(
+            `
+              insert into public.verification_cases (
+                user_id, verification_type, status, provider,
+                provider_reference, submitted_at, reviewed_at, expires_at,
+                reviewer_note
+              ) values (
+                $1, 'age', 'verified'::public.mort_verification_status,
+                'mort_isolated_qa', 'fixture-' || gen_random_uuid()::text,
+                now(), now(), now() + interval '30 days',
+                'Synthetic verified age case for isolated local QA only; no real evidence or verification is represented.'
+              )
+            `,
+            [user.id],
+          );
+        }
+
         if (marketplaceRole && identityStatus !== "unverified") {
           await database.query(
             `
