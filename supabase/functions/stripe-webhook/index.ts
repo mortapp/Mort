@@ -5,7 +5,7 @@ import {
   sha256,
   webhookRuntime,
 } from "../_shared/stripe.ts";
-import { observe, targetFor } from "./observation.ts";
+import { observe, targetFor, targetForV2AccountNotification } from "./observation.ts";
 import { verifyWebhookEvent } from "./verification.ts";
 
 const maximumWebhookBytes = 512 * 1024;
@@ -31,7 +31,7 @@ Deno.serve(async (request: Request) => {
       return json({ ok: false, code: "payload_too_large" }, 413);
     }
 
-    const { event, source } = await verifyWebhookEvent(
+    const verified = await verifyWebhookEvent(
       runtime.stripe,
       rawBody,
       signature,
@@ -40,10 +40,15 @@ Deno.serve(async (request: Request) => {
         connect: runtime.connectWebhookSecret,
       },
     );
+    const isV2Notification = "notification" in verified;
+    const event = isV2Notification ? verified.notification : verified.event;
     if (event.livemode !== (environment === "live")) {
       return json({ ok: false, code: "stripe_environment_mismatch" }, 400);
     }
-    const target = targetFor(event, source);
+    const eventType = event.type;
+    const target = isV2Notification
+      ? targetForV2AccountNotification(verified.notification)
+      : targetFor(verified.event, verified.source);
     if (!target) {
       return json({
         ok: false,
@@ -57,8 +62,10 @@ Deno.serve(async (request: Request) => {
       {
         p_environment: environment,
         p_provider_event_id: event.id,
-        p_event_type: event.type,
-        p_provider_created_at: new Date(event.created * 1000).toISOString(),
+        p_event_type: eventType,
+        p_provider_created_at: new Date(
+          typeof event.created === "number" ? event.created * 1000 : event.created,
+        ).toISOString(),
         p_payload_sha256: await sha256(rawBody),
         p_resource_key: target.key,
       },
@@ -82,7 +89,7 @@ Deno.serve(async (request: Request) => {
       runtime.stripe,
       target,
       environment,
-      event.type,
+      eventType,
     );
     await rpc(supabase, "stripe_server_finish_webhook_observation_v3", {
       p_environment: claim.environment,

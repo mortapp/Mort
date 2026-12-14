@@ -16,6 +16,7 @@ const onboardingLink = read('supabase/functions/stripe-create-onboarding-link/in
 const accountStatus = read('supabase/functions/stripe-get-connected-account-status/index.ts');
 const connectHelper = read('supabase/functions/_shared/stripe_sandbox_connect.ts');
 const webhookObservation = read('supabase/functions/stripe-webhook/observation.ts');
+const webhookVerification = read('supabase/functions/stripe-webhook/verification.ts');
 const repository = read('flutter_mort/lib/data/repositories/stripe_marketplace_repository.dart');
 const screens = read('flutter_mort/lib/features/payments/stripe_marketplace_screens.dart');
 const router = read('flutter_mort/lib/core/routing/app_router.dart');
@@ -123,6 +124,10 @@ test('onboarding and account status are guardian-authenticated and teen-scoped',
   assert.match(accountStatus, /p_teen_user_id: teenId/);
   assert.match(accountStatus, /stripeRuntime\.stripe\.v2\.core\.accounts\.retrieve/);
   assert.match(webhookObservation, /stripe\.accounts\.retrieve\(id\)/);
+  assert.match(webhookObservation, /stripe\.v2\.core\.accounts\.retrieve\(id/);
+  assert.match(webhookObservation, /targetForV2AccountNotification/);
+  assert.match(webhookVerification, /parseEventNotificationAsync/);
+  assert.match(webhookVerification, /v2\.core\.account\[configuration\.recipient\]\.capability_status_updated/);
 });
 
 test('all server transfer preparations resolve through an active guardian recipient mapping', () => {

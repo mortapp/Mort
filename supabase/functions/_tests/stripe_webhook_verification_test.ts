@@ -7,6 +7,11 @@ const platformSecret = "whsec_platform";
 const connectSecret = "whsec_connect";
 const stripe = new Stripe("sk_test_placeholder", { telemetry: false });
 
+function snapshot(verified: Awaited<ReturnType<typeof verifyWebhookEvent>>) {
+  if (!("event" in verified)) throw new Error("Expected a snapshot event");
+  return verified.event;
+}
+
 async function signature(body: string, secret: string, ageSeconds = 0) {
   const timestamp = Math.floor(Date.now() / 1000) - ageSeconds;
   const key = await crypto.subtle.importKey(
@@ -42,6 +47,22 @@ async function signedEvent(account?: string, eventType?: string) {
   return { body, signature: await signature(body, account ? connectSecret : platformSecret) };
 }
 
+async function signedV2AccountNotification(eventType = "v2.core.account[requirements].updated") {
+  const notification = {
+    id: `evt_${crypto.randomUUID().replaceAll("-", "")}`,
+    type: eventType,
+    created: new Date().toISOString(),
+    livemode: false,
+    related_object: {
+      id: "acct_connected",
+      type: "v2.core.account",
+      url: "/v2/core/accounts/acct_connected",
+    },
+  };
+  const body = JSON.stringify(notification);
+  return { body, signature: await signature(body, connectSecret) };
+}
+
 Deno.test("accepts a valid platform signature", async () => {
   const signed = await signedEvent();
   const verified = await verifyWebhookEvent(stripe, signed.body, signed.signature, {
@@ -49,7 +70,7 @@ Deno.test("accepts a valid platform signature", async () => {
     connect: connectSecret,
   });
   assertEquals(verified.source, "platform");
-  assertEquals(verified.event.account, undefined);
+  assertEquals(snapshot(verified).account, undefined);
 });
 
 Deno.test("accepts requires-action as a platform payment event", async () => {
@@ -59,8 +80,8 @@ Deno.test("accepts requires-action as a platform payment event", async () => {
     connect: connectSecret,
   });
   assertEquals(verified.source, "platform");
-  assertEquals(verified.event.type, "payment_intent.requires_action");
-  assertWebhookEventRoute(verified.event, verified.source);
+  assertEquals(snapshot(verified).type, "payment_intent.requires_action");
+  assertWebhookEventRoute(snapshot(verified), verified.source);
 });
 
 Deno.test("accepts a valid Connect signature", async () => {
@@ -70,7 +91,27 @@ Deno.test("accepts a valid Connect signature", async () => {
     connect: connectSecret,
   });
   assertEquals(verified.source, "connect");
-  assertEquals(verified.event.account, "acct_connected");
+  assertEquals(snapshot(verified).account, "acct_connected");
+});
+
+Deno.test("accepts a valid signed Accounts v2 Connect thin event", async () => {
+  const signed = await signedV2AccountNotification();
+  const verified = await verifyWebhookEvent(stripe, signed.body, signed.signature, {
+    platform: platformSecret,
+    connect: connectSecret,
+  });
+  if (!("notification" in verified)) throw new Error("Expected v2 notification");
+  assertEquals(verified.source, "connect");
+  assertEquals(verified.notification.type, "v2.core.account[requirements].updated");
+  assertEquals(verified.notification.related_object.id, "acct_connected");
+});
+
+Deno.test("rejects signed Accounts v2 notifications outside the account Connect allowlist", async () => {
+  const signed = await signedV2AccountNotification("v2.core.account_person.updated");
+  await assertRejects(() => verifyWebhookEvent(stripe, signed.body, signed.signature, {
+    platform: platformSecret,
+    connect: connectSecret,
+  }), PublicError, "webhook_event_source_or_object_mismatch");
 });
 
 Deno.test("routes account.deleted only as a correctly signed Connect event", async () => {
@@ -80,8 +121,8 @@ Deno.test("routes account.deleted only as a correctly signed Connect event", asy
     connect: connectSecret,
   });
   assertEquals(verified.source, "connect");
-  assertEquals(verified.event.type, "account.deleted");
-  assertWebhookEventRoute(verified.event, verified.source);
+  assertEquals(snapshot(verified).type, "account.deleted");
+  assertWebhookEventRoute(snapshot(verified), verified.source);
 });
 
 Deno.test("rejects invalid signatures", async () => {
@@ -136,17 +177,17 @@ Deno.test("enforces platform and Connect event routing", async () => {
     platform: platformSecret,
     connect: connectSecret,
   });
-  assertWebhookEventRoute(verifiedPlatform.event, verifiedPlatform.source);
+  assertWebhookEventRoute(snapshot(verifiedPlatform), verifiedPlatform.source);
 
   const connect = await signedEvent("acct_connected");
   const verifiedConnect = await verifyWebhookEvent(stripe, connect.body, connect.signature, {
     platform: platformSecret,
     connect: connectSecret,
   });
-  assertWebhookEventRoute(verifiedConnect.event, verifiedConnect.source);
+  assertWebhookEventRoute(snapshot(verifiedConnect), verifiedConnect.source);
 
   await assertRejects(async () => {
-    assertWebhookEventRoute(verifiedConnect.event, "platform");
+    assertWebhookEventRoute(snapshot(verifiedConnect), "platform");
   });
 });
 
