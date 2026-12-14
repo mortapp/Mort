@@ -226,9 +226,9 @@ test('clean-chain guardian invite enum comparison is cast safely', () => {
     path.join(generic, '20261214130000_fix_guardian_invite_enum_status_comparison.sql'),
     'utf8',
   );
-  assert.match(guardianAccess, /status = \\$2/);
+  assert.match(guardianAccess, /status = \$2/);
   assert.match(enumFix, /pg_get_functiondef/);
-  assert.match(enumFix, /status = \\$2/);
-  assert.match(enumFix, /status::text = \\$2/);
-  assert.match(enumFix, /execute replace\\(v_definition, v_legacy_probe, v_typed_probe\\)/);
+  assert.match(enumFix, /status = \$2/);
+  assert.match(enumFix, /status::text = \$2/);
+  assert.match(enumFix, /execute replace\(v_definition, v_legacy_probe, v_typed_probe\)/);
 });
