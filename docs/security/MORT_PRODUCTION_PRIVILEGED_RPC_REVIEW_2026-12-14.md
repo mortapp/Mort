@@ -64,3 +64,17 @@ The latest exact-head CI run available at review time skipped `stripe-provider-e
 5. Keep the legacy runtime status bit from enabling evidence intake; verify the effective readiness RPC, trigger, and restrictive Storage policy together.
 
 The latest production read-only findings do not authorize production changes. PR #149 and its exact-head CI remain the integration path for source changes.
+
+## Fresh migration and RPC parity recheck — 2026-12-14
+
+The read-only migration ledgers were rechecked after the latest PR #149 CI run. Production has 158 recorded migrations and ends at `20261212201124_support_chatbot_port`. QA has 232 recorded migrations and ends at `20261209120548_fix_message_moderation_log_rowcount_bug`. The differing ledger sizes are not a parity score: QA includes differently timestamped/reconciled entries, so compare migration names and live definitions.
+
+Production's post-QA migration tail includes the anonymous-execute revokes, deletion receipt INVOKER wrapper, staff self-review and authoritative alert checks, verification-evidence eligibility, safety-report binding, current-staff-roles RPC, support ports, structured guardian invite response, password-attestation service reader, and verified-status execution gate. These need an owner-coordinated QA reconciliation and role/advisor retest; no migrations were applied during this recheck.
+
+The current exact-head `MORT CI` run `49228591324` passes `production-replica-acceptance`, `backup-restore-drill`, `disaster-recovery-drill`, `stripe-contracts`, and `stripe-security-freeze`. Its `stripe-local-regression` fails later in `qa-complete-multi-user-isolation.mjs` at the guardian invite acceptance assertion after the marketplace job/application steps pass. Direct read-only inspection of the hosted definitions isolates the contract mismatch:
+
+- Production `public.accept_guardian_invite(text)` returns `jsonb` with `{ok: true, link_id: ...}` on success, matching the shipping client contract and production-baseline migration `20261212150755_accept_guardian_invite_structured_response.sql`.
+- QA's same RPC returns a bare `uuid`. Its invite creation RPC returns the invite object, but acceptance therefore cannot satisfy the current test's structured-response assertion.
+- The generic source migration `20261101004500_require_active_guardian_for_teen_access.sql` returns structured `jsonb` and preserves the rate-limit rejection counter by returning expected failures normally. The hosted QA definition is not at that source contract despite the similarly named earlier ledger entry.
+
+This is confirmed QA schema/source drift, not evidence that guardian linking has passed or that an authorization defect exists. The required integration dependency is to reconcile the guardian-acceptance RPC to the reviewed generic contract (or the production-baseline response contract with equivalent eligibility, email confirmation, invite binding, replay, and rate-limit protections), then rerun the isolation workflow. Keep the regression assertion strict. The hosted QA project was not mutated during diagnosis; no production change is authorized by this evidence.
