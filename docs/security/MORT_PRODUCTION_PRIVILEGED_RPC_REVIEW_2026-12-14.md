@@ -17,6 +17,14 @@ The read-only `pg_proc` snapshot found:
 
 The authenticated-executable warning describes callable privileged routines; it does not establish a data leak by itself. Authorization must be checked in each function body and through role-specific requests. The leaked-password setting is a hosted Auth configuration item and remains unresolved here; changing production Auth configuration needs owner/release coordination and signup regression coverage.
 
+### Isolated QA parity finding
+
+A separate read-only advisor check on QA project `ckcxakhxqlkhppsxxjhv` found 7 anonymous-executable public `SECURITY DEFINER` functions and 105 authenticated-executable ones. QA's latest recorded migration is `20261209120548`; it does not include the source migration `20261206235800_revoke_anon_execute_authenticated_rpcs` or the production-applied `20261212143219_account_deletion_receipt_invoker_wrapper`.
+
+The six auth-required functions named by the first migration (`mort_security_self_check`, `open_dispute_v1`, `resolve_dispute_v1`, `submit_evidence_v1`, `submit_review_v1`, and `submit_role_request_v1`) each check caller identity and active-account or staff authorization in their QA definitions. The seventh is `get_account_deletion_receipt_status`, intentionally callable without a session using a 256-bit receipt capability; production moves its `SECURITY DEFINER` implementation behind an unexposed schema and exposes an `INVOKER` wrapper. No data exposure was confirmed from source inspection, but the QA hosted database is behind migration parity and its advisor result needs a forward-migration reconciliation followed by anonymous/authenticated behavior checks.
+
+Production remains at 0 anon-executable `SECURITY DEFINER` functions in the inspected catalog. This QA finding does not authorize or require a production change.
+
 ## Individually reviewed functions
 
 | Function | Authorization and mutation review | Result |
