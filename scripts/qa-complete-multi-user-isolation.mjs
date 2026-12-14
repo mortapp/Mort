@@ -293,15 +293,49 @@ await withQaUsers(
           typeof acceptedInvite.data?.link_id === "string",
         `Guardian A could not accept Teen A's invite: ${JSON.stringify(acceptedInviteDiagnostic)}`,
       );
-      const activeLink = await teenA.client
-        .from("guardian_connections")
-        .select("id,status,guardian_id")
-        .eq("teen_id", teenA.id)
-        .eq("status", "active")
-        .single();
+      const [activeLink, storedLink] = await Promise.all([
+        teenA.client
+          .from("guardian_connections")
+          .select("id,status,guardian_id")
+          .eq("teen_id", teenA.id)
+          .eq("status", "active")
+          .maybeSingle(),
+        serviceClient
+          .from("guardian_connections")
+          .select("id,status,guardian_id,teen_id")
+          .eq("id", acceptedInvite.data.link_id)
+          .maybeSingle(),
+      ]);
+      const activeLinkDiagnostic = {
+        teenRead: {
+          error: activeLink.error
+            ? {
+                code: activeLink.error.code ?? null,
+                message: activeLink.error.message ?? null,
+              }
+            : null,
+          rowPresent: Boolean(activeLink.data),
+          status: activeLink.data?.status ?? null,
+          guardianMatches: activeLink.data?.guardian_id === guardianA.id,
+        },
+        serviceRead: {
+          error: storedLink.error
+            ? {
+                code: storedLink.error.code ?? null,
+                message: storedLink.error.message ?? null,
+              }
+            : null,
+          rowPresent: Boolean(storedLink.data),
+          status: storedLink.data?.status ?? null,
+          guardianMatches: storedLink.data?.guardian_id === guardianA.id,
+          teenMatches: storedLink.data?.teen_id === teenA.id,
+        },
+      };
       assertQa(
-        !activeLink.error && activeLink.data.guardian_id === guardianA.id,
-        "Guardian A link was not active",
+        !activeLink.error &&
+          activeLink.data?.status === "active" &&
+          activeLink.data?.guardian_id === guardianA.id,
+        `Guardian A link was not active: ${JSON.stringify(activeLinkDiagnostic)}`,
       );
       qaLog(scope, "11/30 Guardian A linked through the hashed invite flow");
 
