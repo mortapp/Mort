@@ -34,7 +34,7 @@ stays **false** in production.
 
 | Item | Status | Evidence |
 |---|---|---|
-| SECURITY DEFINER audit | DONE | All definer functions reviewed. Anonymous `EXECUTE` revoked (`20261212143210..143629`). Advisors show only the expected WARN/INFO findings. |
+| SECURITY DEFINER audit | PARTIAL | Production catalog snapshot has 155 public definer functions; the 2026-12-14 review individually inspected 11 risk-selected routines, not all 155. Anonymous `EXECUTE` is revoked in the inspected production catalog (`20261212143210..143629`). Complete the remaining function/overload review and hosted role tests before certification; see [the review record](../security/MORT_PRODUCTION_PRIVILEGED_RPC_REVIEW_2026-12-14.md). |
 | Staff permissions use staff-role records | DONE | Staff checks use the authoritative staff-role table. `profiles.role=admin` is rejected in tests (`staffroles_msg_test.sql`, support test). |
 | Verification RPC readiness gap | DONE | Hardened verification RPCs are applied. Intake stays closed by flag (fail-closed by design). `job_execution_gate` accepts both `verified` and `approved` (`20261212151454`). |
 | Staff verification-status changes audited | DONE | Status changes go only through secure RPCs that write audit rows (`intake_test.sql`). |
@@ -134,3 +134,10 @@ Remaining owner steps for all six open areas, with commands, are in [MORT_OWNER_
 - Android production builds now require `MORT_SENTRY_DSN`. Before this fix, production builds would have refused to start.
 - Staffing SQL (`scripts/owner/assign-support-staff.sql`) is tested on the replica. Production has 0 assignments, so the chatbot stays at 503.
 - Production unchanged: Stripe `mode=disabled`, `verification_intake_approved=false`, no `SUPPORT_SCHEMA_READY`.
+
+## Update 2026-12-14
+
+- The fresh production migration ledger has 158 entries and ends at `20261212201124_support_chatbot_port`; QA has 232 entries and ends at `20261209120548_fix_message_moderation_log_rowcount_bug`. Counts are not directly comparable because QA contains differently timestamped/reconciled history. QA remains behind several production security and support migrations.
+- The latest PR #149 `MORT CI` run `49228591324` passes backup/restore, disaster-recovery, production-replica acceptance, Stripe contracts, and Stripe security-freeze jobs. `stripe-local-regression` fails at guardian invite acceptance after marketplace job/application checks pass. Hosted QA's `accept_guardian_invite(text)` returns `uuid`, while production returns the structured `jsonb` contract. Reconcile the isolated QA RPC and rerun; keep the assertion strict. No hosted DB was changed.
+- Stripe source now includes guardian-owned Accounts v2 provisioning/onboarding/status and signed Accounts v2 thin webhook notifications in PR #149. Local Stripe tests pass, but CI skips hosted provider E2E, Connect preflight, and hosted regression because provider credentials/event delivery are not configured. No hosted provider lifecycle is verified by these source/unit tests. Production payment controls remain disabled.
+- This update does not certify the unresolved hosted QA parity, complete per-function authorization review, or financial-provider lifecycle.
