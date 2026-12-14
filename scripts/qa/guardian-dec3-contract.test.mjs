@@ -251,9 +251,18 @@ test('Guardian participant RLS policies do not recurse through profiles visibili
   assert.match(helperFn, /profile\.role::text = 'guardian'/i);
   assert.match(helperFn, /profile\.account_status::text = 'active'/i);
   assert.match(rlsFix, /guardian_connections_select_participants_or_staff/);
+  assert.match(rlsFix, /teen_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /guardian_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /teen_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /guardian_user_id = \(select auth\.uid\(\)\)/);
   assert.match(rlsFix, /private\.is_current_active_adult_guardian\(\)/);
+  assert.match(rlsFix, /private\.has_staff_role/);
   assert.match(rlsFix, /guardian_preferences_select_participants/);
   assert.match(rlsFix, /safety_pings_select_authorized_parties/);
+  assert.match(rlsFix, /link\.status = 'active'/);
+  assert.match(rlsFix, /teen_consent_at/);
+  assert.match(rlsFix, /guardian_consent_at/);
+  assert.doesNotMatch(rlsFix, /using\s*\(\s*true\s*\)/i);
   assert.doesNotMatch(
     rlsFix,
     /from public\.profiles as guardian_profile/i,
