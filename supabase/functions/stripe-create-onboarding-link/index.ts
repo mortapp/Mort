@@ -14,7 +14,9 @@ import { createSandboxConnectLink } from "../_shared/stripe_sandbox_connect.ts";
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
   if (preflight) return preflight;
-  if (request.method !== "POST") return json({ ok: false, code: "post_required" }, 405);
+  if (request.method !== "POST") {
+    return json({ ok: false, code: "post_required" }, 405);
+  }
 
   try {
     const context = await authenticate(request);
@@ -29,18 +31,21 @@ Deno.serve(async (request: Request) => {
     const refreshUrl = validatedRedirectUrl(payload.refresh_url, "refresh");
 
     const stripeRuntime = await runtime(context, false, true);
-    if (stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test") {
+    if (
+      stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
+    ) {
       return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
     }
 
-    const { data: prepared, error: prepareError } = await context.serviceClient.rpc(
-      "stripe_server_prepare_guardian_connected_account",
-      {
-        p_guardian_user_id: context.user.id,
-        p_teen_user_id: teenId,
-        p_environment: stripeRuntime.environment,
-      },
-    );
+    const { data: prepared, error: prepareError } = await context.serviceClient
+      .rpc(
+        "stripe_server_prepare_guardian_connected_account",
+        {
+          p_guardian_user_id: context.user.id,
+          p_teen_user_id: teenId,
+          p_environment: stripeRuntime.environment,
+        },
+      );
     if (prepareError) throw prepareError;
     if (
       prepared?.ok !== true ||

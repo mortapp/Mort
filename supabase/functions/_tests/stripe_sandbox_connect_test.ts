@@ -54,14 +54,20 @@ Deno.test("approved guardian and teen mapping provisions a guardian-owned test-m
     identity: { country: "us", entity_type: "individual" },
     defaults: { currency: "usd" },
   });
-  equal(await createSandboxConnectAccount(runtime, guardianFixture, teenFixture), {
-    id: recipient,
-    country: "US",
-    currency: "USD",
-  });
+  equal(
+    await createSandboxConnectAccount(runtime, guardianFixture, teenFixture),
+    {
+      id: recipient,
+      country: "US",
+      currency: "USD",
+    },
+  );
   const request = requests[0];
   equal([request.method, request.path], ["POST", "/v2/core/accounts"]);
-  equal(request.idempotency, `test:guardian-owned-connect-v2:${guardianFixture}:${teenFixture}`);
+  equal(
+    request.idempotency,
+    `test:guardian-owned-connect-v2:${guardianFixture}:${teenFixture}`,
+  );
   equal(request.body.configuration, {
     recipient: {
       capabilities: {
@@ -71,7 +77,10 @@ Deno.test("approved guardian and teen mapping provisions a guardian-owned test-m
   });
   equal(request.body.dashboard, "express");
   equal(request.body.display_name, "MORT QA Guardian Recipient");
-  equal(request.body.contact_email, `mort-sandbox-${guardianFixture}@example.com`);
+  equal(
+    request.body.contact_email,
+    `mort-sandbox-${guardianFixture}@example.com`,
+  );
   equal(request.body.defaults, {
     currency: "usd",
     responsibilities: {
@@ -86,12 +95,18 @@ Deno.test("approved guardian and teen mapping provisions a guardian-owned test-m
     mort_account_owner: "guardian",
     mort_environment: "test",
   });
-  equal(request.body.include, ["configuration.recipient", "defaults", "identity", "requirements"]);
+  equal(request.body.include, [
+    "configuration.recipient",
+    "defaults",
+    "identity",
+    "requirements",
+  ]);
 });
 
 Deno.test("recipient onboarding returns a single-use sandbox link for the requested account", async () => {
   const expires = new Date(Date.now() + 60_000).toISOString();
-  const url = "https://accounts.stripe.com/r/acct_test_00000000000000#syntheticFixture";
+  const url =
+    "https://accounts.stripe.com/r/acct_test_00000000000000#syntheticFixture";
   const { runtime, requests } = stub({
     account: recipient,
     expires_at: expires,
@@ -152,7 +167,8 @@ Deno.test("sandbox onboarding rejects a provider response for a different recipi
     account: fakeConnectAccountId("11111111111111"),
     expires_at: new Date(Date.now() + 60_000).toISOString(),
     livemode: false,
-    url: "https://accounts.stripe.com/r/acct_test_00000000000000#syntheticFixture",
+    url:
+      "https://accounts.stripe.com/r/acct_test_00000000000000#syntheticFixture",
   });
   try {
     await createSandboxConnectLink(runtime, recipient, returnUrl, refreshUrl);

@@ -15,7 +15,8 @@ export type VerifiedWebhookEvent = {
 };
 
 export type VerifiedConnectV2AccountNotification =
-  Stripe.V2.Core.EventNotification & {
+  & Stripe.V2.Core.EventNotification
+  & {
     related_object: Stripe.V2.Core.Events.RelatedObject;
   };
 
@@ -75,7 +76,10 @@ export async function verifyWebhookEvent(
       if (!isConnectV2AccountNotification(notification)) {
         throw new PublicError("webhook_event_source_or_object_mismatch", 400);
       }
-      return { notification: notification as VerifiedConnectV2AccountNotification, source: "connect" };
+      return {
+        notification: notification as VerifiedConnectV2AccountNotification,
+        source: "connect",
+      };
     } catch (error) {
       if (error instanceof PublicError) throw error;
       // Snapshot events are parsed by constructEventAsync below.
@@ -85,7 +89,11 @@ export async function verifyWebhookEvent(
   let platformEvent: Stripe.Event | undefined;
   if (secrets.platform) {
     try {
-      platformEvent = await stripe.webhooks.constructEventAsync(rawBody, signature, secrets.platform);
+      platformEvent = await stripe.webhooks.constructEventAsync(
+        rawBody,
+        signature,
+        secrets.platform,
+      );
     } catch {
       platformEvent = undefined;
     }
@@ -97,8 +105,14 @@ export async function verifyWebhookEvent(
 
   if (secrets.connect) {
     try {
-      const connectEvent = await stripe.webhooks.constructEventAsync(rawBody, signature, secrets.connect);
-      if (connectEvent.account) return { event: connectEvent, source: "connect" };
+      const connectEvent = await stripe.webhooks.constructEventAsync(
+        rawBody,
+        signature,
+        secrets.connect,
+      );
+      if (connectEvent.account) {
+        return { event: connectEvent, source: "connect" };
+      }
     } catch {
       // Both signature paths are intentionally fail-closed below.
     }
@@ -119,7 +133,12 @@ function isConnectV2AccountNotification(
     /^acct_[A-Za-z0-9]+$/.test(related.id);
 }
 
-export function assertWebhookEventRoute(event: Stripe.Event, source: VerifiedWebhookEvent["source"]) {
+export function assertWebhookEventRoute(
+  event: Stripe.Event,
+  source: VerifiedWebhookEvent["source"],
+) {
   const allowed = source === "connect" ? connectEventTypes : platformEventTypes;
-  if (!allowed.has(event.type)) throw new PublicError("webhook_event_source_mismatch", 400);
+  if (!allowed.has(event.type)) {
+    throw new PublicError("webhook_event_source_mismatch", 400);
+  }
 }

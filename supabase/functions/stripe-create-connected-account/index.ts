@@ -13,7 +13,9 @@ import { createSandboxConnectAccount } from "../_shared/stripe_sandbox_connect.t
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
   if (preflight) return preflight;
-  if (request.method !== "POST") return json({ ok: false, code: "post_required" }, 405);
+  if (request.method !== "POST") {
+    return json({ ok: false, code: "post_required" }, 405);
+  }
 
   try {
     const context = await authenticate(request);
@@ -25,26 +27,33 @@ Deno.serve(async (request: Request) => {
     // release approvals are complete. The authenticated caller must be the
     // legal guardian; the teen is only the MORT recipient mapping.
     const stripeRuntime = await runtime(context, false, true);
-    if (stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test") {
+    if (
+      stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
+    ) {
       return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
     }
     if (!context.user.email || !context.user.email_confirmed_at) {
       return json({ ok: false, code: "verified_guardian_email_required" }, 403);
     }
 
-    const { data: prepared, error: prepareError } = await context.serviceClient.rpc(
-      "stripe_server_prepare_guardian_connected_account",
-      {
-        p_guardian_user_id: context.user.id,
-        p_teen_user_id: teenId,
-        p_environment: stripeRuntime.environment,
-      },
-    );
+    const { data: prepared, error: prepareError } = await context.serviceClient
+      .rpc(
+        "stripe_server_prepare_guardian_connected_account",
+        {
+          p_guardian_user_id: context.user.id,
+          p_teen_user_id: teenId,
+          p_environment: stripeRuntime.environment,
+        },
+      );
     if (prepareError) throw prepareError;
-    if (prepared?.ok !== true) throw new Error("guardian_connected_account_preparation_failed");
+    if (prepared?.ok !== true) {
+      throw new Error("guardian_connected_account_preparation_failed");
+    }
 
     let accountId = prepared.provider_account_id as string | null;
-    if (prepared.existing === true && !/^acct_[A-Za-z0-9]+$/.test(accountId ?? "")) {
+    if (
+      prepared.existing === true && !/^acct_[A-Za-z0-9]+$/.test(accountId ?? "")
+    ) {
       throw new Error("stripe_guardian_account_response_mismatch");
     }
     if (!accountId) {

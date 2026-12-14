@@ -5,7 +5,11 @@ import {
   sha256,
   webhookRuntime,
 } from "../_shared/stripe.ts";
-import { observe, targetFor, targetForV2AccountNotification } from "./observation.ts";
+import {
+  observe,
+  targetFor,
+  targetForV2AccountNotification,
+} from "./observation.ts";
 import { verifyWebhookEvent } from "./verification.ts";
 
 const maximumWebhookBytes = 512 * 1024;
@@ -64,7 +68,9 @@ Deno.serve(async (request: Request) => {
         p_provider_event_id: event.id,
         p_event_type: eventType,
         p_provider_created_at: new Date(
-          typeof event.created === "number" ? event.created * 1000 : event.created,
+          typeof event.created === "number"
+            ? event.created * 1000
+            : event.created,
         ).toISOString(),
         p_payload_sha256: await sha256(rawBody),
         p_resource_key: target.key,

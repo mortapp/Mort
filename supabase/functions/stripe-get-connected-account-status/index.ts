@@ -38,15 +38,21 @@ function requirementsStatus(entries: V2Requirement[]) {
 }
 
 function capabilityStatus(value: string | undefined) {
-  if (value === "active" || value === "pending" || value === "inactive") return value;
-  if (value === "rejected" || value === "unrequested" || value === "restricted") return "restricted";
+  if (value === "active" || value === "pending" || value === "inactive") {
+    return value;
+  }
+  if (
+    value === "rejected" || value === "unrequested" || value === "restricted"
+  ) return "restricted";
   return "inactive";
 }
 
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
   if (preflight) return preflight;
-  if (request.method !== "POST") return json({ ok: false, code: "post_required" }, 405);
+  if (request.method !== "POST") {
+    return json({ ok: false, code: "post_required" }, 405);
+  }
 
   try {
     const context = await authenticate(request);
@@ -55,24 +61,36 @@ Deno.serve(async (request: Request) => {
     const teenId = assertUuid(payload.teen_id, "teen_id");
 
     const stripeRuntime = await runtime(context, false, true);
-    if (stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test") {
+    if (
+      stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
+    ) {
       return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
     }
 
-    const { data: prepared, error: prepareError } = await context.serviceClient.rpc(
-      "stripe_server_prepare_guardian_connected_account",
-      {
-        p_guardian_user_id: context.user.id,
-        p_teen_user_id: teenId,
-        p_environment: stripeRuntime.environment,
-      },
-    );
+    const { data: prepared, error: prepareError } = await context.serviceClient
+      .rpc(
+        "stripe_server_prepare_guardian_connected_account",
+        {
+          p_guardian_user_id: context.user.id,
+          p_teen_user_id: teenId,
+          p_environment: stripeRuntime.environment,
+        },
+      );
     if (prepareError) throw prepareError;
-    if (!prepared?.provider_account_id) return json({ ok: true, status: "not_started" });
+    if (!prepared?.provider_account_id) {
+      return json({ ok: true, status: "not_started" });
+    }
 
     const account = await stripeRuntime.stripe.v2.core.accounts.retrieve(
       prepared.provider_account_id,
-      { include: ["configuration.recipient", "defaults", "identity", "requirements"] },
+      {
+        include: [
+          "configuration.recipient",
+          "defaults",
+          "identity",
+          "requirements",
+        ],
+      },
     ) as unknown as V2RecipientAccount;
     if (
       account.id !== prepared.provider_account_id ||
@@ -81,20 +99,28 @@ Deno.serve(async (request: Request) => {
       throw new Error("stripe_guardian_account_response_mismatch");
     }
 
-    const requirements = requirementsStatus(account.requirements?.entries ?? []);
+    const requirements = requirementsStatus(
+      account.requirements?.entries ?? [],
+    );
     const transfers = capabilityStatus(
-      account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status,
+      account.configuration?.recipient?.capabilities?.stripe_balance
+        ?.stripe_transfers?.status,
     );
     const payouts = capabilityStatus(
-      account.configuration?.recipient?.capabilities?.stripe_balance?.payouts?.status,
+      account.configuration?.recipient?.capabilities?.stripe_balance?.payouts
+        ?.status,
     );
     const payoutsEnabled = payouts === "active";
-    const detailsSubmitted = !["currently_due", "past_due"].includes(requirements);
-    const ready = detailsSubmitted && payoutsEnabled && transfers === "active" &&
+    const detailsSubmitted = !["currently_due", "past_due"].includes(
+      requirements,
+    );
+    const ready = detailsSubmitted && payoutsEnabled &&
+      transfers === "active" &&
       requirements === "satisfied";
     const onboardingStatus = ready
       ? "complete"
-      : requirements === "past_due" || transfers === "restricted" || payouts === "restricted"
+      : requirements === "past_due" || transfers === "restricted" ||
+          payouts === "restricted"
       ? "restricted"
       : requirements === "currently_due"
       ? "action_required"

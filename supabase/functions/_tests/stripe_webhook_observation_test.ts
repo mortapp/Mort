@@ -256,7 +256,12 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
     "connect",
   )!;
   const active = provider();
-  const activeResult = await observe(active.stripe, target, "test", "account.updated");
+  const activeResult = await observe(
+    active.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(activeResult.state, "complete");
   assert.equal(activeResult.payouts, true);
   assert.equal(activeResult.transfers, "active");
@@ -290,11 +295,21 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
       payouts_enabled: false,
     },
   });
-  const pendingResult = await observe(pending.stripe, target, "test", "account.updated");
+  const pendingResult = await observe(
+    pending.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(pendingResult.state, "in_progress");
   assert.equal(pendingResult.requirements, "pending_verification");
   assert.equal(pendingResult.guardian, "provider_managed_required");
-  const restrictedResult = await observe(restricted.stripe, target, "test", "account.updated");
+  const restrictedResult = await observe(
+    restricted.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(restrictedResult.state, "restricted");
   assert.equal(restrictedResult.requirements, "past_due");
   assert.equal(restrictedResult.disabled, "requirements.past_due");
@@ -355,7 +370,12 @@ Deno.test("Accounts v2 Connect notifications target and reconcile the recipient 
   assert.equal(result.country, "US");
   assert.equal(result.currency, "USD");
   assert.deepEqual(calls, [[ids.account, {
-    include: ["configuration.recipient", "defaults", "identity", "requirements"],
+    include: [
+      "configuration.recipient",
+      "defaults",
+      "identity",
+      "requirements",
+    ],
   }]]);
 });
 
@@ -414,7 +434,12 @@ Deno.test("tip dispute is normalized to a tip-scoped observation instead of retr
     event("charge.dispute.created", ids.dispute),
     "platform",
   )!;
-  const result = await observe(stripe, target, "test", "charge.dispute.created");
+  const result = await observe(
+    stripe,
+    target,
+    "test",
+    "charge.dispute.created",
+  );
   assert.equal(result.kind, "dispute");
   assert.equal(result.payment, ids.payment);
   assert.equal(result.tip, tipAttemptId);
@@ -506,36 +531,38 @@ Deno.test("invalid or ambiguous tip transfer metadata fails closed", async () =>
     "platform",
   )!;
   await assert.rejects(
-    () => observe(
-      provider({
-        transfers: {
-          metadata: {
-            mort_environment: "test",
-            mort_tip_attempt_ref: "not-a-uuid",
+    () =>
+      observe(
+        provider({
+          transfers: {
+            metadata: {
+              mort_environment: "test",
+              mort_tip_attempt_ref: "not-a-uuid",
+            },
           },
-        },
-      }).stripe,
-      target,
-      "test",
-      "transfer.created",
-    ),
+        }).stripe,
+        target,
+        "test",
+        "transfer.created",
+      ),
     /tip_transfer_reference_invalid/,
   );
   await assert.rejects(
-    () => observe(
-      provider({
-        transfers: {
-          metadata: {
-            mort_environment: "test",
-            mort_tip_attempt_ref: "550e8400-e29b-41d4-a716-446655440000",
-            mort_payment_ref: "payment",
+    () =>
+      observe(
+        provider({
+          transfers: {
+            metadata: {
+              mort_environment: "test",
+              mort_tip_attempt_ref: "550e8400-e29b-41d4-a716-446655440000",
+              mort_payment_ref: "payment",
+            },
           },
-        },
-      }).stripe,
-      target,
-      "test",
-      "transfer.created",
-    ),
+        }).stripe,
+        target,
+        "test",
+        "transfer.created",
+      ),
     /transfer_ownership_metadata_ambiguous/,
   );
 });
