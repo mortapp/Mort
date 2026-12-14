@@ -219,3 +219,16 @@ test('Verification evidence intake admits only age-eligible teen, adult, and gua
   assert.match(fn, /control\.verification_intake_approved/);
   assert.doesNotMatch(fn, /profile\.role::text in \('teen', 'adult'\)/);
 });
+
+
+test('clean-chain guardian invite enum comparison is cast safely', () => {
+  const enumFix = fs.readFileSync(
+    path.join(generic, '20261214130000_fix_guardian_invite_enum_status_comparison.sql'),
+    'utf8',
+  );
+  assert.match(guardianAccess, /status = \\$2/);
+  assert.match(enumFix, /pg_get_functiondef/);
+  assert.match(enumFix, /status = \\$2/);
+  assert.match(enumFix, /status::text = \\$2/);
+  assert.match(enumFix, /execute replace\\(v_definition, v_legacy_probe, v_typed_probe\\)/);
+});
