@@ -245,26 +245,26 @@ test('Guardian participant RLS policies do not recurse through profiles visibili
   const helperEnd = rlsFix.indexOf('$function$;', helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, 'caller-scoped guardian predicate must exist');
   const helperFn = rlsFix.slice(helperStart, helperEnd);
-  assert.match(helperFn, /stable\\s+security definer/i);
+  assert.match(helperFn, /stable\s+security definer/i);
   assert.match(helperFn, /set search_path = ''/i);
-  assert.match(helperFn, /profile\\.id = \\(select auth\\.uid\\(\\)\\)/i);
-  assert.match(helperFn, /profile\\.role::text = 'guardian'/i);
-  assert.match(helperFn, /profile\\.account_status::text = 'active'/i);
+  assert.match(helperFn, /profile\.id = \(select auth\.uid\(\)\)/i);
+  assert.match(helperFn, /profile\.role::text = 'guardian'/i);
+  assert.match(helperFn, /profile\.account_status::text = 'active'/i);
   assert.match(rlsFix, /guardian_connections_select_participants_or_staff/);
-  assert.match(rlsFix, /private\\.is_current_active_adult_guardian\\(\\)/);
+  assert.match(rlsFix, /private\.is_current_active_adult_guardian\(\)/);
   assert.match(rlsFix, /guardian_preferences_select_participants/);
   assert.match(rlsFix, /safety_pings_select_authorized_parties/);
   assert.doesNotMatch(
     rlsFix,
-    /from public\\.profiles as guardian_profile/i,
+    /from public\.profiles as guardian_profile/i,
     'participant policies must not query profiles inline through their own RLS dependency cycle',
   );
   assert.match(
     rlsFix,
-    /revoke all on function private\\.is_current_active_adult_guardian\\(\\)\\s+from public, anon/i,
+    /revoke all on function private\.is_current_active_adult_guardian\(\)\s+from public, anon/i,
   );
   assert.match(
     rlsFix,
-    /grant execute on function private\\.is_current_active_adult_guardian\\(\\)\\s+to authenticated, service_role/i,
+    /grant execute on function private\.is_current_active_adult_guardian\(\)\s+to authenticated, service_role/i,
   );
 });
