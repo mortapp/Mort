@@ -10,6 +10,7 @@ as $function$
 declare
   v_job public.jobs%rowtype;
   v_assignment_status text;
+  v_pay_amount numeric;
 begin
   if new.status::text not in ('accepted', 'in_progress', 'completed')
      or old.status::text = new.status::text then
@@ -24,14 +25,18 @@ begin
   end if;
 
   v_assignment_status := new.status::text;
-  if v_job.pay_amount is null or v_job.pay_amount <= 0 then
+  v_pay_amount := coalesce(
+    nullif(to_jsonb(v_job)->>'pay_amount', '')::numeric,
+    nullif(to_jsonb(v_job)->>'pay_amount_cents', '')::numeric / 100
+  );
+  if v_pay_amount is null or v_pay_amount <= 0 then
     raise exception 'assignment_amount_invalid';
   end if;
 
   insert into public.job_assignments (
     job_id, application_id, teen_user_id, adult_user_id, agreed_amount, status
   ) values (
-    new.job_id, new.id, new.teen_id, v_job.poster_id, v_job.pay_amount,
+    new.job_id, new.id, new.teen_id, v_job.poster_id, v_pay_amount,
     v_assignment_status
   )
   on conflict (application_id) do update

@@ -194,7 +194,14 @@ begin
   insert into public.job_assignments(
     job_id, application_id, teen_user_id, adult_user_id, agreed_amount
   ) values (
-    v_job.id, v_app.id, v_app.applicant_id, v_user, v_job.pay_amount
+    v_job.id,
+    v_app.id,
+    v_app.applicant_id,
+    v_user,
+    coalesce(
+      nullif(to_jsonb(v_job)->>'pay_amount', '')::numeric,
+      nullif(to_jsonb(v_job)->>'pay_amount_cents', '')::numeric / 100
+    )
   ) returning id into v_assignment;
 
   update public.job_applications
