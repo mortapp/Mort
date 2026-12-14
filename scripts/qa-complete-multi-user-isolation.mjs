@@ -44,7 +44,7 @@ function assertRejectedOrHidden(result, message) {
 await withQaUsers(
   scope,
   [
-    { key: "teenA", role: "teen" },
+    { key: "teenA", role: "teen", seedVerifiedAgeCase: true },
     { key: "teenB", role: "teen" },
     { key: "adultA", role: "adult" },
     { key: "adultB", role: "adult" },
