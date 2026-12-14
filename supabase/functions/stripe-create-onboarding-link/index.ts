@@ -9,6 +9,7 @@ import {
   safeError,
   validatedRedirectUrl,
 } from "../_shared/stripe.ts";
+import { createSandboxConnectLink } from "../_shared/stripe_sandbox_connect.ts";
 
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
@@ -49,27 +50,12 @@ Deno.serve(async (request: Request) => {
       throw new Error("guardian_connected_account_required");
     }
 
-    const link = await stripeRuntime.stripe.accountLinks.create({
-      account: prepared.provider_account_id,
-      refresh_url: refreshUrl,
-      return_url: returnUrl,
-      type: "account_onboarding",
-    });
-    const expires = link.expires_at * 1000;
-    let linkUrl: URL | undefined;
-    try {
-      linkUrl = new URL(link.url);
-    } catch {
-      // Invalid provider URLs are rejected below.
-    }
-    if (
-      !Number.isFinite(expires) || expires <= Date.now() ||
-      linkUrl?.origin !== "https://connect.stripe.com" ||
-      linkUrl.username || linkUrl.password
-    ) {
-      throw new Error("stripe_onboarding_link_response_mismatch");
-    }
-
+    const link = await createSandboxConnectLink(
+      stripeRuntime,
+      prepared.provider_account_id,
+      returnUrl,
+      refreshUrl,
+    );
     const { error: recordError } = await context.serviceClient.rpc(
       "stripe_server_record_onboarding_session",
       {
@@ -78,7 +64,7 @@ Deno.serve(async (request: Request) => {
         p_provider_account_link_id: null,
         p_return_url_origin: new URL(returnUrl).origin,
         p_refresh_url_origin: new URL(refreshUrl).origin,
-        p_expires_at: new Date(expires).toISOString(),
+        p_expires_at: link.expiresAt,
       },
     );
     if (recordError) throw recordError;
@@ -86,7 +72,7 @@ Deno.serve(async (request: Request) => {
     return json({
       ok: true,
       onboarding_url: link.url,
-      expires_at: new Date(expires).toISOString(),
+      expires_at: link.expiresAt,
       account_owner: "guardian",
     });
   } catch (error) {

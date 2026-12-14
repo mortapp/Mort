@@ -11,18 +11,21 @@ export function requireSandboxConnect(runtime: ConnectRuntime) {
 
 export async function createSandboxConnectAccount(
   runtime: ConnectRuntime,
-  fixtureUserId: string,
+  guardianUserId: string,
+  teenUserId: string,
 ) {
   requireSandboxConnect(runtime);
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(fixtureUserId)) {
+  const isUuid = (value: string) =>
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
+  if (!isUuid(guardianUserId) || !isUuid(teenUserId) || guardianUserId === teenUserId) {
     throw new PublicError("stripe_connect_sandbox_fixture_required", 403);
   }
   // The caller has passed the DB's synthetic-profile and Connect approval checks.
   // No profile email, birth date, identity information or representative consent leaves MORT.
   const account = await runtime.stripe.v2.core.accounts.create({
-    contact_email: `mort-sandbox-${fixtureUserId}@example.com`,
+    contact_email: `mort-sandbox-${guardianUserId}@example.com`,
     dashboard: "express",
-    display_name: "MORT QA recipient",
+    display_name: "MORT QA Guardian Recipient",
     defaults: {
       currency: "usd",
       responsibilities: {
@@ -38,9 +41,14 @@ export async function createSandboxConnectAccount(
         },
       },
     },
-    metadata: { mort_user_ref: fixtureUserId, mort_environment: "test" },
+    metadata: {
+      mort_guardian_user_ref: guardianUserId,
+      mort_teen_user_ref: teenUserId,
+      mort_account_owner: "guardian",
+      mort_environment: "test",
+    },
     include: ["configuration.recipient", "defaults", "identity", "requirements"],
-  }, { idempotencyKey: `test:connected-account-v2:${fixtureUserId}` });
+  }, { idempotencyKey: `test:guardian-owned-connect-v2:${guardianUserId}:${teenUserId}` });
   const country = account.identity?.country?.toUpperCase();
   const currency = account.defaults?.currency?.toUpperCase();
   if (
@@ -83,7 +91,7 @@ export async function createSandboxConnectLink(
   if (
     link.livemode !== false || link.account !== accountId ||
     !Number.isFinite(expires) || expires <= Date.now() ||
-    url?.origin !== "https://connect.stripe.com" || url.username || url.password
+    url?.origin !== "https://accounts.stripe.com" || url.username || url.password
   ) {
     throw new PublicError("stripe_connect_sandbox_response_mismatch", 502);
   }

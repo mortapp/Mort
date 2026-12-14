@@ -14,6 +14,7 @@ const guardianInviteMigration = read('supabase/migrations/20261101004000_guardia
 const createAccount = read('supabase/functions/stripe-create-connected-account/index.ts');
 const onboardingLink = read('supabase/functions/stripe-create-onboarding-link/index.ts');
 const accountStatus = read('supabase/functions/stripe-get-connected-account-status/index.ts');
+const connectHelper = read('supabase/functions/_shared/stripe_sandbox_connect.ts');
 const webhookObservation = read('supabase/functions/stripe-webhook/observation.ts');
 const repository = read('flutter_mort/lib/data/repositories/stripe_marketplace_repository.dart');
 const screens = read('flutter_mort/lib/features/payments/stripe_marketplace_screens.dart');
@@ -103,25 +104,24 @@ test('Stripe account is owned by the guardian, never provisioned from teen ident
   assert.match(migration, /values \(\s*p_guardian_user_id, p_environment, p_provider_account_id/i);
   assert.match(migration, /connected\.user_id = mapping\.guardian_user_id/i);
   assert.match(migration, /guardian_multi_teen_account_mapping_not_approved/i);
-  assert.match(createAccount, /type: "express"/);
-  assert.match(createAccount, /business_type: "individual"/);
-  assert.match(createAccount, /email: context\.user\.email/);
+  assert.match(createAccount, /createSandboxConnectAccount\(/);
+  assert.match(createAccount, /p_provider_account_id: accountId/);
   assert.match(createAccount, /context\.user\.email_confirmed_at/);
-  assert.match(createAccount, /settings: \{ payouts: \{ schedule: \{ interval: "manual" \} \} \}/);
   assert.match(createAccount, /p_guardian_user_id: context\.user\.id/);
   assert.match(createAccount, /p_teen_user_id: teenId/);
-  assert.doesNotMatch(createAccount, /v2\.core\.accounts\.create/);
+  assert.match(connectHelper, /v2\.core\.accounts\.create/);
+  assert.doesNotMatch(createAccount, /stripe\.accounts\.create/);
   assert.match(createAccount, /stripeRuntime\.mode !== "sandbox"/);
 });
 
 test('onboarding and account status are guardian-authenticated and teen-scoped', () => {
   assert.match(onboardingLink, /p_guardian_user_id: context\.user\.id/);
   assert.match(onboardingLink, /p_teen_user_id: teenId/);
-  assert.match(onboardingLink, /stripe\.accountLinks\.create/);
+  assert.match(onboardingLink, /createSandboxConnectLink\(/);
   assert.match(onboardingLink, /p_user_id: context\.user\.id/);
   assert.match(accountStatus, /p_guardian_user_id: context\.user\.id/);
   assert.match(accountStatus, /p_teen_user_id: teenId/);
-  assert.match(accountStatus, /stripeRuntime\.stripe\.accounts\.retrieve/);
+  assert.match(accountStatus, /stripeRuntime\.stripe\.v2\.core\.accounts\.retrieve/);
   assert.match(webhookObservation, /stripe\.accounts\.retrieve\(id\)/);
 });
 

@@ -8,6 +8,7 @@ import {
   runtime,
   safeError,
 } from "../_shared/stripe.ts";
+import { createSandboxConnectAccount } from "../_shared/stripe_sandbox_connect.ts";
 
 Deno.serve(async (request: Request) => {
   const preflight = options(request);
@@ -43,31 +44,15 @@ Deno.serve(async (request: Request) => {
     if (prepared?.ok !== true) throw new Error("guardian_connected_account_preparation_failed");
 
     let accountId = prepared.provider_account_id as string | null;
+    if (prepared.existing === true && !/^acct_[A-Za-z0-9]+$/.test(accountId ?? "")) {
+      throw new Error("stripe_guardian_account_response_mismatch");
+    }
     if (!accountId) {
-      const account = await stripeRuntime.stripe.accounts.create({
-        type: "express",
-        country: "US",
-        email: context.user.email,
-        business_type: "individual",
-        capabilities: { transfers: { requested: true } },
-        settings: { payouts: { schedule: { interval: "manual" } } },
-        metadata: {
-          mort_guardian_user_ref: context.user.id,
-          mort_teen_user_ref: teenId,
-          mort_environment: "test",
-          mort_account_owner: "guardian",
-        },
-      }, {
-        idempotencyKey: `test:guardian-owned-connect:${context.user.id}`,
-      });
-      if (
-        !/^acct_[A-Za-z0-9]+$/.test(account.id) ||
-        account.type !== "express" ||
-        account.business_type !== "individual" ||
-        account.country?.toUpperCase() !== "US"
-      ) {
-        throw new Error("stripe_guardian_account_response_mismatch");
-      }
+      const account = await createSandboxConnectAccount(
+        stripeRuntime,
+        context.user.id,
+        teenId,
+      );
       accountId = account.id;
     }
 
