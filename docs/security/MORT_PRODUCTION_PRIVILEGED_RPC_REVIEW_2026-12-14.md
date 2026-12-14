@@ -39,6 +39,14 @@ The authenticated-executable warning describes callable privileged routines; it 
 - Sampled profile policies restrict profile reads to self/staff and self-updates to the caller. Storage object policies inspected were authenticated and folder/relationship scoped for avatars, proof uploads, chat attachments, support evidence, and verification evidence. Verification evidence additionally has a restrictive intake policy requiring the effective approval gate.
 - The 21 no-policy advisor entries are not considered exposed solely because RLS is enabled. A table-by-table effective-privilege review and API role tests remain necessary.
 
+## Hosted Edge Function and Stripe snapshot
+
+Read-only Supabase management inventory on 2026-12-14 returned 31 active production Edge Functions and 21 active QA Edge Functions. The new job-funding/Connect/refund/transfer functions are present only in QA; production currently exposes the legacy assignment PaymentIntent/webhook/runtime endpoints. This is consistent with the production release boundary and is not evidence that the QA provider lifecycle passed.
+
+The QA Stripe runtime row reports `mode=sandbox`; `payments_enabled`, `job_funding_enabled`, `transfers_enabled`, `refunds_enabled`, `payouts_approved`, and `connected_onboarding_enabled` are all false. The production row reports `mode=disabled` with the same controls false. No Stripe account, charge, transfer, refund, payout, webhook, or runtime setting was changed.
+
+The latest exact-head CI run available at review time skipped `stripe-provider-e2e`, `stripe-connect-preflight`, and `stripe-hosted-regression`. The deployment inventory reports function presence/version only; it does not validate provider signatures, idempotency, source parity, or end-to-end payment behavior. QA test credentials and signed webhook delivery remain external requirements; production deployments remain gated on the reviewed model and owner approvals.
+
 ## Open verification
 
 1. Review the remaining live `SECURITY DEFINER` functions individually, including every overload and the private helpers they call; capture function hashes so later definition changes invalidate the review.
