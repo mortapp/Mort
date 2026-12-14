@@ -93,15 +93,59 @@ await withQaUsers(
       assertQa(!teenAJob.error && teenAJob.data.length === 1, "Teen A could not see the test-isolated job");
       qaLog(scope, "3/30 matching QA teen can see the open QA job");
 
+      const eligibility = await teenA.client.rpc("get_job_application_eligibility", {
+        p_job_id: jobA.result.job.id,
+      });
+      const eligibilityDiagnostic = {
+        error: eligibility.error
+          ? {
+              code: eligibility.error.code ?? null,
+              message: eligibility.error.message ?? null,
+            }
+          : null,
+        response: eligibility.data
+          ? {
+              eligible: eligibility.data.eligible ?? null,
+              code: eligibility.data.code ?? null,
+              message: eligibility.data.message ?? null,
+              guardian_required_for_this_job:
+                eligibility.data.guardian_required_for_this_job ?? null,
+              guardian_linked: eligibility.data.guardian_linked ?? null,
+            }
+          : null,
+      };
+      assertQa(
+        !eligibility.error && eligibility.data?.eligible === true,
+        `Teen A eligibility failed: ${JSON.stringify(eligibilityDiagnostic)}`,
+      );
+
       const application = await teenA.client.rpc("submit_job_application", {
         p_job_id: jobA.result.job.id,
         p_note: "Teen A private proposal for the isolation test.",
         p_availability_confirmed: true,
         p_portfolio_ids: [],
       });
+      const applicationDiagnostic = {
+        error: application.error
+          ? {
+              code: application.error.code ?? null,
+              message: application.error.message ?? null,
+              details: application.error.details ?? null,
+              hint: application.error.hint ?? null,
+            }
+          : null,
+        response: application.data
+          ? {
+              ok: application.data.ok ?? null,
+              code: application.data.code ?? null,
+              message: application.data.message ?? null,
+              application_status: application.data.application?.status ?? null,
+            }
+          : null,
+      };
       assertQa(
         !application.error && application.data?.ok === true,
-        `Teen A application failed: ${application.error?.message}`,
+        `Teen A application failed: ${JSON.stringify(applicationDiagnostic)}`,
       );
       const applicationId = application.data.application.id;
       qaLog(scope, "4/30 Teen A applied through the authorized RPC");
