@@ -36,8 +36,9 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
   };
   const originalKeys = payloadKeys(migration);
   const updatedKeys = payloadKeys(feedCompatibilityMigration);
-  assert.deepEqual(updatedKeys, originalKeys);
+  assert.deepEqual(updatedKeys, originalKeys.filter((key) => !["zip_code", "special_instructions"].includes(key)));
   assert.ok(originalKeys.length > 50, "regression fixture exercises the PostgreSQL 100-argument boundary");
   assert.match(feedCompatibilityMigration, /\)\s*\|\| jsonb_build_object\(/i);
   assert.match(feedCompatibilityMigration, /'distance_calculated', false/i);
+  assert.doesNotMatch(feedCompatibilityMigration, /'zip_code'\s*,|'special_instructions'\s*,|'client_request_id'\s*,|'safety_scan_reasons'\s*,/i);
 });
