@@ -41,4 +41,6 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
   assert.match(feedCompatibilityMigration, /\)\s*\|\| jsonb_build_object\(/i);
   assert.match(feedCompatibilityMigration, /'distance_calculated', false/i);
   assert.doesNotMatch(feedCompatibilityMigration, /'zip_code'\s*,|'special_instructions'\s*,|'client_request_id'\s*,|'safety_scan_reasons'\s*,/i);
+  assert.match(feedCompatibilityMigration, /v_job\.acceptable_transportation_methods\s*&&\s*v_profile\.transportation_methods/i);
+  assert.match(feedCompatibilityMigration, /A saved travel method matches\. Distance is not calculated/i);
 });

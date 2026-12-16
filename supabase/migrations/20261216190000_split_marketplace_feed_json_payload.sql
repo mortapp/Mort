@@ -188,8 +188,20 @@ begin
       'teen_min_age', v_job.age_min,
       'teen_max_age', v_job.age_max,
       'distance_status', 'unavailable',
-      'transportation_match', null,
-      'match_explanation', null,
+      'transportation_match', case
+        when cardinality(v_profile.transportation_methods) = 0 then null
+        else v_job.acceptable_transportation_methods
+          && v_profile.transportation_methods
+      end,
+      'match_explanation', case
+        when cardinality(v_profile.transportation_methods) = 0 then
+          'Distance is not calculated. Review the general area and travel options before applying.'
+        when v_job.acceptable_transportation_methods
+          && v_profile.transportation_methods then
+          'A saved travel method matches. Distance is not calculated; compare the general area with your travel limits.'
+        else
+          'No saved travel method matches. Distance is not calculated.'
+      end,
       'quick_accept_eligible', v_job.quick_accept_eligible
     ));
   end loop;
