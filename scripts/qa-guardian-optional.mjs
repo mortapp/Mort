@@ -14,11 +14,11 @@ const scope = "qa-guardian-optional";
 await withQaUsers(
   scope,
   [
-    { key: "teen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
     { key: "adult", role: "adult" },
     { key: "guardian", role: "guardian" },
     { key: "unrelatedGuardian", role: "guardian" },
-    { key: "agedTeen", role: "teen" },
+    { key: "agedTeen", role: "teen", seedVerifiedAgeCase: true },
     { key: "agedGuardian", role: "guardian" },
   ],
   async ({ teen, adult, guardian, unrelatedGuardian, agedTeen, agedGuardian }) => {
