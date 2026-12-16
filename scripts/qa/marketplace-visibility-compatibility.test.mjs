@@ -53,8 +53,8 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
 
 test("application eligibility keeps distinct assigned and closed-job response codes", () => {
   assert.match(eligibilityCompatibilityMigration, /v_job\.status::text in \('assigned', 'in_progress', 'proof_submitted'\)[\s\S]*?'job_already_assigned'/i);
-  assert.match(eligibilityCompatibilityMigration, /v_job\.status::text <> 'open'[\s\S]*?'job_not_open'/i);
-  assert.match(eligibilityCompatibilityMigration, /v_job\.safety_review_status <> 'approved' or not v_job\.applications_open[\s\S]*?'job_not_available'/i);
+  assert.match(eligibilityCompatibilityMigration, /v_job\.status::text <> 'open' or not v_job\.applications_open[\s\S]*?'job_not_open'/i);
+  assert.match(eligibilityCompatibilityMigration, /v_job\.safety_review_status <> 'approved' or \(v_job\.expires_at is not null and v_job\.expires_at <= now\(\)\)[\s\S]*?'job_not_available'/i);
   assert.match(eligibilityCompatibilityMigration, /auth\.uid\(\)/i);
   assert.match(eligibilityCompatibilityMigration, /v_job\.requires_guardian_approval and not v_guardian_linked/i);
   assert.match(eligibilityCompatibilityMigration, /to_jsonb\(gl\)->>'teen_user_id'[\s\S]*?to_jsonb\(gl\)->>'teen_id'/i);

@@ -47,9 +47,9 @@ begin
     v_code := 'job_not_open'; v_message := 'This job is not accepting applications.';
   elsif v_job.status::text in ('assigned', 'in_progress', 'proof_submitted') then
     v_code := 'job_already_assigned'; v_message := 'This job has already been assigned.';
-  elsif v_job.status::text <> 'open' then
+  elsif v_job.status::text <> 'open' or not v_job.applications_open then
     v_code := 'job_not_open'; v_message := 'This job is no longer accepting applications.';
-  elsif v_job.safety_review_status <> 'approved' or not v_job.applications_open or (v_job.expires_at is not null and v_job.expires_at <= now()) then
+  elsif v_job.safety_review_status <> 'approved' or (v_job.expires_at is not null and v_job.expires_at <= now()) then
     v_code := 'job_not_available'; v_message := 'This job is not accepting applications.';
   elsif not exists (
     select 1 from public.profiles poster
