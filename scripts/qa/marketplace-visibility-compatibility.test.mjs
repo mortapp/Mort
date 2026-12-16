@@ -18,6 +18,10 @@ const messagingSafetyQa = readFileSync(
   new URL("../qa-messaging-safety-state-machine.mjs", import.meta.url),
   "utf8",
 );
+const conversationMemberCompatibilityMigration = readFileSync(
+  new URL("../../supabase/migrations/20261216210000_conversation_member_schema_compatibility.sql", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -69,4 +73,10 @@ test("local messaging QA seeds synthetic age cases only through the local-only f
   assert.match(messagingSafetyQa, /key: "teen", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(messagingSafetyQa, /key: "outsider", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(readFileSync(new URL("../feature-qa-helpers.mjs", import.meta.url), "utf8"), /if \(!localQa\)[\s\S]*Verified age-case fixtures are permitted only on the isolated local QA database/);
+});
+
+test("generic conversation membership compatibility is conditional and client-inaccessible", () => {
+  assert.match(conversationMemberCompatibilityMigration, /if to_regclass\('public\.conversation_members'\) is null then/i);
+  assert.match(conversationMemberCompatibilityMigration, /create view public\.conversation_members\s+with \(security_invoker = true\)[\s\S]*?from public\.conversation_participants/i);
+  assert.match(conversationMemberCompatibilityMigration, /revoke all on public\.conversation_members from public, anon, authenticated/i);
 });
