@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261101001500_hide_jobs_from_inactive_posters.sql", import.meta.url),
   "utf8",
 );
+const feedCompatibilityMigration = readFileSync(
+  new URL("../../supabase/migrations/20261216190000_split_marketplace_feed_json_payload.sql", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -20,4 +24,19 @@ test("marketplace reads continue to enforce active posters, release state and ve
   assert.match(migration, /v_release\.public_marketplace_enabled/i);
   assert.match(migration, /v_release\.maintenance_mode/i);
   assert.match(migration, /private\.has_staff_role/i);
+});
+
+test("feed payload is split below PostgreSQL's 100-argument function limit without changing keys", () => {
+  const payloadKeys = (sql) => {
+    const start = sql.indexOf("v_items := v_items || jsonb_build_array(jsonb_build_object(");
+    assert.notEqual(start, -1, "feed JSON payload expression exists");
+    const end = sql.indexOf("'quick_accept_eligible'", start);
+    assert.notEqual(end, -1, "final feed payload field exists");
+    return [...sql.slice(start, end).matchAll(/^\s*'([^']+)'\s*,/gm)].map((match) => match[1]);
+  };
+  const originalKeys = payloadKeys(migration);
+  const updatedKeys = payloadKeys(feedCompatibilityMigration);
+  assert.deepEqual(updatedKeys, originalKeys);
+  assert.ok(originalKeys.length > 50, "regression fixture exercises the PostgreSQL 100-argument boundary");
+  assert.match(feedCompatibilityMigration, /\)\s*\|\| jsonb_build_object\(/i);
 });
