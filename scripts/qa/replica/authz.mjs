@@ -293,6 +293,33 @@ for (const actor of ['teen_b', 'adult_b']) {
   }
 }
 
+// A temporary block must suppress both staff authorization and the client
+// role-status RPC for either staff role, even when the profile remains active.
+for (const [staffKey, roleKey] of [['admin', 'is_admin'], ['moderator', 'is_moderator']]) {
+  const staff = A[staffKey];
+  const { rows: [before] } = await db.query(
+    'select blocked_until from public.profiles where id=$1',
+    [staff.id],
+  );
+  await db.query(
+    "update public.profiles set blocked_until=now()+interval '10 minutes' where id=$1",
+    [staff.id],
+  );
+  try {
+    const roles = await rpc(staff.client, 'mort_current_staff_roles_v1', {});
+    record('P5-staff', `blocked ${staffKey} loses current-role RPC privilege`,
+      roles.data?.[roleKey] === false, roles.data ?? roles.error?.message);
+    const profileRead = await staff.client
+      .from('profiles').select('id').eq('id', A.teen_a.id);
+    record('P5-staff', `blocked ${staffKey} cannot use staff profile RLS`,
+      !profileRead.error && profileRead.data?.length === 0,
+      profileRead.error?.message ?? (profileRead.data?.length ?? 0) + ' rows');
+  } finally {
+    await db.query('update public.profiles set blocked_until=$2 where id=$1',
+      [staff.id, before.blocked_until]);
+  }
+}
+
 // Moderator vs admin.
 {
   const m = A.moderator.client;
