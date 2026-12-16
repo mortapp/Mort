@@ -29,8 +29,13 @@ begin
   v_release_found := found;
   select exists (
     select 1 from public.guardian_links gl
-    where gl.teen_user_id = auth.uid() and gl.status = 'active'
-      and gl.teen_consent_at is not null and gl.guardian_consent_at is not null
+    where coalesce(
+        nullif(to_jsonb(gl)->>'teen_user_id', ''),
+        nullif(to_jsonb(gl)->>'teen_id', '')
+      ) = auth.uid()::text
+      and gl.status::text = 'active'
+      and nullif(to_jsonb(gl)->>'teen_consent_at', '') is not null
+      and nullif(to_jsonb(gl)->>'guardian_consent_at', '') is not null
   ) into v_guardian_linked;
   if not v_profile_found or v_profile.role::text <> 'teen' or v_profile.account_status <> 'active' then
     v_code := 'active_teen_account_required'; v_message := 'An active teen account is required.';

@@ -57,4 +57,6 @@ test("application eligibility keeps distinct assigned and closed-job response co
   assert.match(eligibilityCompatibilityMigration, /v_job\.safety_review_status <> 'approved' or not v_job\.applications_open[\s\S]*?'job_not_available'/i);
   assert.match(eligibilityCompatibilityMigration, /auth\.uid\(\)/i);
   assert.match(eligibilityCompatibilityMigration, /v_job\.requires_guardian_approval and not v_guardian_linked/i);
+  assert.match(eligibilityCompatibilityMigration, /to_jsonb\(gl\)->>'teen_user_id'[\s\S]*?to_jsonb\(gl\)->>'teen_id'/i);
+  assert.doesNotMatch(eligibilityCompatibilityMigration, /gl\.teen_user_id|gl\.teen_consent_at|gl\.guardian_consent_at/i);
 });
