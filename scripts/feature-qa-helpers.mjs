@@ -116,6 +116,12 @@ export async function cleanupQaRestrictedData(userIds) {
     try {
       await database.query("select set_config('mort.internal_update', 'true', true)");
       await database.query(
+        `delete from public.safety_reports
+         where reporter_id = any($1::uuid[])
+            or reported_user_id = any($1::uuid[])`,
+        [userIds],
+      );
+      await database.query(
         `delete from public.job_management_requests
          where actor_id = any($1::uuid[])
             or job_id in (

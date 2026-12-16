@@ -26,3 +26,8 @@ test("QA teardown removes review and assignment dependencies before applications
   assert.ok(conversations >= 0 && reviews > conversations && assignments > reviews && applications > assignments && jobs > applications);
   assert.doesNotMatch(cleanup, /set poster_id\s*=\s*null/i);
 });
+
+test("QA teardown removes only reports attached to fixture users before Auth cleanup", () => {
+  assert.match(cleanup, /delete from public\.safety_reports\s+where reporter_id = any\(\$1::uuid\[\]\)\s+or reported_user_id = any\(\$1::uuid\[\]\)/i);
+  assert.match(helper, /await cleanupQaRestrictedData\(created\.map\(\(user\) => user\.id\)\)[\s\S]*?serviceClient\.auth\.admin\.deleteUser\(user\.id, false\)/i);
+});
