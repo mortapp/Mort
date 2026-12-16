@@ -18,6 +18,10 @@ const messagingSafetyQa = readFileSync(
   new URL("../qa-messaging-safety-state-machine.mjs", import.meta.url),
   "utf8",
 );
+const mutualTrustQa = readFileSync(
+  new URL("../mutual-trust-qa-suites.mjs", import.meta.url),
+  "utf8",
+);
 const conversationMemberCompatibilityMigration = readFileSync(
   new URL("../../supabase/migrations/20261216201917_conversation_member_schema_compatibility.sql", import.meta.url),
   "utf8",
@@ -73,6 +77,7 @@ test("local messaging QA seeds synthetic age cases only through the local-only f
   assert.match(messagingSafetyQa, /key: "teen", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(messagingSafetyQa, /key: "outsider", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(readFileSync(new URL("../feature-qa-helpers.mjs", import.meta.url), "utf8"), /if \(!localQa\)[\s\S]*Verified age-case fixtures are permitted only on the isolated local QA database/);
+  assert.match(mutualTrustQa, /identityStatus !== "verified"[\s\S]*?definition\.withoutDob === true[\s\S]*?seedVerifiedAgeCase: true/);
 });
 
 test("generic conversation membership compatibility is conditional and client-inaccessible", () => {

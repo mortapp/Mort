@@ -19,7 +19,20 @@ const evidenceHash = createHash("sha256").update(jpegBytes).digest("hex").toUppe
 const uploadedObjects = [];
 
 async function withMutualUsers(scope, definitions, run) {
-  await withQaUsers(scope, definitions, async (users) => {
+  const localDefinitions = definitions.map((definition) => {
+    const identityStatus = definition.identityStatus ??
+      (definition.identityVerified === false ? "unverified" : "verified");
+    if (
+      definition.role !== "teen" ||
+      identityStatus !== "verified" ||
+      definition.withoutDob === true ||
+      definition.seedVerifiedAgeCase !== undefined
+    ) {
+      return definition;
+    }
+    return { ...definition, seedVerifiedAgeCase: true };
+  });
+  await withQaUsers(scope, localDefinitions, async (users) => {
     try {
       await run(users);
     } finally {
