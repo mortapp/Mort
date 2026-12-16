@@ -19,8 +19,8 @@ await withQaUsers(
   [
     { key: "adult", role: "adult" },
     { key: "otherAdult", role: "adult" },
-    { key: "teen", role: "teen" },
-    { key: "otherTeen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
+    { key: "otherTeen", role: "teen", seedVerifiedAgeCase: true },
   ],
   async ({ adult, otherAdult, teen, otherTeen }) => {
     const job = await saveJob(adult.client, {
