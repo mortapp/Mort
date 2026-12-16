@@ -30,6 +30,10 @@ const guardianOptionalQa = readFileSync(
   new URL("../qa-guardian-optional.mjs", import.meta.url),
   "utf8",
 );
+const safetyRateLimitQa = readFileSync(
+  new URL("../qa-safety-action-rate-limits.mjs", import.meta.url),
+  "utf8",
+);
 const conversationMemberCompatibilityMigration = readFileSync(
   new URL("../../supabase/migrations/20261216201917_conversation_member_schema_compatibility.sql", import.meta.url),
   "utf8",
@@ -102,4 +106,9 @@ test("generic conversation membership compatibility is conditional and client-in
   assert.match(conversationMemberCompatibilityMigration, /revoke all on function private\.sync_generic_message_conversation_id\(\) from public, anon, authenticated/i);
   assert.match(conversationMemberCompatibilityMigration, /relation\.relname = 'job_applications'[\s\S]*?relation\.relkind = 'v'[\s\S]*?attname = 'applicant_id'/i);
   assert.match(conversationMemberCompatibilityMigration, /create or replace view public\.job_applications\s+with \(security_invoker = true\)[\s\S]*?application\.teen_id as applicant_id/i);
+});
+
+test("urgent report rate-limit QA asserts the RPC's actual response field", () => {
+  assert.match(safetyRateLimitQa, /urgentAfterRoutineLimit\.data\?\.immediate_danger === true/);
+  assert.doesNotMatch(safetyRateLimitQa, /immediate_danger_guidance/);
 });

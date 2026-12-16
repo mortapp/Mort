@@ -75,8 +75,8 @@ await withQaUsers(
     assertQa(
       !urgentAfterRoutineLimit.error &&
         urgentAfterRoutineLimit.data?.ok === true &&
-        urgentAfterRoutineLimit.data?.immediate_danger_guidance === true,
-      "routine saturation suppressed an urgent safety report",
+        urgentAfterRoutineLimit.data?.immediate_danger === true,
+      `routine saturation suppressed an urgent safety report: ${JSON.stringify(urgentAfterRoutineLimit.data ?? urgentAfterRoutineLimit.error)}`,
     );
     qaLog(scope, "routine report replays do not double-count and urgent reports use a separate budget");
 
