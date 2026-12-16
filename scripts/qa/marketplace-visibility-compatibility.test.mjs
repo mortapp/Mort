@@ -43,5 +43,6 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
   assert.doesNotMatch(feedCompatibilityMigration, /'zip_code'\s*,|'special_instructions'\s*,|'client_request_id'\s*,|'safety_scan_reasons'\s*,/i);
   assert.match(feedCompatibilityMigration, /v_job\.acceptable_transportation_methods\s*&&\s*v_profile\.transportation_methods/i);
   assert.match(feedCompatibilityMigration, /A saved travel method matches\. Distance is not calculated/i);
+  assert.match(feedCompatibilityMigration, /v_profile\.is_test_account\s+or\s+\(not coalesce\(j\.is_test, false\) and not coalesce\(j\.created_by_qa, false\)\)/i);
   assert.equal((feedCompatibilityMigration.match(/invalid_job_feed_cursor/g) || []).length, 2);
 });

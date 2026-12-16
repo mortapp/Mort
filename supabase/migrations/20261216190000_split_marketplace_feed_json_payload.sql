@@ -76,6 +76,10 @@ begin
       and j.status::text = 'open'
       and j.safety_review_status = 'approved'
       and j.applications_open
+      and (
+        v_profile.is_test_account
+        or (not coalesce(j.is_test, false) and not coalesce(j.created_by_qa, false))
+      )
       and (j.expires_at is null or j.expires_at > now())
       and (v_age is null or (j.age_min <= v_age and j.age_max >= v_age))
       and (v_keyword = '' or lower(j.title || ' ' || j.description || ' ' || coalesce(j.summary, '')) like '%' || v_keyword || '%')
