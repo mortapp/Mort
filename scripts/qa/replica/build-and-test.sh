@@ -24,8 +24,17 @@ fi
 
 cd "$PROJ"
 supabase stop --no-backup >/dev/null 2>&1 || true
-supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta,inbucket >"$OUT/start.log" 2>&1
-supabase status -o env 2>/dev/null | sed 's/^/export /' >"$OUT/replica.env"
+if ! supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,postgres-meta,inbucket >"$OUT/start.log" 2>&1; then
+  echo "Supabase local replica failed to start; last 80 lines:" >&2
+  tail -80 "$OUT/start.log" >&2
+  exit 1
+fi
+if ! supabase status -o env >"$OUT/status.env" 2>"$OUT/status.log"; then
+  echo "Supabase local replica started but status export failed:" >&2
+  tail -40 "$OUT/status.log" >&2
+  exit 1
+fi
+sed 's/^/export /' "$OUT/status.env" >"$OUT/replica.env"
 # shellcheck disable=SC1091
 . "$OUT/replica.env"
 DB="supabase_db_mort-production-replica"
