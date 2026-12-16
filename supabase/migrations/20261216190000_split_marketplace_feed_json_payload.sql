@@ -44,13 +44,13 @@ begin
       begin
         v_cursor_time := p_cursor_value::timestamptz;
       exception when others then
-        return jsonb_build_object('ok', false, 'code', 'invalid_job_cursor');
+        return jsonb_build_object('ok', false, 'code', 'invalid_job_feed_cursor');
       end;
     else
       begin
         v_cursor_pay := p_cursor_value::numeric;
       exception when others then
-        return jsonb_build_object('ok', false, 'code', 'invalid_job_cursor');
+        return jsonb_build_object('ok', false, 'code', 'invalid_job_feed_cursor');
       end;
     end if;
   end if;
