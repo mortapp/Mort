@@ -193,7 +193,7 @@ begin
       'transportation_match', null,
       'match_explanation', null,
       'quick_accept_eligible', v_job.quick_accept_eligible
-    )));
+    ));
   end loop;
 
   return jsonb_build_object(
