@@ -116,6 +116,12 @@ export async function cleanupQaRestrictedData(userIds) {
     try {
       await database.query("select set_config('mort.internal_update', 'true', true)");
       await database.query(
+        `delete from public.safety_reports
+         where reporter_id = any($1::uuid[])
+            or reported_user_id = any($1::uuid[])`,
+        [userIds],
+      );
+      await database.query(
         `delete from public.job_management_requests
          where actor_id = any($1::uuid[])
             or job_id in (
@@ -619,6 +625,40 @@ export async function cleanupQaRestrictedData(userIds) {
         "delete from public.messages where sender_id = any($1::uuid[])",
         [userIds],
       );
+      // Delete the QA-created marketplace fixture before deleting its poster
+      // auth user. Auth's FK action sets jobs.poster_id to NULL, which is
+      // correctly rejected by the production identity trigger. Scope every
+      // cleanup below to explicitly marked QA jobs owned by these fixture IDs.
+      await database.query(`
+        create temporary table qa_fixture_jobs (
+          id uuid primary key
+        ) on commit drop
+      `);
+      await database.query(
+        `insert into qa_fixture_jobs (id)
+         select job.id
+         from public.jobs job
+         where job.poster_id = any($1::uuid[])
+           and job.is_test is true
+           and job.created_by_qa is true`,
+        [userIds],
+      );
+      await database.query(
+        `delete from public.conversations
+         where job_id in (select id from qa_fixture_jobs)`,
+      );
+      await database.query(
+        "delete from public.reviews where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.job_assignments where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.applications where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.jobs where id in (select id from qa_fixture_jobs)",
+      );
       await database.query("commit");
     } catch (error) {
       await database.query("rollback").catch(() => {});
@@ -712,7 +752,7 @@ export async function withQaUsers(scope, definitions, run) {
                 dob = $5::date,
                 city = 'Indianapolis',
                 state = 'IN',
-                onboarding_completed = true,
+                onboarding_completed = ($5::date is not null),
                 account_status = 'active',
                 verification_status = $6::public.verification_status,
                 payment_preference = 'cash',
@@ -726,7 +766,8 @@ export async function withQaUsers(scope, definitions, run) {
             definition.role,
             `QA ${definition.key}`,
             `qa_${definition.key}_${suffix.replaceAll("-", "_")}`.slice(0, 40),
-            teen ? "2011-01-15" : "1990-01-15",
+            // Fresh-account journeys start without a DOB; DOB is immutable once set.
+            definition.withoutDob ? null : teen ? "2011-01-15" : "1990-01-15",
             identityVerified ? "approved" : "not_started",
             user.isTest,
           ],
@@ -755,6 +796,38 @@ export async function withQaUsers(scope, definitions, run) {
             [user.id],
           );
         }
+        if (definition.seedVerifiedAgeCase === true) {
+          // This synthetic case represents a teen whose age check was already
+          // completed. It is used only by the isolated local application-
+          // isolation regression; never seed verified age status into hosted
+          // QA or production from this generic fixture helper.
+          if (!localQa) {
+            throw new Error(
+              "Verified age-case fixtures are permitted only on the isolated local QA database.",
+            );
+          }
+          if (!teen || !identityVerified) {
+            throw new Error(
+              "A verified age-case fixture requires an identity-verified teen account.",
+            );
+          }
+          await database.query(
+            `
+              insert into public.verification_cases (
+                user_id, verification_type, status, provider,
+                provider_reference, submitted_at, reviewed_at, expires_at,
+                reviewer_note
+              ) values (
+                $1, 'age', 'verified'::public.mort_verification_status,
+                'mort_isolated_qa', 'fixture-' || gen_random_uuid()::text,
+                now(), now(), now() + interval '30 days',
+                'Synthetic verified age case for isolated local QA only; no real evidence or verification is represented.'
+              )
+            `,
+            [user.id],
+          );
+        }
+
         if (marketplaceRole && identityStatus !== "unverified") {
           await database.query(
             `
@@ -950,6 +1023,7 @@ export async function saveJob(client, overrides = {}, publish = true) {
   };
   delete payload.client_request_id;
   delete payload.job_id;
+  delete payload.skipSafetyReview;
 
   const { data, error } = await client.rpc("save_job_draft_or_publish", {
     p_job_id: overrides.job_id ?? null,
@@ -958,7 +1032,57 @@ export async function saveJob(client, overrides = {}, publish = true) {
     p_publish: publish,
   });
   if (error) throw new Error(`save_job_draft_or_publish failed: ${error.message}`);
-  return { result: data, clientRequestId, payload };
+  let result = data;
+  // Publishing is review-first (matches production): a published job lands in
+  // pending_review until staff approve it. Unless a test opts out, stand in
+  // for the staff safety review so marketplace journeys can continue. Jobs the
+  // closed-pilot evaluator sent to manual review or blocked stay pending.
+  if (publish && data?.ok === true && overrides.skipSafetyReview !== true) {
+    const jobId = data?.job?.id;
+    if (jobId && data?.job?.status === "pending_review") {
+      const approved = await approveJobSafetyReview(jobId);
+      if (approved) {
+        result = {
+          ...data,
+          job: { ...data.job, ...approved },
+          publication_state: approved.status === "open" && approved.applications_open ? "open" : data.publication_state,
+        };
+      }
+    }
+  }
+  return { result, clientRequestId, payload };
+}
+
+// QA stand-in for public.review_job_safety (staff-only RPC). Runs as the
+// database owner in one transaction and only touches pending_review jobs that
+// are not held by the closed-pilot evaluator.
+export async function approveJobSafetyReview(jobId) {
+  return withDatabase(async (database) => {
+    await database.query("begin");
+    try {
+      await database.query("select set_config('mort.internal_update', 'true', true)");
+      const { rows } = await database.query(
+        `
+          update public.jobs
+          set safety_review_status = 'approved',
+              status = 'open',
+              applications_open = true,
+              updated_at = now()
+          where id = $1
+            and status = 'pending_review'
+            and coalesce(to_jsonb(jobs)->>'pilot_review_status', 'eligible')
+                not in ('manual_review_required', 'blocked')
+          returning to_jsonb(jobs) as job
+        `,
+        [jobId],
+      );
+      await database.query("commit");
+      return rows[0]?.job ?? null;
+    } catch (error) {
+      await database.query("rollback").catch(() => {});
+      throw error;
+    }
+  });
 }
 
 export async function manageJob(

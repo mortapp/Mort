@@ -5,6 +5,12 @@ Set-StrictMode -Version Latest
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 $localQa = $env:MORT_QA_LOCAL_SUPABASE -eq 'true'
+if ($localQa) {
+  # Local stacks start fail-closed (unconfigured + maintenance); mirror the
+  # production release controls on the loopback database before QA runs.
+  & node (Join-Path $PSScriptRoot 'local-qa-release-fixture.mjs')
+  if ($LASTEXITCODE -ne 0) { throw 'Local QA release-control fixture failed.' }
+}
 if ($LocalAuthOnly -and -not $localQa) {
   throw 'LocalAuthOnly requires the isolated local regression environment.'
 }

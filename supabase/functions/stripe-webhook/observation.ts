@@ -1,4 +1,6 @@
 import type Stripe from "npm:stripe@23.2.0";
+import type { VerifiedConnectV2AccountNotification } from "./verification.ts";
+import { connectV2AccountEventTypes } from "./verification.ts";
 
 export const webhookRoutes = {
   platform: {
@@ -50,7 +52,25 @@ type Provider = Pick<
   | "refunds"
   | "payouts"
   | "accounts"
+  | "v2"
 >;
+
+export function targetForV2AccountNotification(
+  notification: VerifiedConnectV2AccountNotification,
+) {
+  const related = notification.related_object;
+  if (
+    !connectV2AccountEventTypes.has(notification.type) ||
+    related.type !== "v2.core.account" ||
+    !/^acct_[A-Za-z0-9]+$/.test(related.id)
+  ) return null;
+  return {
+    kind: "account" as const,
+    id: related.id,
+    account: related.id,
+    key: `account:${related.id}:${related.id}`,
+  };
+}
 
 export function targetFor(event: Stripe.Event, source: Source) {
   const routes: Readonly<Record<string, Kind>> = webhookRoutes[source];
@@ -134,15 +154,22 @@ export async function observe(
       if (
         hasTipReference &&
         (typeof rawTip !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawTip))
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+            .test(rawTip))
       ) {
         throw new Error("tip_transfer_reference_invalid");
       }
       const tip = hasTipReference ? rawTip as string : null;
-      if (hasTipReference && (metadata.mort_payment_ref || metadata.mort_resolution_ref)) {
+      if (
+        hasTipReference &&
+        (metadata.mort_payment_ref || metadata.mort_resolution_ref)
+      ) {
         throw new Error("transfer_ownership_metadata_ambiguous");
       }
-      if (!hasTipReference && !metadata.mort_payment_ref && !metadata.mort_resolution_ref) {
+      if (
+        !hasTipReference && !metadata.mort_payment_ref &&
+        !metadata.mort_resolution_ref
+      ) {
         return ignored("transfer_not_owned_by_mort");
       }
       if (metadata.mort_environment !== environment) {
@@ -214,7 +241,10 @@ export async function observe(
       }
       const tip = payment.metadata.mort_tip_attempt_ref;
       if (tip) {
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip)) {
+        if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+            .test(tip)
+        ) {
           throw new Error("tip_refund_reference_invalid");
         }
         return {
@@ -268,7 +298,10 @@ export async function observe(
       if (!state) throw new Error("unknown_dispute_status");
       const tip = payment.metadata.mort_tip_attempt_ref;
       if (tip) {
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tip)) {
+        if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+            .test(tip)
+        ) {
           throw new Error("tip_dispute_reference_invalid");
         }
         return {
@@ -293,6 +326,88 @@ export async function observe(
       };
     }
     case "account": {
+      if (
+        eventType.startsWith("v2.core.account.") ||
+        eventType.startsWith("v2.core.account[")
+      ) {
+        if (eventType === "v2.core.account.closed") {
+          return {
+            ...base,
+            state: "disconnected",
+            submitted: false,
+            charges: false,
+            payouts: false,
+            transfers: "inactive",
+            requirements: "restricted",
+            guardian: "provider_managed_restricted",
+            disabled: "account_closed",
+            country: null,
+            currency: null,
+          };
+        }
+        const account = await stripe.v2.core.accounts.retrieve(id, {
+          include: [
+            "configuration.recipient",
+            "defaults",
+            "identity",
+            "requirements",
+          ],
+        });
+        if (
+          account.id !== id || account.livemode !== (environment === "live")
+        ) {
+          throw new Error("stripe_account_reference_mismatch");
+        }
+        const requirementStatuses = (account.requirements?.entries ?? []).map((
+          entry,
+        ) => entry.minimum_deadline.status);
+        const requirements = requirementStatuses.includes("past_due")
+          ? "past_due"
+          : requirementStatuses.includes("currently_due")
+          ? "currently_due"
+          : requirementStatuses.includes("eventually_due")
+          ? "eventually_due"
+          : "satisfied";
+        const capabilities = account.configuration?.recipient?.capabilities
+          ?.stripe_balance;
+        const transfers = capabilityStatus(
+          capabilities?.stripe_transfers?.status,
+        );
+        const payouts = capabilityStatus(capabilities?.payouts?.status);
+        const payoutsEnabled = payouts === "active";
+        const detailsSubmitted = !["currently_due", "past_due"].includes(
+          requirements,
+        );
+        const ready = detailsSubmitted && payoutsEnabled &&
+          transfers === "active" &&
+          requirements === "satisfied";
+        return {
+          ...base,
+          state: ready
+            ? "complete"
+            : requirements === "past_due" || transfers === "restricted" ||
+                payouts === "restricted"
+            ? "restricted"
+            : requirements === "currently_due"
+            ? "action_required"
+            : "in_progress",
+          submitted: detailsSubmitted,
+          charges: false,
+          payouts: payoutsEnabled,
+          transfers,
+          requirements,
+          guardian: ready
+            ? "provider_managed_satisfied"
+            : "provider_managed_required",
+          disabled: requirements === "past_due"
+            ? "requirements_past_due"
+            : transfers === "restricted" || payouts === "restricted"
+            ? "recipient_capability_restricted"
+            : null,
+          country: account.identity?.country?.toUpperCase() ?? null,
+          currency: account.defaults?.currency?.toUpperCase() ?? null,
+        };
+      }
       const item = await stripe.accounts.retrieve(id);
       if (item.id !== id) throw new Error("stripe_account_reference_mismatch");
       // A deleted Connect account must revoke recipient readiness. It is
@@ -355,7 +470,8 @@ export async function observe(
         country: item.country?.toUpperCase() ?? null,
         currency: item.default_currency?.toUpperCase() ?? null,
       };
-    }  }
+    }
+  }
 }
 
 function ref(value: unknown): string | null {
@@ -373,6 +489,16 @@ function timestamp(value?: number | null) {
 
 function ignored(code: string): Observation {
   return { kind: "ignored", code };
+}
+
+function capabilityStatus(value: string | undefined) {
+  if (value === "active" || value === "pending" || value === "inactive") {
+    return value;
+  }
+  if (
+    value === "rejected" || value === "unrequested" || value === "restricted"
+  ) return "restricted";
+  return "inactive";
 }
 
 function validate(

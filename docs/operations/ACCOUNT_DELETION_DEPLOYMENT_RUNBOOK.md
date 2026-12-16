@@ -106,14 +106,43 @@ curl -i -X POST "https://<authorized-project-ref>.supabase.co/functions/v1/accou
 
 For a correctly configured deployment, an invocation without the worker secret must return HTTP `401`; a missing Vault secret returns HTTP `503` with `deletion_worker_unavailable`; missing Supabase service configuration returns HTTP `503` with `deletion_worker_not_configured`. Never send a real user ID or production deletion request as a smoke test.
 
-## Current evidence
+## Earlier evidence (before the 2026-12-14 recheck)
 
 - Earlier package regression and replica acceptance on PR #125 passed.
 - Hosted QA worker v8 is deployed. Wrong-secret authentication returned HTTP 401; correct Vault-backed authentication with an empty queue returned HTTP 200 and `processed: 0`.
 - QA Vault lookup is service_role-only; anon execution was denied. The QA cron job ran successfully and received HTTP 200.
 - Existing QA request states remained unchanged, no synthetic rows remained after the checks, and no real accounts were deleted.
 - The integrated Vault-source package assertions are being rerun in CI on the current reconciliation PR.
-- Production deployment, production Vault secret creation, production scheduler activation, and production account deletion: **not executed**.
+- At this earlier snapshot, production deployment, Vault secret creation,
+  scheduler activation, and account deletion had not been executed.
+
+## Production recheck — 2026-12-14
+
+This read-only recheck supersedes the older production-absent snapshot above
+for the database contract and scheduler. It does not certify a successful
+real-account deletion lifecycle.
+
+- `public.account_deletion_requests` and the worker's claim, complete, fail,
+  and authenticated request RPCs are present in production.
+- `account-deletion-processor` is ACTIVE at version 4 in production. Its
+  deployed source fingerprint is `c6ba9e1468462b4670c19cb5d64bf4f49c17db7a40da1191a412f035b228bbba`,
+  matching the hosted QA deployment's source fingerprint (QA version 10).
+- The production Vault contains `account_deletion_worker_secret`; its value
+  was not read or exposed.
+- `account-deletion-processor-every-5-min` is active and targets only the
+  production function endpoint. Its run history showed 288 successful runs
+  and no failed runs in the preceding 24 hours.
+- The deletion queue had zero requests in requested, queued, processing,
+  retrying, retention-review, or failed states at the time of the check.
+- A production POST smoke request with no worker secret returned HTTP 401
+  (`deletion_worker_authorization_required`), before any queue claim.
+- `https://mortapp.org/account-deletion` and its trailing-slash form both
+  returned HTTP 200.
+
+No secret-bearing worker invocation, synthetic account deletion, or real
+account deletion was performed. Run the disposable-account hosted E2E against
+QA and capture Auth, Storage, queue-finalization, and email evidence before
+calling deletion fully validated for release.
 
 
 ## Live production and hosted-QA recheck — 2026-11-24

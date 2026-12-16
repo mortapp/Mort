@@ -14,7 +14,9 @@ const guardianInviteMigration = read('supabase/migrations/20261101004000_guardia
 const createAccount = read('supabase/functions/stripe-create-connected-account/index.ts');
 const onboardingLink = read('supabase/functions/stripe-create-onboarding-link/index.ts');
 const accountStatus = read('supabase/functions/stripe-get-connected-account-status/index.ts');
+const connectHelper = read('supabase/functions/_shared/stripe_sandbox_connect.ts');
 const webhookObservation = read('supabase/functions/stripe-webhook/observation.ts');
+const webhookVerification = read('supabase/functions/stripe-webhook/verification.ts');
 const repository = read('flutter_mort/lib/data/repositories/stripe_marketplace_repository.dart');
 const screens = read('flutter_mort/lib/features/payments/stripe_marketplace_screens.dart');
 const router = read('flutter_mort/lib/core/routing/app_router.dart');
@@ -87,7 +89,9 @@ test('payment authorization is separate, private, revocable, and mutually consen
 test('guardian must be an active verified adult before acceptance or account preparation', () => {
   assert.match(migration, /guardian\.role <> 'guardian'/i);
   assert.ok(migration.includes("guardian.date_of_birth > (current_date - interval '18 years')"));
-  assert.match(migration, /guardian\.verification_status <> 'approved'/i);
+  assert.ok(migration.includes("coalesce(guardian.verification_status::text, '') not in ('verified', 'approved')"));
+  assert.doesNotMatch(migration, /verification_status <> 'approved'/i);
+  assert.doesNotMatch(migration, /verification_status = 'approved'/i);
   assert.ok(migration.includes("verification_type = 'identity'"));
   assert.ok(migration.includes("verification_type = 'age'"));
   assert.match(migration, /verification\.status = 'verified'/i);
@@ -101,26 +105,29 @@ test('Stripe account is owned by the guardian, never provisioned from teen ident
   assert.match(migration, /values \(\s*p_guardian_user_id, p_environment, p_provider_account_id/i);
   assert.match(migration, /connected\.user_id = mapping\.guardian_user_id/i);
   assert.match(migration, /guardian_multi_teen_account_mapping_not_approved/i);
-  assert.match(createAccount, /type: "express"/);
-  assert.match(createAccount, /business_type: "individual"/);
-  assert.match(createAccount, /email: context\.user\.email/);
+  assert.match(createAccount, /createSandboxConnectAccount\(/);
+  assert.match(createAccount, /p_provider_account_id: accountId/);
   assert.match(createAccount, /context\.user\.email_confirmed_at/);
-  assert.match(createAccount, /settings: \{ payouts: \{ schedule: \{ interval: "manual" \} \} \}/);
   assert.match(createAccount, /p_guardian_user_id: context\.user\.id/);
   assert.match(createAccount, /p_teen_user_id: teenId/);
-  assert.doesNotMatch(createAccount, /v2\.core\.accounts\.create/);
+  assert.match(connectHelper, /v2\.core\.accounts\.create/);
+  assert.doesNotMatch(createAccount, /stripe\.accounts\.create/);
   assert.match(createAccount, /stripeRuntime\.mode !== "sandbox"/);
 });
 
 test('onboarding and account status are guardian-authenticated and teen-scoped', () => {
   assert.match(onboardingLink, /p_guardian_user_id: context\.user\.id/);
   assert.match(onboardingLink, /p_teen_user_id: teenId/);
-  assert.match(onboardingLink, /stripe\.accountLinks\.create/);
+  assert.match(onboardingLink, /createSandboxConnectLink\(/);
   assert.match(onboardingLink, /p_user_id: context\.user\.id/);
   assert.match(accountStatus, /p_guardian_user_id: context\.user\.id/);
   assert.match(accountStatus, /p_teen_user_id: teenId/);
-  assert.match(accountStatus, /stripeRuntime\.stripe\.accounts\.retrieve/);
+  assert.match(accountStatus, /stripeRuntime\.stripe\.v2\.core\.accounts\.retrieve/);
   assert.match(webhookObservation, /stripe\.accounts\.retrieve\(id\)/);
+  assert.match(webhookObservation, /stripe\.v2\.core\.accounts\.retrieve\(id/);
+  assert.match(webhookObservation, /targetForV2AccountNotification/);
+  assert.match(webhookVerification, /parseEventNotificationAsync/);
+  assert.match(webhookVerification, /v2\.core\.account\[configuration\.recipient\]\.capability_status_updated/);
 });
 
 test('all server transfer preparations resolve through an active guardian recipient mapping', () => {

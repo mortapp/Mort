@@ -1,3 +1,5 @@
 import { serveSupportFunction } from "../_shared/support_runtime.ts";
+import { serveSupportUnavailable, supportSchemaReady } from "../_shared/support_unavailable.ts";
 
-serveSupportFunction("kb-search");
+if (supportSchemaReady()) serveSupportFunction("kb-search");
+else serveSupportUnavailable();

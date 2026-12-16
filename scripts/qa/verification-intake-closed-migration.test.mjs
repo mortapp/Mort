@@ -42,6 +42,10 @@ const appliedLedger = readFileSync(fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/APPLIED_PRODUCTION_MIGRATIONS.txt',
   import.meta.url,
 )), 'utf8');
+const resolvedLedger = readFileSync(
+  new URL('../../supabase/production-baseline-migrations/RESOLVED_FROM_PENDING_2026-12-12.md', import.meta.url),
+  'utf8',
+);
 const pendingLedger = readFileSync(fileURLToPath(new URL(
   '../../supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt',
   import.meta.url,
@@ -105,7 +109,10 @@ test('migration preserves live release status RPC bodies', () => {
 test('owner-applied verification close is recorded as applied, not pending', () => {
   assert.match(appliedLedger, /20261204003000_close_verification_intake_until_second_approval\.sql/);
   assert.doesNotMatch(pendingLedger, /20261204003000_close_verification_intake_until_second_approval\.sql/);
-  assert.match(pendingLedger, /20261204020000_harden_verification_evidence_account_eligibility\.sql/);
+  // Applied 2026-12-12 as 20261212143407.
+  assert.doesNotMatch(pendingLedger, /20261204020000_harden_verification_evidence_account_eligibility\.sql/);
+  assert.match(resolvedLedger, /20261204020000_harden_verification_evidence_account_eligibility\.sql` \| applied 20261212143407/);
+  assert.match(appliedLedger, /20261212143407_/);
   assert.doesNotMatch(pendingLedger, /20261122153000_guard_verification_document_intake\.sql/);
 });
 

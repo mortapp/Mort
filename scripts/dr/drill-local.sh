@@ -63,6 +63,11 @@ env "${common[@]}" DR_TARGET=local DR_BACKUP="$BACKUP" DR_VERIFY_ACTORS="$OUT/so
 T4=$(date +%s)
 
 echo "== 6. post-restore authorization suite on the restored target"
+# The source journeys opened the local-only synthetic evidence gate, and the
+# restore faithfully copied it. Re-close it on this disposable target so the
+# post-restore journeys start from the same fail-closed state as a fresh build.
+docker exec supabase_db_mort-production-replica psql -U postgres -v ON_ERROR_STOP=1 -qAt -c \
+  "update public.mort_release_control set verification_intake_approved = false where is_primary and verification_intake_approved" >/dev/null
 # Fresh users + adversarial checks against restored data and policies.
 export PASSWORD_GUARD_PORT=55399 PASSWORD_GUARD_URL="http://127.0.0.1:55399/password-guard"
 deno run --no-config --node-modules-dir=none --allow-net --allow-env scripts/qa/replica/password-guard-serve.ts >"$OUT/password-guard.log" 2>&1 &

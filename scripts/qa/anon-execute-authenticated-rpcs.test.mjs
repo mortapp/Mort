@@ -17,19 +17,28 @@ const protectedFunctions = [
   ['submit_role_request_v1', 'text'],
 ];
 
+const appliedProduction = readFileSync(fileURLToPath(new URL(
+  '../../supabase/production-baseline-migrations/20261212143210_revoke_anon_execute_authenticated_rpcs.sql',
+  import.meta.url,
+)), 'utf8');
+
 test('anonymous EXECUTE is revoked from authenticated-only SECURITY DEFINER RPCs', () => {
+  assert.match(migration, /format\('revoke all on function %s from public, anon', v_signature\)/i);
+  assert.match(migration, /format\('grant execute on function %s to authenticated', v_signature\)/i);
+  assert.doesNotMatch(migration, /to anon|to public/i);
   for (const [name, args] of protectedFunctions) {
     const signature = 'public.' + name + '(' + args + ')';
     const escaped = signature.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(migration, new RegExp("'" + escaped + "'"), 'missing ' + signature);
     assert.match(
-      migration,
+      appliedProduction,
       new RegExp('REVOKE ALL ON FUNCTION ' + escaped + '\\s+FROM PUBLIC, anon\\s*;', 'i'),
-      'missing PUBLIC/anon revoke for ' + signature,
+      'production ledger missing PUBLIC/anon revoke for ' + signature,
     );
     assert.match(
-      migration,
+      appliedProduction,
       new RegExp('GRANT EXECUTE ON FUNCTION ' + escaped + '\\s+TO authenticated\\s*;', 'i'),
-      'missing authenticated grant for ' + signature,
+      'production ledger missing authenticated grant for ' + signature,
     );
   }
 });

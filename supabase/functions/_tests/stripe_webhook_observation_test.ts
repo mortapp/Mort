@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   observe,
   targetFor,
+  targetForV2AccountNotification,
   webhookRoutes,
 } from "../stripe-webhook/observation.ts";
 
@@ -255,7 +256,12 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
     "connect",
   )!;
   const active = provider();
-  const activeResult = await observe(active.stripe, target, "test", "account.updated");
+  const activeResult = await observe(
+    active.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(activeResult.state, "complete");
   assert.equal(activeResult.payouts, true);
   assert.equal(activeResult.transfers, "active");
@@ -289,14 +295,110 @@ Deno.test("Express Connect status is read from guardian-owned account capabiliti
       payouts_enabled: false,
     },
   });
-  const pendingResult = await observe(pending.stripe, target, "test", "account.updated");
+  const pendingResult = await observe(
+    pending.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(pendingResult.state, "in_progress");
   assert.equal(pendingResult.requirements, "pending_verification");
   assert.equal(pendingResult.guardian, "provider_managed_required");
-  const restrictedResult = await observe(restricted.stripe, target, "test", "account.updated");
+  const restrictedResult = await observe(
+    restricted.stripe,
+    target,
+    "test",
+    "account.updated",
+  );
   assert.equal(restrictedResult.state, "restricted");
   assert.equal(restrictedResult.requirements, "past_due");
   assert.equal(restrictedResult.disabled, "requirements.past_due");
+});
+
+Deno.test("Accounts v2 Connect notifications target and reconcile the recipient account", async () => {
+  const notification = {
+    type: "v2.core.account[configuration.recipient].capability_status_updated",
+    related_object: {
+      id: ids.account,
+      type: "v2.core.account",
+      url: `/v2/core/accounts/${ids.account}`,
+    },
+  } as Parameters<typeof targetForV2AccountNotification>[0];
+  const target = targetForV2AccountNotification(notification);
+  assert.ok(target);
+  assert.deepEqual(target, {
+    kind: "account",
+    id: ids.account,
+    account: ids.account,
+    key: `account:${ids.account}:${ids.account}`,
+  });
+
+  const calls: unknown[][] = [];
+  const stripe = {
+    v2: {
+      core: {
+        accounts: {
+          retrieve(...args: unknown[]) {
+            calls.push(args);
+            return Promise.resolve({
+              id: ids.account,
+              livemode: false,
+              requirements: { entries: [] },
+              configuration: {
+                recipient: {
+                  capabilities: {
+                    stripe_balance: {
+                      stripe_transfers: { status: "active" },
+                      payouts: { status: "active" },
+                    },
+                  },
+                },
+              },
+              identity: { country: "US" },
+              defaults: { currency: "usd" },
+            });
+          },
+        },
+      },
+    },
+  } as unknown as Parameters<typeof observe>[0];
+  const result = await observe(stripe, target, "test", notification.type);
+  assert.equal(result.state, "complete");
+  assert.equal(result.charges, false);
+  assert.equal(result.payouts, true);
+  assert.equal(result.transfers, "active");
+  assert.equal(result.country, "US");
+  assert.equal(result.currency, "USD");
+  assert.deepEqual(calls, [[ids.account, {
+    include: [
+      "configuration.recipient",
+      "defaults",
+      "identity",
+      "requirements",
+    ],
+  }]]);
+});
+
+Deno.test("Accounts v2 closed events make a guardian recipient permanently ineligible", async () => {
+  const notification = {
+    type: "v2.core.account.closed",
+    related_object: {
+      id: ids.account,
+      type: "v2.core.account",
+      url: `/v2/core/accounts/${ids.account}`,
+    },
+  } as Parameters<typeof targetForV2AccountNotification>[0];
+  const target = targetForV2AccountNotification(notification);
+  assert.ok(target);
+  const result = await observe(
+    {} as Parameters<typeof observe>[0],
+    target,
+    "test",
+    notification.type,
+  );
+  assert.equal(result.state, "disconnected");
+  assert.equal(result.disabled, "account_closed");
+  assert.equal(result.transfers, "inactive");
 });
 
 Deno.test("deleted Connect accounts are routed and become permanently non-transferable", async () => {
@@ -332,7 +434,12 @@ Deno.test("tip dispute is normalized to a tip-scoped observation instead of retr
     event("charge.dispute.created", ids.dispute),
     "platform",
   )!;
-  const result = await observe(stripe, target, "test", "charge.dispute.created");
+  const result = await observe(
+    stripe,
+    target,
+    "test",
+    "charge.dispute.created",
+  );
   assert.equal(result.kind, "dispute");
   assert.equal(result.payment, ids.payment);
   assert.equal(result.tip, tipAttemptId);
@@ -424,36 +531,38 @@ Deno.test("invalid or ambiguous tip transfer metadata fails closed", async () =>
     "platform",
   )!;
   await assert.rejects(
-    () => observe(
-      provider({
-        transfers: {
-          metadata: {
-            mort_environment: "test",
-            mort_tip_attempt_ref: "not-a-uuid",
+    () =>
+      observe(
+        provider({
+          transfers: {
+            metadata: {
+              mort_environment: "test",
+              mort_tip_attempt_ref: "not-a-uuid",
+            },
           },
-        },
-      }).stripe,
-      target,
-      "test",
-      "transfer.created",
-    ),
+        }).stripe,
+        target,
+        "test",
+        "transfer.created",
+      ),
     /tip_transfer_reference_invalid/,
   );
   await assert.rejects(
-    () => observe(
-      provider({
-        transfers: {
-          metadata: {
-            mort_environment: "test",
-            mort_tip_attempt_ref: "550e8400-e29b-41d4-a716-446655440000",
-            mort_payment_ref: "payment",
+    () =>
+      observe(
+        provider({
+          transfers: {
+            metadata: {
+              mort_environment: "test",
+              mort_tip_attempt_ref: "550e8400-e29b-41d4-a716-446655440000",
+              mort_payment_ref: "payment",
+            },
           },
-        },
-      }).stripe,
-      target,
-      "test",
-      "transfer.created",
-    ),
+        }).stripe,
+        target,
+        "test",
+        "transfer.created",
+      ),
     /transfer_ownership_metadata_ambiguous/,
   );
 });

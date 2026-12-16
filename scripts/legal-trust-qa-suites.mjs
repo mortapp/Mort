@@ -64,7 +64,7 @@ export async function createContractFixture(users, { activate = true, paymentDue
           status, estimated_duration_minutes, workers_needed, experience_level,
           work_environment, location_type, payment_type, payment_method,
           payment_timing, adult_supervision_present, public_meeting_available,
-          daylight_only, applications_open, is_test, created_by_qa,
+          daylight_only, applications_open, safety_review_status, is_test, created_by_qa,
           environment_tag, risk_tier, who_will_be_present, safety_notes,
           payment_due_rule, maximum_approved_hours, completion_requirements
         ) values (
@@ -72,7 +72,7 @@ export async function createContractFixture(users, { activate = true, paymentDue
           'Sort labeled books at a staffed public desk. No other work is included.',
           'organization', 'Public library area', 'Indianapolis', 'IN', 1800,
           13, 17, 'open', 60, 1, 'any', 'indoor', 'public', 'fixed',
-          'cash', 'after_completion', true, true, true, true, true, true,
+          'cash', 'after_completion', true, true, true, true, 'approved', true, true,
           'sandbox', 'lower_risk', 'Named library staff',
           'Stay in public staff areas.', $2, null,
           'Return all labeled books to the marked shelves.'

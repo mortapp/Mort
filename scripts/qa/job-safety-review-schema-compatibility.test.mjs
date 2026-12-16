@@ -8,6 +8,7 @@ const migrationPath = fileURLToPath(new URL(
   import.meta.url,
 ));
 const sql = readFileSync(migrationPath, 'utf8');
+const contractQa = readFileSync(new URL('../legal-trust-qa-suites.mjs', import.meta.url), 'utf8');
 
 test('job safety review is nullable only by contract and defaults to pending', () => {
   assert.match(
@@ -22,6 +23,11 @@ test('open jobs require explicit safety approval', () => {
   assert.match(sql, /status::text <> 'open'\s+or safety_review_status = 'approved'/i);
   assert.match(sql, /cannot be opened until explicitly approved/i);
   assert.doesNotMatch(sql, /update public\.jobs\s+set safety_review_status\s*=\s*'approved'/i);
+});
+
+test('synthetic contract QA jobs satisfy review-first publication before opening', () => {
+  assert.match(contractQa, /daylight_only, applications_open, safety_review_status, is_test, created_by_qa/);
+  assert.match(contractQa, /'cash', 'after_completion', true, true, true, true, 'approved', true, true/);
 });
 
 test('compatibility migration is idempotent and preserves existing records', () => {

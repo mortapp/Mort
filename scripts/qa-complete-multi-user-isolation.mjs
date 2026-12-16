@@ -44,7 +44,7 @@ function assertRejectedOrHidden(result, message) {
 await withQaUsers(
   scope,
   [
-    { key: "teenA", role: "teen" },
+    { key: "teenA", role: "teen", seedVerifiedAgeCase: true },
     { key: "teenB", role: "teen" },
     { key: "adultA", role: "adult" },
     { key: "adultB", role: "adult" },
@@ -93,15 +93,59 @@ await withQaUsers(
       assertQa(!teenAJob.error && teenAJob.data.length === 1, "Teen A could not see the test-isolated job");
       qaLog(scope, "3/30 matching QA teen can see the open QA job");
 
+      const eligibility = await teenA.client.rpc("get_job_application_eligibility", {
+        p_job_id: jobA.result.job.id,
+      });
+      const eligibilityDiagnostic = {
+        error: eligibility.error
+          ? {
+              code: eligibility.error.code ?? null,
+              message: eligibility.error.message ?? null,
+            }
+          : null,
+        response: eligibility.data
+          ? {
+              eligible: eligibility.data.eligible ?? null,
+              code: eligibility.data.code ?? null,
+              message: eligibility.data.message ?? null,
+              guardian_required_for_this_job:
+                eligibility.data.guardian_required_for_this_job ?? null,
+              guardian_linked: eligibility.data.guardian_linked ?? null,
+            }
+          : null,
+      };
+      assertQa(
+        !eligibility.error && eligibility.data?.eligible === true,
+        `Teen A eligibility failed: ${JSON.stringify(eligibilityDiagnostic)}`,
+      );
+
       const application = await teenA.client.rpc("submit_job_application", {
         p_job_id: jobA.result.job.id,
         p_note: "Teen A private proposal for the isolation test.",
         p_availability_confirmed: true,
         p_portfolio_ids: [],
       });
+      const applicationDiagnostic = {
+        error: application.error
+          ? {
+              code: application.error.code ?? null,
+              message: application.error.message ?? null,
+              details: application.error.details ?? null,
+              hint: application.error.hint ?? null,
+            }
+          : null,
+        response: application.data
+          ? {
+              ok: application.data.ok ?? null,
+              code: application.data.code ?? null,
+              message: application.data.message ?? null,
+              application_status: application.data.application?.status ?? null,
+            }
+          : null,
+      };
       assertQa(
         !application.error && application.data?.ok === true,
-        `Teen A application failed: ${application.error?.message}`,
+        `Teen A application failed: ${JSON.stringify(applicationDiagnostic)}`,
       );
       const applicationId = application.data.application.id;
       qaLog(scope, "4/30 Teen A applied through the authorized RPC");
@@ -226,16 +270,72 @@ await withQaUsers(
       const acceptedInvite = await guardianA.client.rpc("accept_guardian_invite", {
         p_invite_code: invite.data.invite_code,
       });
-      assertQa(!acceptedInvite.error && acceptedInvite.data?.ok === true && typeof acceptedInvite.data?.link_id === "string", "Guardian A could not accept Teen A's invite");
-      const activeLink = await teenA.client
-        .from("guardian_connections")
-        .select("id,status,guardian_id")
-        .eq("teen_id", teenA.id)
-        .eq("status", "active")
-        .single();
+      const acceptedInviteDiagnostic = {
+        error: acceptedInvite.error
+          ? {
+              code: acceptedInvite.error.code ?? null,
+              message: acceptedInvite.error.message ?? null,
+            }
+          : null,
+        response: acceptedInvite.data
+          ? {
+              ok: acceptedInvite.data.ok ?? null,
+              code: acceptedInvite.data.code ?? null,
+              message: acceptedInvite.data.message ?? null,
+              hasLinkId: typeof acceptedInvite.data.link_id === "string",
+            }
+          : null,
+        inviteCreated: invite.data?.ok === true,
+      };
       assertQa(
-        !activeLink.error && activeLink.data.guardian_id === guardianA.id,
-        "Guardian A link was not active",
+        !acceptedInvite.error &&
+          acceptedInvite.data?.ok === true &&
+          typeof acceptedInvite.data?.link_id === "string",
+        `Guardian A could not accept Teen A's invite: ${JSON.stringify(acceptedInviteDiagnostic)}`,
+      );
+      const [activeLink, storedLink] = await Promise.all([
+        teenA.client
+          .from("guardian_connections")
+          .select("id,status,guardian_id")
+          .eq("teen_id", teenA.id)
+          .eq("status", "active")
+          .maybeSingle(),
+        serviceClient
+          .from("guardian_connections")
+          .select("id,status,guardian_id,teen_id")
+          .eq("id", acceptedInvite.data.link_id)
+          .maybeSingle(),
+      ]);
+      const activeLinkDiagnostic = {
+        teenRead: {
+          error: activeLink.error
+            ? {
+                code: activeLink.error.code ?? null,
+                message: activeLink.error.message ?? null,
+              }
+            : null,
+          rowPresent: Boolean(activeLink.data),
+          status: activeLink.data?.status ?? null,
+          guardianMatches: activeLink.data?.guardian_id === guardianA.id,
+        },
+        serviceRead: {
+          error: storedLink.error
+            ? {
+                code: storedLink.error.code ?? null,
+                message: storedLink.error.message ?? null,
+              }
+            : null,
+          rowPresent: Boolean(storedLink.data),
+          status: storedLink.data?.status ?? null,
+          guardianMatches: storedLink.data?.guardian_id === guardianA.id,
+          teenMatches: storedLink.data?.teen_id === teenA.id,
+        },
+      };
+      assertQa(
+        !activeLink.error &&
+          activeLink.data?.status === "active" &&
+          activeLink.data?.guardian_id === guardianA.id,
+        `Guardian A link was not active: ${JSON.stringify(activeLinkDiagnostic)}`,
       );
       qaLog(scope, "11/30 Guardian A linked through the hashed invite flow");
 
@@ -466,11 +566,12 @@ await withQaUsers(
       const earlyReview = await teenA.client
         .from("reviews")
         .insert({
+          application_id: applicationId,
           job_id: jobA.result.job.id,
           reviewer_id: teenA.id,
           subject_id: adultA.id,
           rating: 5,
-          body: "This review must be blocked before completion.",
+          moderation_status: "approved",
         })
         .select("id");
       assertRejectedOrHidden(earlyReview, "Teen A reviewed an unfinished job");
@@ -486,28 +587,30 @@ await withQaUsers(
         action: "completed",
       });
       assertQa(!completed.error && completed.data?.ok === true, "Adult A could not complete in-progress work");
-      const firstReview = await teenA.client
-        .from("reviews")
-        .insert({
-          job_id: jobA.result.job.id,
-          reviewer_id: teenA.id,
-          subject_id: adultA.id,
-          rating: 5,
-          body: "Safe public location and clear instructions.",
-        })
-        .select("id")
-        .single();
-      assertQa(!firstReview.error && firstReview.data?.id, "First completed-job review failed");
-      const duplicateReview = await teenA.client
-        .from("reviews")
-        .insert({
-          job_id: jobA.result.job.id,
-          reviewer_id: teenA.id,
-          subject_id: adultA.id,
-          rating: 4,
-        })
-        .select("id");
-      assertRejectedOrHidden(duplicateReview, "Teen A submitted a duplicate review from the same side");
+      const firstReview = await teenA.client.rpc("submit_review_v1", {
+        p_application_id: applicationId,
+        p_rating: 5,
+      });
+      assertQa(
+        !firstReview.error && firstReview.data?.ok === true && typeof firstReview.data?.id === "string",
+        `First completed-job review failed: ${JSON.stringify({
+          error: firstReview.error
+            ? { code: firstReview.error.code ?? null, message: firstReview.error.message ?? null }
+            : null,
+          response: firstReview.data
+            ? { ok: firstReview.data.ok ?? null, code: firstReview.data.code ?? null }
+            : null,
+        })}`,
+      );
+      const duplicateReview = await teenA.client.rpc("submit_review_v1", {
+        p_application_id: applicationId,
+        p_rating: 4,
+      });
+      assertQa(
+        !duplicateReview.error && duplicateReview.data?.ok === false &&
+          duplicateReview.data?.code === "already_reviewed",
+        "Teen A submitted a duplicate review from the same side",
+      );
       qaLog(scope, "25/30 one review per side is allowed only after completion");
 
       const visibleJobB = await teenA.client

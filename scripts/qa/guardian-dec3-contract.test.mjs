@@ -67,7 +67,8 @@ test('staff helper requires active and unblocked status with explicit authentica
   assert.match(staff, /revoke all on function private\.has_staff_role\(public\.mort_role\[\]\)\s+from public, anon, authenticated/);
   assert.match(staff, /grant execute on function private\.has_staff_role\(public\.mort_role\[\]\)\s+to authenticated/);
   assert.match(applied, /20261203150000_harden_staff_role_active_status\.sql/);
-  assert.match(pending, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
+  // Resolved 2026-12-12: live ACL already grants authenticated and denies anon.
+  assert.doesNotMatch(pending, /20261204010000_restore_authenticated_staff_role_helper_execute\.sql/);
 });
 
 
@@ -217,4 +218,62 @@ test('Verification evidence intake admits only age-eligible teen, adult, and gua
   assert.match(fn, /account\.email_confirmed_at is not null/);
   assert.match(fn, /control\.verification_intake_approved/);
   assert.doesNotMatch(fn, /profile\.role::text in \('teen', 'adult'\)/);
+});
+
+
+test('clean-chain guardian invite enum comparison is cast safely', () => {
+  const enumFix = fs.readFileSync(
+    path.join(generic, '20261214130000_fix_guardian_invite_enum_status_comparison.sql'),
+    'utf8',
+  );
+  assert.match(guardianAccess, /status = \$2/);
+  assert.match(enumFix, /pg_get_functiondef/);
+  assert.match(enumFix, /status = \$2/);
+  assert.match(enumFix, /status::text = \$2/);
+  assert.match(enumFix, /execute replace\(v_definition, v_legacy_probe, v_typed_probe\)/);
+});
+
+
+test('Guardian participant RLS policies do not recurse through profiles visibility', () => {
+  const rlsFix = fs.readFileSync(
+    path.join(generic, '20261214140000_fix_guardian_connections_rls_profile_cycle.sql'),
+    'utf8',
+  );
+  const helperStart = rlsFix.indexOf(
+    'create or replace function private.is_current_active_adult_guardian()',
+  );
+  const helperEnd = rlsFix.indexOf('$function$;', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'caller-scoped guardian predicate must exist');
+  const helperFn = rlsFix.slice(helperStart, helperEnd);
+  assert.match(helperFn, /stable\s+security definer/i);
+  assert.match(helperFn, /set search_path = ''/i);
+  assert.match(helperFn, /profile\.id = \(select auth\.uid\(\)\)/i);
+  assert.match(helperFn, /profile\.role::text = 'guardian'/i);
+  assert.match(helperFn, /profile\.account_status::text = 'active'/i);
+  assert.match(rlsFix, /guardian_connections_select_participants_or_staff/);
+  assert.match(rlsFix, /teen_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /guardian_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /teen_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /guardian_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsFix, /private\.is_current_active_adult_guardian\(\)/);
+  assert.match(rlsFix, /private\.has_staff_role/);
+  assert.match(rlsFix, /guardian_preferences_select_participants/);
+  assert.match(rlsFix, /safety_pings_select_authorized_parties/);
+  assert.match(rlsFix, /link\.status = 'active'/);
+  assert.match(rlsFix, /teen_consent_at/);
+  assert.match(rlsFix, /guardian_consent_at/);
+  assert.doesNotMatch(rlsFix, /using\s*\(\s*true\s*\)/i);
+  assert.doesNotMatch(
+    rlsFix,
+    /from public\.profiles as guardian_profile/i,
+    'participant policies must not query profiles inline through their own RLS dependency cycle',
+  );
+  assert.match(
+    rlsFix,
+    /revoke all on function private\.is_current_active_adult_guardian\(\)\s+from public, anon/i,
+  );
+  assert.match(
+    rlsFix,
+    /grant execute on function private\.is_current_active_adult_guardian\(\)\s+to authenticated, service_role/i,
+  );
 });
