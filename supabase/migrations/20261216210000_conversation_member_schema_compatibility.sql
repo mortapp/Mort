@@ -16,3 +16,49 @@ begin
   end if;
 end;
 $migration$;
+
+-- The production message table also carries its conversation ID directly.
+-- Generic messages carry a thread ID, which maps to conversations through
+-- conversations.legacy_thread_id. Derive this field server-side so clients
+-- cannot attach a message to a different conversation.
+do $migration$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_attribute
+    where attrelid = 'public.messages'::regclass
+      and attname = 'conversation_id'
+      and not attisdropped
+  ) then
+    alter table public.messages
+      add column conversation_id uuid
+      references public.conversations(id) on delete cascade;
+
+    execute $function$
+      create or replace function private.sync_generic_message_conversation_id()
+      returns trigger
+      language plpgsql
+      security definer
+      set search_path = ''
+      as $body$
+      begin
+        select conversation.id into new.conversation_id
+        from public.conversations conversation
+        where conversation.legacy_thread_id = new.thread_id;
+        if new.conversation_id is null then
+          raise exception 'message_conversation_required';
+        end if;
+        return new;
+      end;
+      $body$
+    $function$;
+    revoke all on function private.sync_generic_message_conversation_id() from public, anon, authenticated;
+    drop trigger if exists messages_sync_generic_conversation_id on public.messages;
+    create trigger messages_sync_generic_conversation_id
+      before insert or update of thread_id, conversation_id
+      on public.messages
+      for each row
+      execute function private.sync_generic_message_conversation_id();
+  end if;
+end;
+$migration$;

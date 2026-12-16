@@ -79,4 +79,8 @@ test("generic conversation membership compatibility is conditional and client-in
   assert.match(conversationMemberCompatibilityMigration, /if to_regclass\('public\.conversation_members'\) is null then/i);
   assert.match(conversationMemberCompatibilityMigration, /create view public\.conversation_members\s+with \(security_invoker = true\)[\s\S]*?from public\.conversation_participants/i);
   assert.match(conversationMemberCompatibilityMigration, /revoke all on public\.conversation_members from public, anon, authenticated/i);
+  assert.match(conversationMemberCompatibilityMigration, /add column conversation_id uuid\s+references public\.conversations\(id\)/i);
+  assert.match(conversationMemberCompatibilityMigration, /security definer\s+set search_path = ''[\s\S]*?select conversation\.id into new\.conversation_id[\s\S]*?where conversation\.legacy_thread_id = new\.thread_id/i);
+  assert.match(conversationMemberCompatibilityMigration, /before insert or update of thread_id, conversation_id[\s\S]*?execute function private\.sync_generic_message_conversation_id/i);
+  assert.match(conversationMemberCompatibilityMigration, /revoke all on function private\.sync_generic_message_conversation_id\(\) from public, anon, authenticated/i);
 });
