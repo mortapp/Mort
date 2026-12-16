@@ -619,6 +619,40 @@ export async function cleanupQaRestrictedData(userIds) {
         "delete from public.messages where sender_id = any($1::uuid[])",
         [userIds],
       );
+      // Delete the QA-created marketplace fixture before deleting its poster
+      // auth user. Auth's FK action sets jobs.poster_id to NULL, which is
+      // correctly rejected by the production identity trigger. Scope every
+      // cleanup below to explicitly marked QA jobs owned by these fixture IDs.
+      await database.query(`
+        create temporary table qa_fixture_jobs (
+          id uuid primary key
+        ) on commit drop
+      `);
+      await database.query(
+        `insert into qa_fixture_jobs (id)
+         select job.id
+         from public.jobs job
+         where job.poster_id = any($1::uuid[])
+           and job.is_test is true
+           and job.created_by_qa is true`,
+        [userIds],
+      );
+      await database.query(
+        `delete from public.conversations
+         where job_id in (select id from qa_fixture_jobs)`,
+      );
+      await database.query(
+        "delete from public.reviews where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.job_assignments where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.applications where job_id in (select id from qa_fixture_jobs)",
+      );
+      await database.query(
+        "delete from public.jobs where id in (select id from qa_fixture_jobs)",
+      );
       await database.query("commit");
     } catch (error) {
       await database.query("rollback").catch(() => {});
