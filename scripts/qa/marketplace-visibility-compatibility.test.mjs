@@ -38,6 +38,10 @@ const conversationMemberCompatibilityMigration = readFileSync(
   new URL("../../supabase/migrations/20261216201917_conversation_member_schema_compatibility.sql", import.meta.url),
   "utf8",
 );
+const guardianAgeAsOfMigration = readFileSync(
+  new URL("../../supabase/migrations/20261216205407_guardian_age_transition_as_of.sql", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -112,4 +116,14 @@ test("generic conversation membership compatibility is conditional and client-in
 test("urgent report rate-limit QA asserts the RPC's actual response field", () => {
   assert.match(safetyRateLimitQa, /urgentAfterRoutineLimit\.data\?\.immediate_danger === true/);
   assert.doesNotMatch(safetyRateLimitQa, /immediate_danger_guidance/);
+});
+
+test("guardian age-transition QA uses a service-only as-of worker without DOB mutation", () => {
+  assert.match(guardianAgeAsOfMigration, /private\.apply_guardian_age_transitions_at\([\s\S]*?p_as_of_date date[\s\S]*?set search_path = ''/i);
+  assert.match(guardianAgeAsOfMigration, /private\.is_minor_teen_at\(connection\.teen_id, p_as_of_date\)/i);
+  assert.match(guardianAgeAsOfMigration, /private\.apply_guardian_age_transitions_at\(current_date\)/i);
+  assert.match(guardianAgeAsOfMigration, /revoke all on function private\.is_minor_teen_at\(uuid, date\),[\s\S]*?from public, anon, authenticated/i);
+  assert.match(guardianAgeAsOfMigration, /grant execute on function private\.is_minor_teen_at\(uuid, date\),[\s\S]*?to service_role/i);
+  assert.match(guardianOptionalQa, /set local role service_role[\s\S]*?apply_guardian_age_transitions_at\(\$1::date\)/i);
+  assert.doesNotMatch(guardianOptionalQa, /update public\.profiles set role = 'adult', dob/i);
 });
