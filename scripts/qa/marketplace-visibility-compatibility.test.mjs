@@ -39,4 +39,5 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
   assert.deepEqual(updatedKeys, originalKeys);
   assert.ok(originalKeys.length > 50, "regression fixture exercises the PostgreSQL 100-argument boundary");
   assert.match(feedCompatibilityMigration, /\)\s*\|\| jsonb_build_object\(/i);
+  assert.match(feedCompatibilityMigration, /'distance_calculated', false/i);
 });

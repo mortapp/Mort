@@ -199,6 +199,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'items', v_items,
+    'distance_calculated', false,
     'has_more', v_has_more,
     'next_cursor', case when v_has_more then v_cursor else null end
   );
