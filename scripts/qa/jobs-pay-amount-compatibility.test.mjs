@@ -21,5 +21,6 @@ test('generic jobs expose production pay_amount from cents without changing prod
 test('generic marketplace feed columns derive from current generic job fields', () => {
   assert.match(feedMigration, /add column if not exists region text\s+generated always as \(state::text\) stored/i);
   assert.match(feedMigration, /add column if not exists pay_type text\s+generated always as \(payment_type::text\) stored/i);
+  assert.match(feedMigration, /add column if not exists remote_allowed boolean\s+generated always as \(false\) stored/i);
   assert.doesNotMatch(feedMigration, /update public\.jobs|disable trigger|drop column/i);
 });
