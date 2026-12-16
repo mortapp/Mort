@@ -14,6 +14,10 @@ const eligibilityCompatibilityMigration = readFileSync(
   new URL("../../supabase/migrations/20261216200000_restore_application_eligibility_error_codes.sql", import.meta.url),
   "utf8",
 );
+const messagingSafetyQa = readFileSync(
+  new URL("../qa-messaging-safety-state-machine.mjs", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -59,4 +63,10 @@ test("application eligibility keeps distinct assigned and closed-job response co
   assert.match(eligibilityCompatibilityMigration, /v_job\.requires_guardian_approval and not v_guardian_linked/i);
   assert.match(eligibilityCompatibilityMigration, /to_jsonb\(gl\)->>'teen_user_id'[\s\S]*?to_jsonb\(gl\)->>'teen_id'/i);
   assert.doesNotMatch(eligibilityCompatibilityMigration, /gl\.teen_user_id|gl\.teen_consent_at|gl\.guardian_consent_at/i);
+});
+
+test("local messaging QA seeds synthetic age cases only through the local-only fixture guard", () => {
+  assert.match(messagingSafetyQa, /key: "teen", role: "teen", seedVerifiedAgeCase: true/);
+  assert.match(messagingSafetyQa, /key: "outsider", role: "teen", seedVerifiedAgeCase: true/);
+  assert.match(readFileSync(new URL("../feature-qa-helpers.mjs", import.meta.url), "utf8"), /if \(!localQa\)[\s\S]*Verified age-case fixtures are permitted only on the isolated local QA database/);
 });
