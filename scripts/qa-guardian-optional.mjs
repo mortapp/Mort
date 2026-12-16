@@ -186,7 +186,7 @@ await withQaUsers(
       p_job_id: guardianRequestedJob.result.job.id,
     });
     assertQa(
-      guardianRequiredEligibility.data?.code === "guardian_link_required",
+      guardianRequiredEligibility.data?.code === "guardian_approval_required",
       `specific guardian job returned ${guardianRequiredEligibility.data?.code}`,
     );
     qaLog(scope, "a poster-requested guardian job returns a specific guardian error after unlink");

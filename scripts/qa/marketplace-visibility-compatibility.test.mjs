@@ -94,6 +94,7 @@ test("local messaging QA seeds synthetic age cases only through the local-only f
   assert.match(pinConcurrencyQa, /key: "outsider", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(guardianOptionalQa, /key: "teen", role: "teen", seedVerifiedAgeCase: true/);
   assert.match(guardianOptionalQa, /key: "agedTeen", role: "teen", seedVerifiedAgeCase: true/);
+  assert.match(guardianOptionalQa, /guardianRequiredEligibility\.data\?\.code === "guardian_approval_required"/);
 });
 
 test("generic conversation membership compatibility is conditional and client-inaccessible", () => {
