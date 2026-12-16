@@ -19,7 +19,7 @@ const messagingSafetyQa = readFileSync(
   "utf8",
 );
 const conversationMemberCompatibilityMigration = readFileSync(
-  new URL("../../supabase/migrations/20261216210000_conversation_member_schema_compatibility.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261216201917_conversation_member_schema_compatibility.sql", import.meta.url),
   "utf8",
 );
 
