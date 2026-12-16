@@ -42,6 +42,10 @@ const guardianAgeAsOfMigration = readFileSync(
   new URL("../../supabase/migrations/20261216205407_guardian_age_transition_as_of.sql", import.meta.url),
   "utf8",
 );
+const guardianLinkRlsMigration = readFileSync(
+  new URL("../../supabase/migrations/20261216210139_guardian_link_rls_status_visibility.sql", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -126,4 +130,11 @@ test("guardian age-transition QA uses a service-only as-of worker without DOB mu
   assert.match(guardianAgeAsOfMigration, /grant execute on function private\.is_minor_teen_at\(uuid, date\),[\s\S]*?to service_role/i);
   assert.match(guardianOptionalQa, /set local role service_role[\s\S]*?apply_guardian_age_transitions_at\(\$1::date\)/i);
   assert.doesNotMatch(guardianOptionalQa, /update public\.profiles set role = 'adult', dob/i);
+});
+
+test("guardian link RLS hides revoked links while preserving teen and authorized staff reads", () => {
+  assert.match(guardianLinkRlsMigration, /guardian_user_id = \(select auth\.uid\(\)\)[\s\S]*?status::text in \('invited', 'active'\)[\s\S]*?private\.is_current_active_adult_guardian\(\)/i);
+  assert.match(guardianLinkRlsMigration, /teen_user_id = \(select auth\.uid\(\)\)/i);
+  assert.match(guardianLinkRlsMigration, /private\.has_staff_role\(ARRAY\['admin'::public\.mort_role, 'moderator'::public\.mort_role\]\)/i);
+  assert.match(guardianLinkRlsMigration, /guardian_id = \(select auth\.uid\(\)\)[\s\S]*?status::text in \('invited', 'active'\)/i);
 });
