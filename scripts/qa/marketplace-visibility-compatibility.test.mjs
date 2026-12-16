@@ -83,4 +83,6 @@ test("generic conversation membership compatibility is conditional and client-in
   assert.match(conversationMemberCompatibilityMigration, /security definer\s+set search_path = ''[\s\S]*?select conversation\.id into new\.conversation_id[\s\S]*?where conversation\.legacy_thread_id = new\.thread_id/i);
   assert.match(conversationMemberCompatibilityMigration, /before insert or update of thread_id, conversation_id[\s\S]*?execute function private\.sync_generic_message_conversation_id/i);
   assert.match(conversationMemberCompatibilityMigration, /revoke all on function private\.sync_generic_message_conversation_id\(\) from public, anon, authenticated/i);
+  assert.match(conversationMemberCompatibilityMigration, /relation\.relname = 'job_applications'[\s\S]*?relation\.relkind = 'v'[\s\S]*?attname = 'applicant_id'/i);
+  assert.match(conversationMemberCompatibilityMigration, /create or replace view public\.job_applications\s+with \(security_invoker = true\)[\s\S]*?application\.teen_id as applicant_id/i);
 });

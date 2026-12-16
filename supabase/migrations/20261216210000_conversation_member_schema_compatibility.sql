@@ -17,6 +17,35 @@ begin
 end;
 $migration$;
 
+-- Production calls the applicant column applicant_id; the generic
+-- applications table calls it teen_id. Extend only the generic compatibility
+-- view, and only when the production-facing alias is missing.
+do $migration$
+begin
+  if exists (
+    select 1 from pg_catalog.pg_class relation
+    join pg_catalog.pg_namespace namespace on namespace.oid = relation.relnamespace
+    where namespace.nspname = 'public'
+      and relation.relname = 'job_applications'
+      and relation.relkind = 'v'
+  ) and not exists (
+    select 1
+    from pg_catalog.pg_attribute
+    where attrelid = 'public.job_applications'::regclass
+      and attname = 'applicant_id'
+      and not attisdropped
+  ) then
+    execute $view$
+      create or replace view public.job_applications
+      with (security_invoker = true)
+      as
+      select application.*, application.teen_id as applicant_id
+      from public.applications application
+    $view$;
+  end if;
+end;
+$migration$;
+
 -- The production message table also carries its conversation ID directly.
 -- Generic messages carry a thread ID, which maps to conversations through
 -- conversations.legacy_thread_id. Derive this field server-side so clients
