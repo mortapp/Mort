@@ -10,6 +10,10 @@ const feedCompatibilityMigration = readFileSync(
   new URL("../../supabase/migrations/20261216190000_split_marketplace_feed_json_payload.sql", import.meta.url),
   "utf8",
 );
+const eligibilityCompatibilityMigration = readFileSync(
+  new URL("../../supabase/migrations/20261216200000_restore_application_eligibility_error_codes.sql", import.meta.url),
+  "utf8",
+);
 
 test("marketplace visibility compares jobs and verification enums through text", () => {
   assert.match(migration, /j\.status::text = 'open'/i);
@@ -45,4 +49,12 @@ test("feed payload is split below PostgreSQL's 100-argument function limit witho
   assert.match(feedCompatibilityMigration, /A saved travel method matches\. Distance is not calculated/i);
   assert.match(feedCompatibilityMigration, /v_profile\.is_test_account\s+or\s+\(not coalesce\(j\.is_test, false\) and not coalesce\(j\.created_by_qa, false\)\)/i);
   assert.equal((feedCompatibilityMigration.match(/invalid_job_feed_cursor/g) || []).length, 2);
+});
+
+test("application eligibility keeps distinct assigned and closed-job response codes", () => {
+  assert.match(eligibilityCompatibilityMigration, /v_job\.status::text in \('assigned', 'in_progress', 'proof_submitted'\)[\s\S]*?'job_already_assigned'/i);
+  assert.match(eligibilityCompatibilityMigration, /v_job\.status::text <> 'open'[\s\S]*?'job_not_open'/i);
+  assert.match(eligibilityCompatibilityMigration, /v_job\.safety_review_status <> 'approved' or not v_job\.applications_open[\s\S]*?'job_not_available'/i);
+  assert.match(eligibilityCompatibilityMigration, /auth\.uid\(\)/i);
+  assert.match(eligibilityCompatibilityMigration, /v_job\.requires_guardian_approval and not v_guardian_linked/i);
 });
