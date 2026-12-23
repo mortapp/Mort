@@ -21,20 +21,24 @@ Deno.serve(async (request: Request) => {
     const context = await authenticate(request);
     await requireRateLimit(context, "stripe_connected_account_create");
     const payload = await readJson<{ teen_id?: unknown }>(request);
-    const teenId = assertUuid(payload.teen_id, "teen_id");
 
     // Connect onboarding is deliberately sandbox-only until the provider and
-    // release approvals are complete. The authenticated caller must be the
-    // legal guardian; the teen is only the MORT recipient mapping.
+    // release approvals are complete. Fail closed on the runtime gate before
+    // inspecting guardian/teen payload fields so a disabled deployment does
+    // not leak request-shape errors.
     const stripeRuntime = await runtime(context, false, true);
     if (
       stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
     ) {
-      return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
+      return json({
+        ok: false,
+        code: "stripe_connect_guardian_review_required",
+      }, 403);
     }
     if (!context.user.email || !context.user.email_confirmed_at) {
       return json({ ok: false, code: "verified_guardian_email_required" }, 403);
     }
+    const teenId = assertUuid(payload.teen_id, "teen_id");
 
     const { data: prepared, error: prepareError } = await context.serviceClient
       .rpc(
