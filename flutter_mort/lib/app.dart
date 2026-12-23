@@ -28,6 +28,7 @@ class MortApp extends ConsumerStatefulWidget {
 class _MortAppState extends ConsumerState<MortApp> with WidgetsBindingObserver {
   String? _lastStartupNavigationKey;
   String? _promptedLegalReacceptanceForUserId;
+  String? _lastAuthenticatedUserId;
   StreamSubscription? _foregroundPushSubscription;
   StreamSubscription? _openedPushSubscription;
   late final _router = ref.read(appRouterProvider);
@@ -94,6 +95,24 @@ class _MortAppState extends ConsumerState<MortApp> with WidgetsBindingObserver {
         .asData
         ?.value;
     final snapshot = startup.snapshot;
+    if (snapshot.stage == MortAuthStartupStage.authenticated &&
+        snapshot.userId != null) {
+      final previousUserId = _lastAuthenticatedUserId;
+      _lastAuthenticatedUserId = snapshot.userId;
+      if (previousUserId != null && previousUserId != snapshot.userId) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          invalidateUserScopedProviders(ref);
+        });
+      }
+    } else if (snapshot.stage == MortAuthStartupStage.unauthenticated &&
+        _lastAuthenticatedUserId != null) {
+      _lastAuthenticatedUserId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        invalidateUserScopedProviders(ref);
+      });
+    }
     if (!snapshot.blocksNavigation &&
         snapshot.destination != null &&
         snapshot.navigationKey != _lastStartupNavigationKey) {

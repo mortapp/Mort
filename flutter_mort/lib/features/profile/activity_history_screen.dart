@@ -142,7 +142,10 @@ class _ReportsHistory extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.flag_outlined),
         title: Text(
-          (row['reason'] ?? 'Report').toString().replaceAll('_', ' '),
+          (row['category'] ?? row['reason'] ?? 'Report').toString().replaceAll(
+            '_',
+            ' ',
+          ),
         ),
         subtitle: Text((row['status'] ?? 'open').toString()),
       ),

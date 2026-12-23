@@ -15,6 +15,7 @@ import '../../core/theme/mort_tokens.dart';
 import '../../core/widgets/mort_widgets.dart';
 import '../../data/repositories/job_execution_repository.dart';
 import '../../data/repositories/providers.dart';
+import 'application_messages.dart';
 
 class JobProgressScreen extends ConsumerStatefulWidget {
   const JobProgressScreen({
@@ -503,11 +504,34 @@ class _JobProgressScreenState extends ConsumerState<JobProgressScreen>
           const MortSectionTitle(title: 'Job tools'),
           MortActionRow(
             actions: [
-              const MortAction(
+              MortAction(
                 label: 'Messages',
                 icon: Icons.chat_bubble_outline,
-                route: '/messages',
+                onPressed: () =>
+                    openApplicationMessages(context, ref, status.applicationId),
               ),
+              if (status.isTeen &&
+                  {
+                    'in_progress',
+                    'finish_pin_active',
+                    'completion_pending_release',
+                  }.contains(status.state))
+                MortAction(
+                  label: 'Upload proof',
+                  icon: Icons.upload_outlined,
+                  route: '/teen/proof/${status.applicationId}',
+                ),
+              if (status.isAdult &&
+                  {
+                    'in_progress',
+                    'finish_pin_active',
+                    'completion_pending_release',
+                  }.contains(status.state))
+                MortAction(
+                  label: 'Review proof',
+                  icon: Icons.fact_check_outlined,
+                  route: '/adult/proof-review/${status.applicationId}',
+                ),
               if (status.isTeen)
                 MortAction(
                   label: 'Navigate to job site',
