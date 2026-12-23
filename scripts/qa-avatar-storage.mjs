@@ -45,7 +45,7 @@ await withQaUsers(
 
     const profileUpdate = await owner.client
       .from("profiles")
-      .update({ avatar_path: firstPath, avatar_moderation_status: "active" })
+      .update({ avatar_path: firstPath })
       .eq("id", owner.id)
       .select("avatar_path")
       .single();

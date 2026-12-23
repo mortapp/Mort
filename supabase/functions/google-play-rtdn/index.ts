@@ -7,6 +7,7 @@ import {
   sha256,
   verifyWithGoogle,
 } from "../_shared/google_play.ts";
+import { bearerToken, verifyGoogleOidcToken } from "../_shared/google_oidc.ts";
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return Response.json({ ok: false, code: "post_required" }, { status: 405 });
@@ -15,6 +16,20 @@ Deno.serve(async (request: Request) => {
     const suppliedSecret = request.headers.get("x-mort-rtdn-secret");
     if (!expectedSecret || !suppliedSecret || !constantTimeEqual(expectedSecret, suppliedSecret)) {
       throw new PublicError("rtdn_authorization_required", 401);
+    }
+    const oidcAudience = Deno.env.get("MORT_GOOGLE_PLAY_RTDN_AUDIENCE")?.trim() ?? "";
+    if (oidcAudience) {
+      const token = bearerToken(request);
+      if (!token) throw new PublicError("rtdn_oidc_required", 401);
+      try {
+        await verifyGoogleOidcToken(
+          token,
+          oidcAudience,
+          Deno.env.get("MORT_GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT")?.trim() || null,
+        );
+      } catch {
+        throw new PublicError("rtdn_oidc_invalid", 401);
+      }
     }
     const envelope = await request.json().catch(() => ({}));
     const encoded = envelope?.message?.data;

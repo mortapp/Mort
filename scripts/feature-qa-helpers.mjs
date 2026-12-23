@@ -754,6 +754,18 @@ export async function withQaUsers(scope, definitions, run) {
             "insert into public.guardian_profiles (user_id) values ($1) on conflict (user_id) do nothing",
             [user.id],
           );
+        } else if (definition.role === "admin") {
+          await database.query(
+            "delete from private.user_roles where user_id = $1 and role = 'admin'::public.mort_role",
+            [user.id],
+          );
+          await database.query(
+            `
+              insert into private.user_roles (user_id, role, granted_by)
+              values ($1, 'admin'::public.mort_role, $1)
+            `,
+            [user.id],
+          );
         }
         if (marketplaceRole && identityStatus !== "unverified") {
           await database.query(
