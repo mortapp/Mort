@@ -36,14 +36,33 @@ begin
   insert into private.user_roles (user_id, role)
   values (staff_id, 'moderator'::public.mort_role);
 
-  insert into public.team_hustles (
-    id, poster_id, title, description, location_notes, review_status
-  ) values (
-    hustle_id, poster_id, 'Synthetic location privacy test',
-    'A synthetic team hustle used only by the rolled-back privacy test.',
-    'SYNTHETIC PRIVATE MEETING NOTE - DO NOT EXPOSE',
-    'approved'
-  );
+  -- The Issue #70 disposable baseline predates review_status. Later catalogs
+  -- hide pending hustles from moderators, so approve the fixture only when
+  -- that column exists.
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'team_hustles'
+      and column_name = 'review_status'
+  ) then
+    insert into public.team_hustles (
+      id, poster_id, title, description, location_notes, review_status
+    ) values (
+      hustle_id, poster_id, 'Synthetic location privacy test',
+      'A synthetic team hustle used only by the rolled-back privacy test.',
+      'SYNTHETIC PRIVATE MEETING NOTE - DO NOT EXPOSE',
+      'approved'
+    );
+  else
+    insert into public.team_hustles (
+      id, poster_id, title, description, location_notes
+    ) values (
+      hustle_id, poster_id, 'Synthetic location privacy test',
+      'A synthetic team hustle used only by the rolled-back privacy test.',
+      'SYNTHETIC PRIVATE MEETING NOTE - DO NOT EXPOSE'
+    );
+  end if;
 end;
 $fixtures$;
 

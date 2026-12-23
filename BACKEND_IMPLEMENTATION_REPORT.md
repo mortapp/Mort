@@ -2,70 +2,50 @@
 
 Date: 2026-12-23  
 Branch: `cursor/backend-stabilize-e0ba`  
-Production project: `jxbnrkasktbhtiujkhay`  
-No migration was applied to production. No Edge Function was deployed.
+Production was not modified.
 
-## What changed
+## Already on this branch
 
-### Generic migration chain repair
+- Relocated the three production-only December migrations out of the generic chain.
+- Bound `public.is_admin()` to `private.has_staff_role`.
+- Required teen marketplace identity to stay within ages 13-17.
+- Enabled RLS and revoked direct table access on generic team-hustle tables.
+- Added pending production migration `20261223181000_backend_authorization_stabilization.sql`.
+- Declared Edge Function JWT settings, required a Bearer header on `send-push`, and capped `document-vault-access` bodies.
 
-Moved production-only December files out of `supabase/migrations` and into `supabase/production-baseline-migrations`:
+## This pass
 
-- `20261203142405_guardian_optionality_unlink_legacy_consent.sql`
-- `20261203143819_fk_indexes_and_guardian_probe_grants.sql`
-- `20261204003000_close_verification_intake_until_second_approval.sql`
+### CI fixture repair
 
-`scripts/qa/guardian-dec3-contract.test.mjs` now reads the relocated files.
+`supabase/production-baseline-tests/team_hustle_location_notes_privacy.test.sql` inserts `review_status` only when that column exists. The Issue #70 baseline does not have the column. Later catalogs hide pending hustles, so the fixture still approves the row when the column is present.
 
-Evidence: `supabase db reset` completed and applied `20261223180000_backend_authorization_stabilization.sql`.
+Local result: `scripts/run-issue-70-production-baseline.ps1` passed, including the privacy regression.
 
-### Generic authorization stabilization
+### Eligibility and teen monetization guards
 
-New file: `supabase/migrations/20261223180000_backend_authorization_stabilization.sql`
+Generic migration `20261223190000_profile_eligibility_and_teen_ad_guards.sql`:
 
-- `public.is_admin()` now returns `private.has_staff_role(['admin'])`, which requires an active, unblocked staff grant.
-- `private.has_marketplace_identity` rejects teens who fail `private.is_minor_teen` (ages 13-17) and grants the admin marketplace bypass only through the staff-role helper.
-- `team_hustles` and `team_hustle_members` have RLS enabled. Direct `anon`/`authenticated` table privileges are revoked. Listing remains on `list_team_hustles_v1`.
-- Indexes added for `team_hustles.poster_id` and `team_hustle_members(user_id, hustle_id)`.
-- `anon` EXECUTE on `get_public_trust_badges(uuid)` is revoked.
+- Revokes table-level `UPDATE` on `profiles` from `anon` and `authenticated`.
+- Re-grants `UPDATE` only on profile display columns. Date of birth, `guardian_setup_status`, role, verification, and avatar moderation stay server-owned.
+- Adds trigger `profiles_protect_eligibility_fields`.
+- Denies rewarded-ad eligibility and Spark grants for teens, unknown dates of birth, and ages under 18.
 
-Local QA fixtures now insert `private.user_roles` for admin users:
+Production-shaped pending migration `20261223191000_profile_eligibility_guards.sql`:
 
-- `scripts/create-local-test-users.mjs`
-- `scripts/feature-qa-helpers.mjs`
+- Revokes client `UPDATE` on `guardian_setup_status` and date of birth.
+- Adds the same eligibility trigger.
+- Binds Safety Ping visibility to the signed-in recipient when the production helper exists.
 
-### Production-shaped pending migration
+### Google Play RTDN
 
-New file: `supabase/production-baseline-migrations/20261223181000_backend_authorization_stabilization.sql`  
-Listed in `PENDING_PRODUCTION_APPROVAL.txt`. The replica runner applies it locally only.
+`google-play-rtdn` still requires `MORT_GOOGLE_PLAY_RTDN_SECRET`. When `MORT_GOOGLE_PLAY_RTDN_AUDIENCE` is set, the function also verifies a Google OIDC bearer token: RS256 signature, Google issuer, audience, expiry, and optional service-account email. Invalid tokens fail closed with 401. Until the audience secret is configured, the existing shared-secret path remains in force so a deploy does not lock out the current Pub/Sub push subscription.
 
-- Creates `private.is_eligible_guardian_of` and `private.teen_blocked_pending_guardian` only when missing. Teen eligibility in those helpers is ages 13-17. Guardians must be 18+ with an active consented link.
-- Rebinds `public.is_admin()` when that function exists.
-- Revokes PUBLIC/anon EXECUTE on guardian probe functions.
-- Keeps `authenticated` EXECUTE on `private.is_fully_consented_guardian`, because `guardian_reads_linked_teen_profiles` calls it. Revoking that grant made profile reads fail on the replica (journeys 46/53, authz 107/108). After the grant was restored, replica results were 53/53 and 108/108.
-- Enables RLS on team-hustle tables and revokes anon table access.
+### QA target selection
 
-### Edge Functions
+`scripts/play-release-qa-helpers.mjs` still defaults to production project `jxbnrkasktbhtiujkhay`. `MORT_QA_TARGET=local` allows only `localhost` or `127.0.0.1`. The deleted project `rakjydmgwwgtdislanbt` is refused. `qa-under-13-block.mjs` then passed against the local stack.
 
-- `supabase/config.toml`: `verification-provider-event` is `verify_jwt = false`. User-facing Stripe, vault, AI safety, leaked-password, and Play purchase functions are explicitly `verify_jwt = true`.
-- `supabase/functions/send-push/index.ts`: requires a Bearer Authorization header in addition to `x-mort-push-secret`. Existing callers already send Authorization (`scripts/qa-send-push-observability.mjs`, `scripts/invoke-send-push.ps1`).
-- `supabase/functions/document-vault-access/index.ts`: rejects bodies larger than 8 KiB.
+Avatar QA scripts now attach `avatar_path` only. Clients are no longer granted `avatar_moderation_status`.
 
-### Test contract repair
+## Not changed
 
-`supabase/production-baseline-tests/team_hustle_location_notes_privacy.test.sql` now inserts `review_status = 'approved'`. After staff review, pending hustles are hidden from moderators, so the old fixture could not prove location-note disclosure.
-
-## API contract notes
-
-- Admin clients that relied only on `profiles.role = 'admin'` without a `private.user_roles` grant will lose `is_admin()` access. Staff must be provisioned in `private.user_roles`. This matches the production staff model already used by `has_staff_role`.
-- Direct PostgREST reads of `team_hustles` are denied on the generic chain. Clients must use `list_team_hustles_v1`.
-- `send-push` now returns 401 when Authorization is missing, even if the invoke secret is present.
-
-## What was not changed
-
-- Production database, Auth settings, Storage, or deployed functions
-- Stripe live controls
-- Verification intake approval flag
-- Support `SUPPORT_SCHEMA_READY`
-- Teen age range 13-17
-- Deleted project `rakjydmgwwgtdislanbt`
+Production database, Auth dashboard, deployed functions, Stripe live controls, verification intake, support enablement, teen age range 13-17, and the Android AAB.

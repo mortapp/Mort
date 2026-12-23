@@ -1,99 +1,60 @@
 # MORT backend test results
 
 Date: 2026-12-23  
-Environment: local Docker Supabase. Production was not targeted.  
-CLI: Supabase 2.109.0 for the generic chain; 2.122.1 for the production replica.
+Environment: local Docker only. Production was not targeted.  
+These results were produced in this pass. Earlier reports were not reused as proof.
 
-## Summary
+## Current results
 
-| Suite | Pass | Fail | Notes |
-|---|---:|---:|---|
-| `node --test scripts/qa/backend-authorization-stabilization.test.mjs` | 5 | 0 | Relocation, staff-role binding, pending production file, JWT config, Edge Function guards |
-| `node --test scripts/qa/guardian-dec3-contract.test.mjs scripts/qa/staff-role-active-status.test.mjs` | 13 | 0 | Relocated guardian contract still holds |
-| `node scripts/qa-migration-file-encoding.mjs` | 250 migrations | 0 | UTF-8 without BOM |
-| `deno test supabase/functions/_tests` | 30 | 0 | Password DOB, Stripe history/quote/status/webhook |
-| `deno check` send-push and document-vault-access | 2 | 0 | |
-| Generic `supabase db reset` | 1 | 0 | Applied through `20261223180000` |
-| `scripts/qa-rls.mjs` | 1 suite | 0 | Cross-user profile, job, conversation, notification, storage, admin queue |
-| `scripts/qa-smoke.mjs` | 1 suite | 0 | Local target |
-| `scripts/qa-role-forgery.mjs` | 1 suite | 0 | |
-| `scripts/qa-public-data-boundaries.mjs` | 1 suite | 0 | |
-| `scripts/qa-job-applications.mjs` | 1 suite | 0 | |
-| `scripts/qa-job-lifecycle.mjs` | 1 suite | 0 | |
-| `scripts/qa-marketplace-state-machine.mjs` | 1 suite | 0 | |
-| `scripts/qa-messaging-safety-state-machine.mjs` | 1 suite | 0 | |
-| `scripts/qa-guardian-optional.mjs` | 1 suite | 0 | |
-| `scripts/qa-saved-jobs.mjs` | 1 suite | 0 | |
-| `scripts/qa-complete-multi-user-isolation.mjs` | 1 suite | 0 | After admin `user_roles` fixture |
-| Production replica journeys | 53 | 0 | `scripts/qa/replica/journeys.mjs` |
-| Production replica authz | 108 | 0 | `scripts/qa/replica/authz.mjs` |
-| Production replica password | 45 | 0 | `scripts/qa/replica/password.mjs` |
-| Baseline SQL tests | 6 | 0 | Includes new stabilization test and repaired team-hustle privacy test |
-| `node scripts/qa-stripe-pre-provider-gate.mjs` | 1 | 0 | Source gate |
+| Suite | Pass | Fail | Skip |
+|---|---:|---:|---:|
+| Generic `supabase db reset` through `20261223190000` | 1 | 0 | 0 |
+| `scripts/run-issue-70-production-baseline.ps1` | 1 | 0 | 0 |
+| Team-hustle privacy SQL on the rebuilt replica | 1 | 0 | 0 |
+| Profile eligibility SQL on the rebuilt replica | 1 | 0 | 0 |
+| PR #150 migration applied on the replica inside a rolled-back transaction | 1 | 0 | 0 |
+| Local QA suites: RLS, smoke, role forgery, public data, applications, lifecycle, marketplace, messaging, guardian, saved jobs, isolation, under-13 | 12 | 0 | 0 |
+| `qa-avatar-storage.mjs` owner attach and isolation checks | 1 | 0 | 0 |
+| `qa-avatar-storage.mjs` `avatar-url` Edge Function call | 0 | 1 | 0 |
+| Teen Spark denial / adult Spark grant / client DOB and guardian-status writes | 4 | 0 | 0 |
+| Production replica journeys | 53 | 0 | 0 |
+| Production replica authz | 108 | 0 | 0 |
+| Production replica password | 45 | 0 | 0 |
+| `deno test --node-modules-dir=auto supabase/functions/_tests` | 34 | 0 | 0 |
+| Node contract tests listed below | 21 | 0 | 0 |
+| `qa-migration-file-encoding.mjs` | 251 files | 0 | 0 |
+| `deno check` `google-play-rtdn` | 1 | 0 | 0 |
 
-Counted automated checks above: **generic/local suites passed; replica 206/206 journey+authz+password assertions passed.**
+Node contract tests: `backend-authorization-stabilization`, `play-release-qa-target`, `guardian-dec3-contract`, `staff-role-active-status`.
 
-## Evidence excerpts
+The avatar-url failure happened because this local stack was started without the Edge Runtime. The storage and profile-attach assertions in that script passed. That function call is unverified here.
 
-Generic reset:
+A consented teen rewarded-ad RPC check was interrupted when the local stack was stopped. The unconsented teen call returned `allowed: false`. The Spark denial for the teen account returned `rewarded_ads_disabled_for_teens`.
 
-```
-Applying migration 20261203150000_harden_staff_role_active_status.sql...
-Applying migration 20261205045000_support_authorize_fail_closed.sql...
-Applying migration 20261223180000_backend_authorization_stabilization.sql...
-Finished supabase db reset on branch cursor/backend-stabilize-e0ba.
-```
+## PR #150 database test
 
-Anonymous profile read:
+On the rebuilt replica, `guardian_setup_status` UPDATE was temporarily re-granted to match the 2026-11-16 production ACL. PR #150's migration then:
 
-```
-HTTP 401 {"code":"42501",...,"message":"permission denied for table profiles"}
-```
+- revoked that grant
+- rejected a client `guardian_setup_status` write
+- still rejected the write after the grant was restored, with `guardian_setup_status_requires_server`
 
-Authenticated direct `team_hustles` SELECT:
+The transaction was rolled back. `grant_mort_spark_reward` and `get_ad_eligibility` are not present on the production replica, so those parts of the PR #150 migration did not execute there. They were tested on the generic chain after `20261223190000`.
 
-```
-ERROR: permission denied for table team_hustles
-```
+## CI on previous head `dc6d57b`
 
-RLS QA:
+| Check | Result |
+|---|---|
+| stripe-local-regression | Failed. Privacy fixture inserted `review_status` on the Issue #70 baseline, which has no such column. |
+| production-replica-acceptance | Passed |
+| flutter-authoritative | Passed |
+| public-site | Passed |
+| expo-reference | Passed |
+| stripe-contracts | Passed |
+| stripe-security-freeze | Passed |
+| android-device-test-apk | Passed |
+| android-prod-device-test-apk | Passed |
+| stripe-hosted-regression | Skipped. Not a pass. |
+| stripe-provider-e2e | Skipped. Not a pass. |
 
-```
-[qa-rls] PASS: teen cannot update another teen profile
-[qa-rls] PASS: guardian cannot access unrelated teen
-[qa-rls] PASS: user cannot read another user's notifications
-[qa-rls] RLS QA passed.
-```
-
-Replica:
-
-```
-parity: identical
-journeys 53/53, authz 108/108
-password: 45/45
-```
-
-Catalog after generic reset:
-
-- `team_hustles.relrowsecurity = true`
-- `team_hustle_members.relrowsecurity = true`
-- no public tables with RLS disabled
-- `public.is_admin()` body is `private.has_staff_role(array['admin']::public.mort_role[])`
-- `anon` cannot execute `is_admin` or `get_public_trust_badges`
-
-Performance sample on the empty local generic database:
-
-```
-select private.has_staff_role(array['admin']::public.mort_role[]);
-Execution Time: 2.544 ms
-```
-
-This is a local empty-catalog timing, not a production load test.
-
-## Not run
-
-- Hosted production advisors and catalog dump: no database password or access token
-- Hosted QA project tests: no QA credentials; docs record that project as previously empty
-- `qa-under-13-block.mjs` and `qa-ugc-report-block.mjs`: helpers hard-require the production URL
-- Full `scripts/run-mort-stripe-regression.ps1` Flutter/Stripe hosted path
-- Live Stripe provider E2E
+The new head has not finished CI at the time of this local report. Skipped hosted Stripe jobs remain skipped until QA secrets exist.

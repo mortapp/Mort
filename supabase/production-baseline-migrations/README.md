@@ -78,6 +78,15 @@ PUBLIC/anon EXECUTE on guardian probe functions, keeps authenticated EXECUTE on
 `private.is_fully_consented_guardian` because the linked-teen profile policy
 calls it, and enables RLS on team-hustle tables. Teen eligibility remains ages 13-17.
 
+## Profile eligibility guards — 2026-12-23 (NOT applied to production)
+
+- `20261223191000_profile_eligibility_guards.sql`
+
+Pending explicit production approval. Revokes client UPDATE on
+`guardian_setup_status` and date of birth, adds a trigger that rejects those
+client writes, and binds Safety Ping visibility to the signed-in recipient when
+the production helper exists.
+
 ## Server-enforced password attestation — 2026-11-16 (NOT applied to production)
 
 - `20261116130000_server_enforced_password_attestation.sql`

@@ -333,7 +333,7 @@ await withQaUsers(
       assertQa(!uploadedAvatar.error, `Teen A avatar upload failed: ${uploadedAvatar.error?.message}`);
       const attachedAvatar = await teenA.client
         .from("profiles")
-        .update({ avatar_path: avatarPath, avatar_moderation_status: "active" })
+        .update({ avatar_path: avatarPath })
         .eq("id", teenA.id)
         .select("avatar_path")
         .single();
