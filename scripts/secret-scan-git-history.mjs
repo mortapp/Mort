@@ -33,6 +33,12 @@ const syntheticFixtureTokens = new Set([
   "whsec_platform",
   "whsec_connect",
   "sk_test_placeholder",
+  "sk_test_fixture",
+  "sk_test_synthetic",
+  "rk_test_fixture",
+  "sk_live_fixture",
+  "rk_live_fixture",
+  "sb_secret_test-only",
   "sk_test_REALLOOKINGVALUE123",
   "whsec_REALLOOKINGVALUE123",
   "pk_live_REALLOOKINGVALUE123",
@@ -55,6 +61,10 @@ function isSyntheticFixture(path, token) {
     normalized === "scripts/secret_extraction_scan.mjs" ||
     normalized === "scripts/secret-scan-git-history.mjs" ||
     normalized === "supabase/functions/_tests/stripe_webhook_verification_test.ts" ||
+    normalized === "supabase/functions/_tests/stripe_key_hygiene_test.ts" ||
+    normalized === "supabase/functions/_tests/stripe_transfer_reversal_test.ts" ||
+    normalized === "supabase/functions/_tests/stripe_sandbox_connect_test.ts" ||
+    normalized === "scripts/qa-guardian-application-reader-api.test.mjs" ||
     normalized === "ios/MORTIOSV8Tests/HostedWireDTOTests.swift";
   return allowedFixturePath && syntheticFixtureTokens.has(token);
 }

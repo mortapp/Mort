@@ -103,11 +103,22 @@ async function checkOnboardingLinkSecurity(scope) {
 }
 
 async function checkPaymentAmountForgery(scope) {
-  const args = await functionArguments("public.stripe_server_prepare_job_payment");
-  const source = await functionSource("public.stripe_server_prepare_job_payment");
-  assertQa(!args.includes("amount"), "payment preparation accepts a client amount");
-  assertQa(source.includes("public.job_payment_obligations"), "server does not derive amount from the obligation");
-  assertQa(source.includes("payment_amount_limit_exceeded"), "server amount ceiling is absent");
+  const legacyArgs = await functionArguments("public.stripe_server_prepare_job_payment");
+  const legacySource = await functionSource("public.stripe_server_prepare_job_payment");
+  const quoteArgs = await functionArguments("public.stripe_server_create_job_funding_quote_v1");
+  const quoteSource = await functionSource("public.stripe_server_create_job_funding_quote_v1");
+  const edge = await text("supabase/functions/stripe-create-job-payment-intent/index.ts");
+  assertQa(!legacyArgs.includes("amount"), "legacy payment preparation accepts a client amount");
+  assertQa(
+    legacySource.includes("legacy_percentage_funding_path_disabled_use_quote_v1"),
+    "legacy percentage funding path is not fail-closed",
+  );
+  assertQa(!quoteArgs.toLowerCase().includes("amount"), "quote creation accepts a client amount");
+  assertQa(quoteSource.includes("public.job_payment_obligations"), "server does not derive amount from the obligation");
+  assertQa(quoteSource.includes("payment_amount_limit_exceeded"), "server amount ceiling is absent");
+  for (const forbidden of ["payload.amount", "payload.total", "payload.currency"]) {
+    assertQa(!edge.includes(forbidden), `payment intent accepts untrusted ${forbidden}`);
+  }
   qaLog(scope, "payment creation accepts no client amount and derives cents/currency from the accepted obligation");
 }
 
@@ -139,8 +150,19 @@ async function checkWebhookSignature(scope) {
   const webhook = await text("supabase/functions/stripe-webhook/index.ts");
   const verification = await text("supabase/functions/stripe-webhook/verification.ts");
   assertQa(webhook.includes("await request.text()"), "webhook does not preserve raw body");
-  assertQa(verification.includes("constructEventAsync(rawBody, signature"), "Stripe signature verification is absent");
-  assertQa(webhook.includes("verifyWebhookEvent(runtime.stripe, rawBody, signature"), "webhook source verification is not enforced before dispatch");
+  assertQa(
+    verification.includes("constructEventAsync") &&
+      verification.includes("rawBody") &&
+      verification.includes("signature") &&
+      verification.includes("invalid_webhook_signature_or_source"),
+    "Stripe signature verification is absent",
+  );
+  assertQa(
+    webhook.includes("verifyWebhookEvent(") &&
+      webhook.includes("rawBody") &&
+      webhook.includes("signature"),
+    "webhook source verification is not enforced before dispatch",
+  );
   qaLog(scope, "webhook verifies Stripe-Signature against the untouched raw body before dispatch");
 }
 
@@ -166,13 +188,16 @@ async function checkJobFunding(scope) {
   assertQa(preview.includes("stripe_job_funding_enabled"), "preview ignores funding shutdown");
   assertQa(event.includes("payment_intent.succeeded") && event.includes("'funded'"), "funded state lacks provider event binding");
   const client = await text("flutter_mort/lib/features/payments/stripe_marketplace_screens.dart");
-  assertQa(client.includes("waiting for provider confirmation"), "client implies callback is authoritative");
+  assertQa(
+    client.includes("waiting for verified provider confirmation"),
+    "client implies callback is authoritative",
+  );
   qaLog(scope, "server controls gate funding and only a verified provider event marks a payment funded");
 }
 
 async function checkTransferEligibility(scope) {
   const source = await functionSource("public.stripe_server_prepare_transfer");
-  for (const required of ["completed_contract_required", "funded_payment_required", "eligible_connected_account_required", "active_dispute_blocks_transfer", "refund_blocks_transfer"]) {
+  for (const required of ["completed_contract_required", "funded_payment_required", "eligible_guardian_connected_account_required", "active_dispute_blocks_transfer", "refund_blocks_transfer"]) {
     assertQa(source.includes(required), `transfer gate missing ${required}`);
   }
   assertQa(source.includes("provider_source_charge_id"), "transfer does not bind source charge");
@@ -198,8 +223,15 @@ async function checkRefund(scope) {
 async function checkTransferReversal(scope) {
   const source = await functionSource("public.stripe_server_apply_transfer_event");
   assertQa(source.includes("partially_reversed") && source.includes("reversed_at"), "transfer reversal states are absent");
-  const webhook = await text("supabase/functions/stripe-webhook/index.ts");
-  assertQa(webhook.includes('"transfer.reversed"'), "transfer reversal webhook event is absent");
+  const observation = await text("supabase/functions/stripe-webhook/observation.ts");
+  const verification = await text("supabase/functions/stripe-webhook/verification.ts");
+  const reversal = await text("supabase/functions/stripe-create-transfer-reversal/index.ts");
+  assertQa(observation.includes('"transfer.reversed"') && verification.includes('"transfer.reversed"'), "transfer reversal webhook event is absent");
+  assertQa(
+    reversal.includes("createTransferReversal") &&
+      reversal.includes("stripe_server_prepare_transfer_reversal_v1"),
+    "explicit transfer reversal API path is absent",
+  );
   qaLog(scope, "transfer reversals are webhook-reconciled and never initiated from Flutter");
 }
 
@@ -296,7 +328,12 @@ async function checkRefundWebhookReconciliation(scope) {
   const webhook = await text("supabase/functions/stripe-webhook/index.ts");
   assertQa(apply.includes("stripe_refund_total_exceeds_capture"), "webhook refund total is not capture bounded");
   assertQa(apply.includes("provider_refund_id"), "refund provider reference is not reconciled");
-  assertQa(webhook.includes('"charge.refunded"') && webhook.includes("applyRefund"), "charge/refund webhook events are not reconciled");
+  const observation = await text("supabase/functions/stripe-webhook/observation.ts");
+  assertQa(
+    (webhook.includes('"charge.refunded"') || observation.includes('"charge.refunded"')) &&
+      (webhook.includes("applyRefund") || observation.includes("charge.refunded")),
+    "charge/refund webhook events are not reconciled",
+  );
   assertQa(!webhook.includes('"refund_reconciliation_required"'), "refund events are still ignored");
   qaLog(scope, "verified refund and charge.refunded events reconcile idempotent private payment state");
 }

@@ -378,6 +378,13 @@ begin
       v_token,v_now+make_interval(secs=>p_lease_seconds),1,v_now,v_now
     ) returning * into v_run;
   end if;
+  insert into private.stripe_financial_audit_events(
+    environment,event_type,subject_type,subject_id,safe_reason_code,field_names
+  ) values (
+    p_environment,'reconciliation_lease_claimed','reconciliation',v_run.id,
+    case when v_run.attempt_count>1 then 'stale_lease_reclaimed' else 'lease_claimed' end,
+    array['scope','attempt_count','processing_lease_until']
+  );
   return jsonb_build_object('ok',true,'claimed',true,'terminal',false,
     'run_id',v_run.id,'lease_token',v_token,'lease_until',v_run.processing_lease_until,
     'attempt_count',v_run.attempt_count);
@@ -415,6 +422,12 @@ begin
          discrepancy_count=greatest(coalesce(p_discrepancy_count,0),0),
          stuck_lease_count=greatest(coalesce(p_stuck_lease_count,0),0)
    where id=p_run_id returning * into v_run;
+  insert into private.stripe_financial_audit_events(
+    environment,event_type,subject_type,subject_id,safe_reason_code,field_names
+  ) values (
+    v_run.environment,'reconciliation_completed','reconciliation',v_run.id,
+    p_safe_result_code,array['scope','status','attempt_count','completed_at']
+  );
   return jsonb_build_object('ok',true,'idempotent',false,'run_id',v_run.id,
     'status',v_run.status,'attempt_count',v_run.attempt_count,
     'discrepancy_count', v_run.discrepancy_count, 'stuck_lease_count', v_run.stuck_lease_count);
