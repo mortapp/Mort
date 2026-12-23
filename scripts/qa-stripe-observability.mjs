@@ -35,7 +35,7 @@ await withDatabase(async (database) => {
        "attempt_count=attempt_count+1","reconciliation_lease_claimed"],
     ],
     [
-      "public.stripe_server_complete_reconciliation_v1(uuid,uuid,text,text)",
+      "public.stripe_server_complete_reconciliation_v1(uuid,uuid,text,text,integer,integer)",
       ["private.require_stripe_service_role()","reconciliation_lease_invalid",
        "processing_lease_token is distinct from p_lease_token","reconciliation_completed"],
     ],
