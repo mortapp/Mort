@@ -4,6 +4,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/widgets/mort_widgets.dart';
+import '../../../data/models/profile.dart';
 import '../../../data/repositories/providers.dart';
 import '../data/admob_service.dart';
 
@@ -45,10 +46,16 @@ class _MortNativeRewardedAdButtonState
     super.dispose();
   }
 
+  bool _teenOrUnknown() {
+    final profile = ref.read(currentProfileProvider).asData?.value;
+    return profile?.role != UserRole.adult;
+  }
+
   Future<void> _loadIfNeeded() async {
     if (_ad != null || _loading) return;
     final local = const AdMobService().rewardedDecision(
       placement: widget.placement,
+      teenOrUnknown: _teenOrUnknown(),
     );
     final decision = await const AdMobService().confirmWithServer(
       decision: local,
@@ -117,6 +124,7 @@ class _MortNativeRewardedAdButtonState
     if (!AppConfig.nativeAdsCompiledIn || !AppConfig.adsEnabled) {
       final decision = const AdMobService().rewardedDecision(
         placement: widget.placement,
+        teenOrUnknown: _teenOrUnknown(),
       );
       return MortRewardedAdButton(
         label: decision.canShow ? widget.label : decision.reason,

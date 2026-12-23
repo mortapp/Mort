@@ -504,7 +504,7 @@ class _TeenJobFeedScreenState extends ConsumerState<TeenJobFeedScreen> {
                       label: 'Edit interests',
                       icon: Icons.interests_outlined,
                       style: MortButtonStyle.ghost,
-                      onPressed: () => context.go('/teen/skills'),
+                      onPressed: () => context.go('/teen/profile'),
                     ),
                     const SizedBox(height: MortSpacing.xs),
                     MortButton(
