@@ -5,6 +5,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/mort_colors.dart';
 import '../../../core/theme/mort_spacing.dart';
 import '../../../core/widgets/mort_widgets.dart';
+import '../../../data/models/profile.dart';
 import '../../../data/repositories/providers.dart';
 import 'mort_rewarded_ad_button.dart';
 
@@ -55,7 +56,12 @@ class _MortSparkSectionState extends ConsumerState<MortSparkSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (!AppConfig.nativeAdsCompiledIn || !AppConfig.adsEnabled) {
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    // Documented teen-ad rule: rewarded placements stay off for teens and
+    // unknown roles until legal review approves them.
+    if (!AppConfig.nativeAdsCompiledIn ||
+        !AppConfig.adsEnabled ||
+        profile?.role != UserRole.adult) {
       return const SizedBox.shrink();
     }
     return FutureBuilder<DateTime?>(
