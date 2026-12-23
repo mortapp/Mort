@@ -96,7 +96,8 @@ Top 5 P0 engineering blockers at baseline:
 
 ## Verification evidence from this run
 
-Commit at ledger write: working tree includes the master-completion repairs on top of `a969c672`. Exact repair SHA will be the commit that lands this file.
+Repair commit: `8687db838994a947985885dcb80c13002367d847`  
+Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`
 
 | Command | Result |
 |---|---|
