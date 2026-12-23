@@ -97,7 +97,8 @@ Top 5 P0 engineering blockers at baseline:
 ## Verification evidence from this run
 
 Repair commit: `8687db838994a947985885dcb80c13002367d847`  
-Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`
+Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`  
+CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format) and `stripe-local-regression` (`support-evidence-url` never received `SUPPORT_SCHEMA_READY` because local functions load `supabase/functions/.env`).
 
 | Command | Result |
 |---|---|
@@ -121,7 +122,7 @@ Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`
 5. Stripe written approval and hosted sandbox E2E before any payment launch.
 6. Device, signing, iOS, and store submission.
 7. Legal/counsel and child-safety operational contacts.
-8. GitHub CI on this head, including `stripe-local-regression` and `flutter-authoritative`.
+8. GitHub CI on the latest head after the format and local Edge Function env repairs.
 
 ## Explicit non-actions
 

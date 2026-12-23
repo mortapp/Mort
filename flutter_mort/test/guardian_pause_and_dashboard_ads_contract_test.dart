@@ -4,20 +4,29 @@ import 'package:flutter_mort/features/ads/data/admob_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('guardian pause prefers the production RPC and keeps a generic fallback', () {
-    final source = File(
-      'lib/data/repositories/guardian_repository.dart',
-    ).readAsStringSync();
-    expect(source, contains('mort_set_guardian_pause_v1'));
-    expect(source, contains('set_teen_pause'));
-  });
+  test(
+    'guardian pause prefers the production RPC and keeps a generic fallback',
+    () {
+      final source = File(
+        'lib/data/repositories/guardian_repository.dart',
+      ).readAsStringSync();
+      expect(source, contains('mort_set_guardian_pause_v1'));
+      expect(source, contains('set_teen_pause'));
+    },
+  );
 
   test('dashboard home does not mount a banner ad', () {
     final home = File('lib/features/mort_screens.dart').readAsStringSync();
     expect(home, isNot(contains('MortBannerAd(')));
     const service = AdMobService();
-    expect(service.bannerDecision(placement: 'adult_dashboard').canShow, isFalse);
-    expect(service.bannerDecision(placement: 'teen_dashboard').canShow, isFalse);
+    expect(
+      service.bannerDecision(placement: 'adult_dashboard').canShow,
+      isFalse,
+    );
+    expect(
+      service.bannerDecision(placement: 'teen_dashboard').canShow,
+      isFalse,
+    );
     expect(service.bannerDecision(placement: 'dashboard').canShow, isFalse);
   });
 

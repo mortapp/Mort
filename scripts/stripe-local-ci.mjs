@@ -178,9 +178,11 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
-        // Edge Functions read secrets from the isolated workdir, not from the
-        // Node test process. Local generic replay includes the support schema.
-        writeFileSync(join(dest, ".env"), "SUPPORT_SCHEMA_READY=true\n");
+        // Local Edge Functions load secrets from supabase/functions/.env on
+        // `supabase start`. The Node test process env is not visible inside
+        // the function runtime. Isolated generic replay includes the support
+        // schema; production keeps SUPPORT_SCHEMA_READY unset.
+        writeFileSync(join(dest, "functions", ".env"), "SUPPORT_SCHEMA_READY=true\n");
         attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start", "--debug");

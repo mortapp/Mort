@@ -301,15 +301,15 @@ class _AdminModerationDetailScreenState
               onPressed: closed
                   ? null
                   : () => _run(
-                    'Mark this report as investigating?',
-                    (reason) => ref
-                        .read(adminRepositoryProvider)
-                        .updateReportStatus(
-                          reportId: widget.recordId,
-                          status: 'investigating',
-                          reason: reason,
-                        ),
-                  ),
+                      'Mark this report as investigating?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'investigating',
+                            reason: reason,
+                          ),
+                    ),
             ),
             MortAction(
               label: 'Resolve report',
@@ -319,15 +319,15 @@ class _AdminModerationDetailScreenState
               onPressed: closed
                   ? null
                   : () => _run(
-                    'Resolve this report?',
-                    (reason) => ref
-                        .read(adminRepositoryProvider)
-                        .updateReportStatus(
-                          reportId: widget.recordId,
-                          status: 'resolved',
-                          reason: reason,
-                        ),
-                  ),
+                      'Resolve this report?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'resolved',
+                            reason: reason,
+                          ),
+                    ),
             ),
             MortAction(
               label: 'Dismiss report',
@@ -337,15 +337,15 @@ class _AdminModerationDetailScreenState
               onPressed: closed
                   ? null
                   : () => _run(
-                    'Dismiss this report?',
-                    (reason) => ref
-                        .read(adminRepositoryProvider)
-                        .updateReportStatus(
-                          reportId: widget.recordId,
-                          status: 'dismissed',
-                          reason: reason,
-                        ),
-                  ),
+                      'Dismiss this report?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'dismissed',
+                            reason: reason,
+                          ),
+                    ),
             ),
           ],
         ),
