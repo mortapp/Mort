@@ -33,7 +33,9 @@ void main() {
     for (final placement in AdMobService.sensitivePlacements) {
       expect(service.bannerDecision(placement: placement).canShow, isFalse);
       expect(
-        service.rewardedDecision(placement: placement, teenOrUnknown: false).canShow,
+        service
+            .rewardedDecision(placement: placement, teenOrUnknown: false)
+            .canShow,
         isFalse,
       );
     }
@@ -41,7 +43,10 @@ void main() {
 
   test('rewarded ads stay blocked for teens and unknown roles', () {
     const service = AdMobService();
-    expect(service.rewardedDecision(placement: 'profile_spark').canShow, isFalse);
+    expect(
+      service.rewardedDecision(placement: 'profile_spark').canShow,
+      isFalse,
+    );
     expect(
       service
           .rewardedDecision(placement: 'profile_spark', teenOrUnknown: true)
