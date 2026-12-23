@@ -18,8 +18,21 @@ create index if not exists job_pin_confirmation_requests_application_id_idx
   on private.job_pin_confirmation_requests (application_id);
 create index if not exists job_private_location_access_events_actor_id_idx
   on private.job_private_location_access_events (actor_id);
-create index if not exists teen_trusted_contacts_contact_user_id_idx
-  on private.teen_trusted_contacts (contact_user_id);
+do $migration$
+begin
+  -- The early production snapshot predates teen_trusted_contacts. The live
+  -- schema has it; apply the index there without making older baselines fail.
+  if to_regclass('private.teen_trusted_contacts') is not null
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'private'
+         and table_name = 'teen_trusted_contacts'
+         and column_name = 'contact_user_id'
+     ) then
+    execute 'create index if not exists teen_trusted_contacts_contact_user_id_idx on private.teen_trusted_contacts (contact_user_id)';
+  end if;
+end
+$migration$;
 create index if not exists verification_provider_results_user_id_idx
   on private.verification_provider_results (user_id);
 

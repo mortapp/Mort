@@ -50,7 +50,6 @@ async function resetToNewAccount(users) {
           set role = null,
               display_name = null,
               username = null,
-              dob = null,
               city = null,
               state = null,
               location_setup_mode = 'city_state',
@@ -175,9 +174,9 @@ async function completeRolePath(user, { role, dob, profilePreferences = {} }) {
 await withQaUsers(
   scope,
   [
-    { key: "onboardingTeen", role: "teen", identityVerified: false },
-    { key: "onboardingAdult", role: "adult", identityVerified: false },
-    { key: "onboardingGuardian", role: "guardian", identityVerified: false },
+    { key: "onboardingTeen", role: "teen", identityVerified: false, withoutDob: true },
+    { key: "onboardingAdult", role: "adult", identityVerified: false, withoutDob: true },
+    { key: "onboardingGuardian", role: "guardian", identityVerified: false, withoutDob: true },
   ],
   async ({ onboardingTeen: teen, onboardingAdult: adult, onboardingGuardian: guardian }) => {
     await resetToNewAccount({ teen, adult, guardian });

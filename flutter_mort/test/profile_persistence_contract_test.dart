@@ -29,7 +29,7 @@ void main() {
   });
 
   test(
-    'profile repository uses production v2 onboarding and guards legacy writes',
+    'profile repository uses production v2 onboarding and caller-bound profile updates',
     () {
       final source = File(
         'lib/data/repositories/profile_repository.dart',
@@ -39,21 +39,18 @@ void main() {
       expect(source, contains("'save_my_onboarding_work_v2'"));
       expect(source, contains("'save_my_onboarding_safety_v2'"));
       expect(source, contains("'complete_my_onboarding_v2'"));
-      for (final missingRpc in const [
-        'save_my_profile_setup_v2',
-        'save_my_onboarding_profile',
-        'save_my_transportation_preferences',
-        'update_my_profile',
-        'complete_my_onboarding',
-        'save_my_onboarding_age',
-        'save_my_onboarding_role',
-        'save_my_onboarding_progress',
-        'record_my_onboarding_acknowledgement',
-      ]) {
-        expect(source, isNot(contains("'$missingRpc'")));
-      }
-      expect(source, contains('throw _profileUpdateUnavailable'));
-      expect(source, contains('throw _legacyOnboardingUnavailable'));
+      expect(source, contains("'save_my_profile_setup_v2'"));
+      expect(source, contains("'save_my_transportation_preferences'"));
+      expect(source, contains('requireUserId();'));
+      expect(source, isNot(contains('p_user_id')));
+      expect(source, contains('saveProfileSetup({'));
+      expect(source, contains('saveTransportationPreferences({'));
+      expect(source, contains("client.rpc(\n      'update_my_profile'"));
+      expect(source, contains('if (result[\'ok\'] != true)'));
+      expect(
+        source,
+        contains('MortCodedError(code, _profileErrorMessage(code))'),
+      );
       expect(source, isNot(contains(".from('profiles').update")));
       expect(source, isNot(contains(".from('profiles').upsert")));
       expect(source, contains("result['ok'] != true"));

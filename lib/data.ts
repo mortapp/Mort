@@ -615,7 +615,7 @@ export async function createGuardianInvite() {
 
 export async function acceptGuardianInvite(inviteCode: string) {
   const { data, error } = await supabase.rpc("accept_guardian_invite", {
-    p_invite_code: inviteCode.trim().toUpperCase()
+    p_invite_code: inviteCode.trim().toLowerCase()
   });
   if (error) throw error;
   return data;

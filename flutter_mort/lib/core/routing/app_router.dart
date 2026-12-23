@@ -36,7 +36,7 @@ import '../../features/onboarding/compact_onboarding.dart';
 import '../../features/payments/stripe_marketplace_screens.dart';
 import '../../features/payments/admin_payment_operations_screen.dart';
 import '../../features/payments/screens/payment_review_screen.dart';
-import '../../features/history/screens/job_payment_history_screen.dart';
+import '../../features/history/screens/server_backed_payment_history_screen.dart';
 import '../../features/receipts/screens/receipt_detail_screen.dart';
 import '../../features/admin/admin_moderation_detail_screen.dart';
 import '../../features/admin/admin_message_moderation_screen.dart';
@@ -255,12 +255,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
         role: UserRole.teen,
       ),
-      _guarded('/teen/skills', const SkillsScreen(), role: UserRole.teen),
-      _guarded(
-        '/teen/availability',
-        const AvailabilityScreen(),
-        role: UserRole.teen,
-      ),
+      GoRoute(path: '/teen/skills', redirect: (_, _) => '/teen/profile'),
+      GoRoute(path: '/teen/availability', redirect: (_, _) => '/teen/profile'),
       _guarded('/teen/goals', const EarningsGoalsScreen(), role: UserRole.teen),
       _guarded(
         '/financial',
@@ -398,6 +394,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       _guarded(
         '/guardian/linked-teens',
         const GuardianModeScreen(),
+        role: UserRole.guardian,
+      ),
+      _guarded(
+        '/guardian/stripe-payment-setup',
+        const GuardianStripePaymentSetupScreen(),
         role: UserRole.guardian,
       ),
       _guarded(
@@ -544,7 +545,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/reports',
         const AdminQueueScreen(
           title: 'Reports',
-          table: 'reports',
+          table: 'safety_reports',
           detailRoutePrefix: '/admin/reports',
         ),
         role: UserRole.admin,
@@ -563,11 +564,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/verifications',
         const AdminQueueScreen(
           title: 'Identity verification review',
-          table: 'identity_verifications',
+          table: 'verification_cases',
           subtitle:
               'Only verification reviewers and senior safety moderators can read this queue. Raw evidence requires a separate logged grant.',
-          orFilter:
-              'status.eq.verification_pending,status.eq.manual_review,status.eq.additional_information_required,status.eq.appeal_pending',
+          orFilter: 'status.eq.pending,status.eq.needs_review',
           detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
@@ -576,8 +576,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/adult-id',
         const AdminQueueScreen(
           title: 'Adult ID review',
-          table: 'identity_verifications',
-          equals: {'account_role': 'adult'},
+          table: 'verification_cases',
+          equals: {'verification_type': 'identity'},
+          subtitle:
+              'Identity cases for adult and teen accounts share this production table. Confirm the account role on the case owner before deciding.',
           detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
@@ -586,8 +588,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/teen-school-id',
         const AdminQueueScreen(
           title: 'Teen school-ID review',
-          table: 'identity_verifications',
-          equals: {'account_role': 'teen', 'evidence_route': 'school_photo_id'},
+          table: 'verification_cases',
+          equals: {'verification_type': 'school_id'},
           detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
@@ -596,9 +598,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/teen-alternatives',
         const AdminQueueScreen(
           title: 'Teen alternative-evidence review',
-          table: 'identity_verifications',
-          equals: {'account_role': 'teen'},
-          notEquals: {'evidence_route': 'school_photo_id'},
+          table: 'verification_cases',
+          equals: {'verification_type': 'school_email'},
           detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
@@ -607,7 +608,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/business-verifications',
         const AdminQueueScreen(
           title: 'Business verification',
-          table: 'business_verifications',
+          table: 'verification_cases',
+          equals: {'verification_type': 'business'},
+          detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
       ),
@@ -615,8 +618,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/admin/verification-appeals',
         const AdminQueueScreen(
           title: 'Verification appeals',
-          table: 'identity_verifications',
-          equals: {'status': 'appeal_pending'},
+          table: 'verification_cases',
+          equals: {'status': 'needs_review'},
+          subtitle:
+              'Production verification cases use needs_review rather than a separate appeal_pending status.',
           detailRoutePrefix: '/admin/verifications',
         ),
         role: UserRole.admin,
@@ -1007,7 +1012,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       _guarded('/settings', const SettingsScreen()),
       _guarded(
         '/settings/payment-history',
-        const JobPaymentHistoryScreen(backendUnavailable: true),
+        const ServerBackedPaymentHistoryScreen(),
       ),
       _guarded('/settings/blocked-users', const BlockedUsersScreen()),
       _guarded(

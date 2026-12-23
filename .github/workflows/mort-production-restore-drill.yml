@@ -1,0 +1,120 @@
+name: MORT Production Backup Restore Drill
+
+# Restores a real encrypted production backup artifact (MORT Encrypted Backup;
+# AES-256-GCM envelope, or the legacy openssl AES-256-CBC/PBKDF2 format) into a disposable LOCAL production replica
+# on the runner and verifies row-level fingerprints and foreign keys. Never
+# writes to a hosted project. Uploads only the verification report (no data).
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "Run id of a successful MORT Encrypted Backup run"
+        required: true
+  push:
+    branches:
+      - ops/prod-backup-restore-drill
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore-drill:
+    environment: backend-operations
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id || '48991303885' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.1
+      - run: pnpm install --frozen-lockfile
+      - name: Download encrypted production backup artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/enc"
+          gh run download "$BACKUP_RUN_ID" --repo "$GITHUB_REPOSITORY" -n mort-encrypted-backup -D "$RUNNER_TEMP/enc"
+          ls -l "$RUNNER_TEMP/enc"
+      - name: Verify ciphertext checksum, decrypt, unpack
+        env:
+          BACKUP_ARCHIVE_PASSPHRASE: ${{ secrets.BACKUP_ARCHIVE_PASSPHRASE }}
+          BACKUP_ENVELOPE_KEY: ${{ secrets.MORT_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/enc"
+          enc=mort-backup.tar.gz.enc
+          umask 077
+          mkdir -p "$RUNNER_TEMP/plain"
+          plain="$RUNNER_TEMP/plain/mort-backup.tar.gz"
+          if head -c 64 "$enc" | grep -q '"format":"mort-encrypted-backup-v1"'; then
+            # Current format: authenticated AES-256-GCM JSON envelope
+            # (scripts/backup-envelope.mjs). decrypt-backup-archive.mjs checks
+            # the .enc.sha256 sidecar, the project/kind AAD, and the GCM tag.
+            echo "Backup format: AES-256-GCM envelope (mort-encrypted-backup-v1)"
+            test -n "$BACKUP_ENVELOPE_KEY" || { echo "::error::MORT_BACKUP_ENCRYPTION_KEY is required to restore a GCM backup"; exit 1; }
+            test -f "$enc.sha256" || { echo "::error::missing $enc.sha256 sidecar"; exit 1; }
+            wrong="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64"))')"
+            if MORT_BACKUP_ENCRYPTION_KEY="$wrong" MORT_BACKUP_ARCHIVE_INPUT="$PWD/$enc" \
+               MORT_BACKUP_ARCHIVE_OUTPUT="$RUNNER_TEMP/wrong-key.tar.gz" \
+               node "$GITHUB_WORKSPACE/scripts/decrypt-backup-archive.mjs" >/dev/null 2>&1; then
+              echo "wrong key decrypted the envelope"; exit 1
+            fi
+            rm -f "$RUNNER_TEMP/wrong-key.tar.gz"
+            echo "wrong key rejected (GCM authentication failed)"
+            MORT_BACKUP_ENCRYPTION_KEY="$BACKUP_ENVELOPE_KEY" MORT_BACKUP_ARCHIVE_INPUT="$PWD/$enc" \
+              MORT_BACKUP_ARCHIVE_OUTPUT="$plain" \
+              node "$GITHUB_WORKSPACE/scripts/decrypt-backup-archive.mjs"
+          else
+            # Legacy format: openssl AES-256-CBC/PBKDF2 with mort-backup.sha256.
+            echo "Backup format: legacy openssl AES-256-CBC/PBKDF2"
+            test -n "$BACKUP_ARCHIVE_PASSPHRASE"
+            sidecar=mort-backup.sha256
+            [ -f "$sidecar" ] || sidecar="$enc.sha256"
+            expected="$(awk '{print $1}' "$sidecar")"
+            actual="$(sha256sum "$enc" | awk '{print $1}')"
+            echo "ciphertext sha256 expected=$expected actual=$actual"
+            test "$expected" = "$actual"
+            if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass pass:wrong-passphrase -in "$enc" 2>/dev/null | tar -tz >/dev/null 2>&1; then
+              echo "wrong passphrase produced a readable archive"; exit 1
+            fi
+            echo "wrong passphrase rejected"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ARCHIVE_PASSPHRASE -in "$enc" -out "$plain"
+          fi
+          tar -xzf "$plain" -C "$RUNNER_TEMP/plain"
+          ls "$RUNNER_TEMP/plain/backups" | sed -E 's/[0-9T:-]{10,}.*//' | sort | uniq -c
+          f="$(ls "$RUNNER_TEMP"/plain/backups/remote-feature-data-*.json | head -1)"
+          echo "MORT_RESTORE_SNAPSHOT=$f" >> "$GITHUB_ENV"
+      - name: Build empty disposable production replica
+        env:
+          REPLICA_OUT: ${{ runner.temp }}/replica-out
+          BUILD_ONLY: "1"
+        run: scripts/qa/replica/build-and-test.sh
+      - name: Restore production snapshot into replica and verify
+        env:
+          MORT_RESTORE_DRILL_DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+          MORT_RESTORE_REPORT: ${{ runner.temp }}/prod-restore-report.json
+        run: node scripts/dr/restore-production-feature-backup.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-restore-drill-report
+          path: |
+            ${{ runner.temp }}/prod-restore-report.json
+            ${{ runner.temp }}/replica-out/replica-fingerprint.txt
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Destroy plaintext and replica
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/plain" "$RUNNER_TEMP/enc"
+          (cd supabase/production-replica && supabase stop --no-backup) || true

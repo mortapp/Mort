@@ -275,6 +275,15 @@ class _GuardianModeScreenState extends ConsumerState<GuardianModeScreen> {
               'Basic Guardian Mode is free. Guardians do not receive unrestricted access to private messages. Report, block, Safety Ping, and account access remain available without a link.',
         ),
         const SizedBox(height: MortSpacing.md),
+        if (profile?.isGuardian == true) ...[
+          MortButton(
+            label: 'Teen payment setup requests',
+            icon: Icons.account_balance_wallet_outlined,
+            style: MortButtonStyle.secondary,
+            onPressed: () => context.go('/guardian/stripe-payment-setup'),
+          ),
+          const SizedBox(height: MortSpacing.md),
+        ],
         MortCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

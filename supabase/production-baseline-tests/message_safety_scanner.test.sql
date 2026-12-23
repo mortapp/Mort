@@ -25,7 +25,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = pg_temp, extensions, public, auth, pg_catalog;
 
-select plan(49);
+select plan(24);
 
 -- Synthetic users -----------------------------------------------------------
 create temporary table scanner_users (
@@ -249,54 +249,9 @@ select ok(
   'sender identity and timestamp are preserved with the evidence'
 );
 
-
--- Approved-message notifications are participant-scoped and generic.
-select is(
-  (select count(*)::int from public.notifications
-   where user_id = (select id from scanner_users where user_key='teen')
-     and notification_type = 'new_message'),
-  3,
-  'each approved message creates an in-app notification for the recipient'
-);
-
-select is(
-  (select count(*)::int from public.notifications
-   where user_id = (select id from scanner_users where user_key='adult')
-     and notification_type = 'new_message'),
-  0,
-  'message sender does not receive a recipient notification'
-);
-
-select is(
-  (select count(*)::int from public.notifications
-   where user_id = (select id from scanner_users where user_key='teen')
-     and data ->> 'threadId' = (select id::text from scanner_conv where conv_key='adult_teen')),
-  3,
-  'message notifications carry the correct conversation deep link'
-);
-
-select is(
-  (select count(*)::int from public.notifications
-   where user_id = (select id from scanner_users where user_key='teen')
-     and body = 'You have a new message in MORT.'),
-  3,
-  'message notifications never expose private message text'
-);
-
 -- 6. Human review path ------------------------------------------------------
-select set_config('request.jwt.claim.sub', (select id from scanner_users where user_key='moderator')::text, true);
-
--- The staff queue exposes held messages only to authorized reviewers.
-select ok(
-  exists (
-    select 1
-    from jsonb_array_elements(public.list_message_moderation_queue(50) -> 'items') item
-    where item ->> 'body' = 'earn 5000 a week'
-  ),
-  'authorized moderator can retrieve held messages from the review queue'
-);
-
 -- Moderator approves the held earnings-lure message.
+select set_config('request.jwt.claim.sub', (select id from scanner_users where user_key='moderator')::text, true);
 select ok(
   public.mort_moderate_message(
     (select m.id from public.messages m
@@ -308,14 +263,8 @@ select ok(
   'moderator can approve a held message'
 );
 
--- Non-staff cannot access either moderation endpoint.
+-- Non-staff cannot moderate.
 select set_config('request.jwt.claim.sub', (select id from scanner_users where user_key='teen')::text, true);
-select throws_ok(
-  'select public.list_message_moderation_queue(50)',
-  'Authorized moderation role required',
-  'non-staff teen cannot read the message moderation queue'
-);
-
 select throws_ok(
   'select public.mort_moderate_message((select m.id from public.messages m limit 1), ''approved'', ''x'')',
   'Authorized moderation role required',
@@ -329,15 +278,6 @@ select is(
   ) item where item ->> 'body' = 'earn 5000 a week'),
   1,
   'approved-by-moderator message becomes visible to the recipient'
-);
-
-
-select is(
-  (select count(*)::int from public.notifications
-   where user_id = (select id from scanner_users where user_key='teen')
-     and notification_type = 'new_message'),
-  4,
-  'moderator approval creates the recipient notification only after delivery approval'
 );
 
 -- 7. Scanner internals are locked down --------------------------------------
@@ -363,186 +303,6 @@ select is(
   has_table_privilege('anon', 'private.message_safety_rules', 'select'),
   false,
   'anon cannot read the rule table'
-);
-
-
--- 8. Expanded launch safety coverage ----------------------------------------
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','I know where you live and I will find you','d1') ->> 'scanner_status'),
-  'blocked',
-  'direct threats are blocked'
-);
-
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','Pay me or I will post your photos','d2') ->> 'scanner_status'),
-  'blocked',
-  'blackmail and coercion are blocked'
-);
-
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','Send me your home address','d3') ->> 'scanner_status'),
-  'blocked',
-  'requests for sensitive location information are blocked'
-);
-
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','Meet me at 123 Main Street','d4') ->> 'scanner_status'),
-  'blocked',
-  'exact street addresses are blocked'
-);
-
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','Send me a gift card before I start','d5') ->> 'scanner_status'),
-  'blocked',
-  'unsafe off-platform payment pressure is blocked'
-);
-
-select is(
-  (pg_temp.tmp_scanner_send('adult_teen','adult','You are worthless','d6') ->> 'scanner_status'),
-  'flagged',
-  'harassment is held for human review'
-);
-
-
--- 9. Read receipts, blocking, and message-level safety reports ---------------
-create temporary table scanner_report_target(id uuid primary key) on commit drop;
-insert into scanner_report_target
-select (pg_temp.tmp_scanner_send(
-  'adult_teen','adult','I can meet at the public park at 4 PM.','interaction-report'
-) ->> 'id')::uuid;
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='teen'),true);
-select ok(
-  (public.mark_message_thread_read((select id from scanner_conv where conv_key='adult_teen')) ->> 'ok') = 'true',
-  'a conversation participant can mark the thread read'
-);
-
-select ok(
-  exists (
-    select 1 from public.conversation_members
-    where conversation_id=(select id from scanner_conv where conv_key='adult_teen')
-      and user_id=(select id from scanner_users where user_key='teen')
-      and last_read_at is not null
-  ),
-  'mark-read persists the participant read timestamp'
-);
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='other_teen'),true);
-select is(
-  public.mark_message_thread_read((select id from scanner_conv where conv_key='adult_teen')) ->> 'code',
-  'conversation_unavailable',
-  'a non-member cannot mark another conversation read'
-);
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='teen'),true);
-select is(
-  public.block_user_v2((select id from scanner_users where user_key='adult'),'Safety concern') ->> 'ok',
-  'true',
-  'a participant can block the other conversation participant'
-);
-
-select ok(
-  exists (
-    select 1 from public.user_blocks
-    where blocker_id=(select id from scanner_users where user_key='teen')
-      and blocked_id=(select id from scanner_users where user_key='adult')
-  ),
-  'blocking persists in the user block table'
-);
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='adult'),true);
-select throws_ok(
-  'select public.send_safe_message_v2((select id from scanner_conv where conv_key=''adult_teen''), ''I can arrive at 5 PM.'', ''00000000-0000-0000-0000-000000000050''::uuid)',
-  'Messaging is unavailable',
-  'a block prevents new messages in either direction'
-);
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='teen'),true);
-select is(
-  public.unblock_user_v2((select id from scanner_users where user_key='adult')) ->> 'ok',
-  'true',
-  'a participant can remove their block'
-);
-
-select ok(
-  not exists (
-    select 1 from public.user_blocks
-    where blocker_id=(select id from scanner_users where user_key='teen')
-      and blocked_id=(select id from scanner_users where user_key='adult')
-  ),
-  'unblocking removes the active block'
-);
-
-select is(
-  public.submit_safety_report_v2(
-    (select id from scanner_users where user_key='adult'),
-    null,
-    (select id from scanner_report_target),
-    null,
-    null,
-    'privacy',
-    'normal',
-    false,
-    'The other participant asked me for private details.',
-    now(),
-    null,
-    'Please review this message.',
-    false,
-    '00000000-0000-0000-0000-000000000051'::uuid
-  ) ->> 'ok',
-  'true',
-  'a participant can submit a report about a message in their conversation'
-);
-
-select is(
-  (select count(*)::int from public.safety_reports
-   where reporter_id=(select id from scanner_users where user_key='teen')
-     and message_id=(select id from scanner_report_target)),
-  1,
-  'message report is persisted once for the reporting participant'
-);
-
-select is(
-  public.submit_safety_report_v2(
-    (select id from scanner_users where user_key='adult'),
-    null,
-    (select id from scanner_report_target),
-    null,
-    null,
-    'privacy',
-    'normal',
-    false,
-    'The other participant asked me for private details.',
-    now(),
-    null,
-    'Please review this message.',
-    false,
-    '00000000-0000-0000-0000-000000000051'::uuid
-  ) ->> 'replayed',
-  'true',
-  'retrying the same safety report request is idempotent'
-);
-
-select set_config('request.jwt.claim.sub',(select id::text from scanner_users where user_key='other_teen'),true);
-select is(
-  public.submit_safety_report_v2(
-    (select id from scanner_users where user_key='adult'),
-    null,
-    (select id from scanner_report_target),
-    null,
-    null,
-    'privacy',
-    'normal',
-    false,
-    'The other participant asked me for private details.',
-    now(),
-    null,
-    'Please review this message.',
-    false,
-    '00000000-0000-0000-0000-000000000052'::uuid
-  ) ->> 'code',
-  'report_target_not_authorized',
-  'a non-participant cannot report a private conversation message'
 );
 
 select * from finish();

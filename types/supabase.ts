@@ -149,7 +149,7 @@ export type Database = {
         Args: {
           p_invite_code: string;
         };
-        Returns: string;
+        Returns: Json;
       };
       set_teen_pause: {
         Args: {

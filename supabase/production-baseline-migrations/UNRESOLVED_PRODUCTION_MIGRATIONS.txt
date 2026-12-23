@@ -1,0 +1,7 @@
+# Production migration source reconciliation.
+# All 23 entries previously listed here were recovered from the authoritative
+# production supabase_migrations.schema_migrations.statements ledger and compared
+# byte-for-byte with the corresponding SQL files in this directory.
+# Their exact filenames are now included in APPLIED_PRODUCTION_MIGRATIONS.txt.
+# Keep this file empty of unresolved entries unless a future exact source is
+# genuinely unavailable. Never reconstruct missing migrations from guesses.

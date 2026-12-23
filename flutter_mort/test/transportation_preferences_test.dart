@@ -38,24 +38,31 @@ void main() {
     expect(migration, isNot(contains('add column if not exists address')));
   });
 
-  test('legacy transportation route fails closed against the live backend', () {
-    final repository = File(
-      'lib/data/repositories/profile_repository.dart',
-    ).readAsStringSync();
-    final router = File('lib/core/routing/app_router.dart').readAsStringSync();
-    final screen = File(
-      'lib/features/onboarding/transportation_screen.dart',
-    ).readAsStringSync();
+  test(
+    'legacy transportation route is blocked while the retained settings RPC stays caller-bound',
+    () {
+      final repository = File(
+        'lib/data/repositories/profile_repository.dart',
+      ).readAsStringSync();
+      final router = File(
+        'lib/core/routing/app_router.dart',
+      ).readAsStringSync();
+      final screen = File(
+        'lib/features/onboarding/transportation_screen.dart',
+      ).readAsStringSync();
 
-    expect(repository, isNot(contains("'save_my_transportation_preferences'")));
-    expect(repository, contains('throw _legacyOnboardingUnavailable'));
-    expect(router, contains("'/onboarding/transportation'"));
-    expect(router, contains('legacyOnboardingPaths'));
-    expect(repository, isNot(contains(".from('profiles').update")));
-    expect(screen, contains('never guarantee a ride'));
-    expect(screen, contains('reveal your home address'));
-    expect(screen, contains('MortColors.lightBlue'));
-  });
+      expect(repository, contains("'save_my_transportation_preferences'"));
+      expect(repository, contains('requireUserId();'));
+      expect(repository, isNot(contains('p_user_id')));
+      expect(repository, contains("'p_client_request_id': _uuid.v4()"));
+      expect(router, contains("'/onboarding/transportation'"));
+      expect(router, contains('legacyOnboardingPaths'));
+      expect(repository, isNot(contains(".from('profiles').update")));
+      expect(screen, contains('never guarantee a ride'));
+      expect(screen, contains('reveal your home address'));
+      expect(screen, contains('MortColors.lightBlue'));
+    },
+  );
 
   test('job model and draft preserve transportation compatibility', () {
     final job = Job.fromMap({

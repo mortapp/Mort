@@ -62,10 +62,20 @@ await withQaUsers(
       },
     );
     const disabledStripeBody = await disabledStripe.json();
+    const safeDisabledCodes = new Set([
+      "stripe_disabled",
+      "stripe_runtime_mode_mismatch",
+      "stripe_connected_onboarding_disabled",
+      "stripe_connect_guardian_review_required",
+      "sandbox_provider_qa_not_approved",
+      "sandbox_test_account_required",
+      "eligible_teen_required",
+    ]);
     assertQa(
-      disabledStripe.status === 503 &&
-        disabledStripeBody?.code === "stripe_disabled",
-      "The hosted Stripe function did not pass the quota gate and fail closed at the disabled runtime boundary.",
+      (disabledStripe.status === 403 || disabledStripe.status === 503) &&
+        typeof disabledStripeBody?.code === "string" &&
+        safeDisabledCodes.has(disabledStripeBody.code),
+      `The hosted Stripe function did not pass the quota gate and fail closed at its disabled/approval boundary (HTTP ${disabledStripe.status}, code ${String(disabledStripeBody?.code)}).`,
     );
 
     const directWrite = await owner.client.from("rate_limit_events").insert({

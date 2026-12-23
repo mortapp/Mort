@@ -125,9 +125,9 @@ async function createFundedExecution(teen, adult, title) {
 await withQaUsers(
   scope,
   [
-    { key: "teen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
     { key: "adult", role: "adult" },
-    { key: "outsider", role: "teen" },
+    { key: "outsider", role: "teen", seedVerifiedAgeCase: true },
   ],
   async ({ teen, adult, outsider }) => {
     qaUserIds.push(teen.id, adult.id, outsider.id);

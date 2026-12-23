@@ -10,6 +10,16 @@ Run `scripts/run-issue-70-production-baseline.ps1` to construct a disposable loc
 
 Do not move these files into the generic migration chain or apply them to a hosted database without independent review and explicit deployment approval.
 
+## Release-candidate pending files — 2026-12-23
+
+These files are source-only until an owner reviews and applies them through the established production path:
+
+- `20261223160000_teen_ads_profile_and_ping_guards.sql` — teen ad/Spark denial, DOB and guardian-setup write protection, Safety Ping bind
+- `20261223181000_backend_authorization_stabilization.sql` — staff-role `is_admin()`, guardian helper repair if missing, team-hustle RLS
+- `20261223182000_production_client_contract_compat.sql` — `unblock_user` wrapper and production-shaped `update_my_profile`
+
+The generic local chain keeps `20261204003000_close_verification_intake_until_second_approval.sql` because the ops candidate already replays that file. Do not relocate it off this candidate.
+
 
 ## Production message safety and Realtime — 2026-11-14
 
@@ -27,6 +37,13 @@ These migrations were applied to the authoritative production Supabase project o
 The notification migration adds the message-recipient notification trigger, the preference RPC contract used by Flutter, and an explicit disabled/unverified remote-push status. Approved messages create generic in-app notifications only for active conversation participants who have message notifications enabled; held or blocked messages do not notify recipients. The Flutter notification repository now queries the production `notifications.user_id` column. The safety expansion adds high-confidence threat, coercion, sensitive-information, exact-address, payment-pressure, and harassment rules.
 
 - `20261114160600_harden_additional_message_safety_patterns.sql` — corrects regex boundary handling for PII requests, payment pressure, and harassment.
+
+## Message scanner Unicode isolate hardening — 2026-12-06 (PENDING)
+
+- `20261206110000_harden_message_safety_unicode_isolates.sql` extends the existing production message scanner normalization to remove bidirectional isolate controls, soft hyphens, combining grapheme joiners, and related format controls.
+- Adds a compact-form fallback for sensitive-information requests, payment pressure, and harassment so punctuation or remaining non-ASCII controls inserted inside a trigger phrase cannot defeat the phrase rule.
+- Regression coverage extends `message_safety_normalization.test.sql` from 10 to 15 pgTAP assertions, including a bidirectional-isolate insertion inside “send me your home address”.
+- This migration is staged in `PENDING_PRODUCTION_APPROVAL.txt` for disposable production-baseline replica QA only. It has **not** been applied to production; deployment requires the separate review and approval already required by this repository.
 
 ## Chat attachment authorization and private-table deny-all — 2026-11-14 (relocated 2026-11-14)
 
@@ -56,3 +73,64 @@ Pending explicit production approval (listed in `PENDING_PRODUCTION_APPROVAL.txt
 - `20261116130000_server_enforced_password_attestation.sql`
 
 Pending explicit production approval. Requires the Vault secret `mort_password_attestation_secret` and the `password-guard` Edge Function (same secret in `MORT_PASSWORD_ATTESTATION_SECRET`) to be deployed first, otherwise every password signup/change fails closed. Full design, evidence, deployment order, key rotation, residual risk and rollback: `docs/security/PASSWORD_PROTECTION_2026-11-16.md`.
+
+## 2026-12-03 guardian and staff migrations
+
+The following production-only migrations are deliberately stored here, not in
+`supabase/migrations/`, because they depend on the recovered production
+baseline schema (including `public.guardian_links` and private staff helpers):
+
+- `20261203142405_guardian_optionality_unlink_legacy_consent.sql` — already
+  applied to production.
+- `20261203143819_fk_indexes_and_guardian_probe_grants.sql` — already applied
+  to production.
+- `20261203150000_harden_staff_role_active_status.sql` — pending production
+  approval; the replica applies it to test the active-profile staff gate.
+
+`APPLIED_PRODUCTION_MIGRATIONS.txt` is the ordered production-state replay list.
+It includes the helper reconstruction (present in live production/QA but absent
+from the baseline dump) followed by the two Dec 3 migrations already applied to
+production. The replica runner applies this list after catalog parity, then
+applies the optional pending list when `PRE_FIX` is not set. This reproduces the
+current production state before testing proposed changes. The guardian eligibility helper exists in live production and QA but was missing
+from the 2026-11-12 baseline dump. It is reconstructed by
+`20261203142300_restore_guardian_eligibility_helper_source_parity.sql` in this
+production-baseline chain. Do not add it to the generic local chain.
+
+## Production migration source reconciliation — 2026-12-07
+
+Two sets of production migration source payloads have now been checked read-only against the authoritative live `supabase_migrations.schema_migrations.statements` ledger:
+
+- **27 migrations from 2026-11-13 through 2026-11-15**, replayed by `scripts/qa/replica/build-and-test.sh`. Each recovery file's exact provenance header is removed, then the remaining SQL payload is compared to the ledger. All 27 match; only a single leading or trailing LF normalization is permitted.
+- **21 migrations from 2026-11-24 through 2026-11-29**, listed in `APPLIED_PRODUCTION_MIGRATIONS.txt`. All 21 source files match the ledger payloads exactly, allowing only one terminal LF difference.
+
+The per-migration ledger MD5, payload length, source SHA-256, filename, and comparison result for all **48** migrations are recorded in `LEDGER_SOURCE_RECONCILIATION_2026-12-07.json`. `UNRESOLVED_PRODUCTION_MIGRATIONS.txt` contains no unresolved entries.
+
+This closes the **source-recovery** gap only. It does not certify a complete clean production-baseline replay, authenticated PostgREST behavior, hosted QA, or release readiness. The isolated production-replica runner still requires its Docker/Supabase CLI replay and focused pgTAP/API checks to pass before its result can be used as acceptance evidence. Never apply these sources to production without separate review and explicit deployment approval.
+
+## Message safety scanner baseline (2026-11-13)
+
+The following historical production-baseline migrations and SQL regression tests are retained as source evidence, outside the generic local migration chain:
+
+- `20261113150000_message_safety_scanner.sql`
+- `20261113170000_message_safety_hardening.sql`
+- `20261113180000_message_safety_rls.sql`
+
+The corresponding contracts are in `supabase/production-baseline-tests/message_safety_scanner.test.sql` and `message_safety_normalization.test.sql`. These files do not authorize replay against production; verify the authoritative migration ledger and current schema before any migration operation.
+
+
+## Password guard staged rollout (2026-11-21)
+
+The password guard source and client contract are included for review. The following migrations remain pending explicit production approval and must be applied only after the required client/Edge Function/Vault secret rollout sequence is verified:
+
+- `20261121200000_password_guard_signup_quota_stage.sql`
+- `20261121200100_server_enforced_password_attestation.sql`
+
+Rollback source is retained under `supabase/production-baseline-recovery/20261121200100_password_guard.rollback.sql`. This does not mean the production password guard is deployed or that Supabase-native leaked-password protection is enabled. The exact production baseline is still incomplete; no production apply is authorized by this PR.
+
+## Safety-report reason preservation — 2026-12-06 (PENDING)
+
+- The existing production `safety_reports.category` constraint intentionally remains the eight-value moderation grouping. The app's canonical `safety_report_category` enum contains more specific reasons (for example threats, stalking, child safety, PII requests, impersonation, and weapons).
+- `20261206120000_add_safety_report_reported_category.sql` adds a separately constrained `reported_category` field so the server can map into the compatible broad category while preserving the exact reason submitted by the user.
+- This additive migration is staged in `PENDING_PRODUCTION_APPROVAL.txt`; it has not been applied to production. Generic clean replay adds the same field before the server-only submit RPC.
+

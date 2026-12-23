@@ -21,10 +21,10 @@ function expectOk(result, action) {
 await withQaUsers(
   scope,
   [
-    { key: "teen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
     { key: "adult", role: "adult" },
     { key: "guardian", role: "guardian" },
-    { key: "outsider", role: "teen" },
+    { key: "outsider", role: "teen", seedVerifiedAgeCase: true },
   ],
   async ({ teen, adult, guardian, outsider }) => {
     const created = await saveJob(adult.client, {

@@ -48,6 +48,8 @@ $defines = @(
   '--dart-define=IAP_ENABLED=false'
 )
 
+. (Join-Path $PSScriptRoot 'Invoke-FlutterAndroidBuild.ps1')
+
 Push-Location $flutterRoot
 try {
   if ([string]::IsNullOrWhiteSpace($env:JAVA_HOME)) {
@@ -67,8 +69,7 @@ try {
   & flutter pub get
   if ($LASTEXITCODE -ne 0) { throw 'flutter pub get failed.' }
 
-  & flutter build apk --debug @defines
-  if ($LASTEXITCODE -ne 0) { throw 'Production device-test APK build failed.' }
+  Invoke-FlutterAndroidBuild -Arguments (@('build', 'apk', '--debug') + $defines) -Label 'Production device-test APK'
 } finally {
   Pop-Location
 }

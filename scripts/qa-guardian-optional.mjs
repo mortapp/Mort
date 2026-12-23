@@ -14,11 +14,11 @@ const scope = "qa-guardian-optional";
 await withQaUsers(
   scope,
   [
-    { key: "teen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
     { key: "adult", role: "adult" },
     { key: "guardian", role: "guardian" },
     { key: "unrelatedGuardian", role: "guardian" },
-    { key: "agedTeen", role: "teen" },
+    { key: "agedTeen", role: "teen", seedVerifiedAgeCase: true },
     { key: "agedGuardian", role: "guardian" },
   ],
   async ({ teen, adult, guardian, unrelatedGuardian, agedTeen, agedGuardian }) => {
@@ -76,7 +76,7 @@ await withQaUsers(
     const accepted = await guardian.client.rpc("accept_guardian_invite", {
       p_invite_code: invite.data.invite_code,
     });
-    assertQa(!accepted.error && accepted.data, `invite acceptance failed: ${accepted.error?.message}`);
+    assertQa(!accepted.error && accepted.data?.ok === true && typeof accepted.data?.link_id === 'string', `invite acceptance failed: ${accepted.error?.message ?? accepted.data?.code}`);
 
     const activeLink = await teen.client
       .from("guardian_connections")
@@ -186,7 +186,7 @@ await withQaUsers(
       p_job_id: guardianRequestedJob.result.job.id,
     });
     assertQa(
-      guardianRequiredEligibility.data?.code === "guardian_link_required",
+      guardianRequiredEligibility.data?.code === "guardian_approval_required",
       `specific guardian job returned ${guardianRequiredEligibility.data?.code}`,
     );
     qaLog(scope, "a poster-requested guardian job returns a specific guardian error after unlink");
@@ -215,35 +215,32 @@ await withQaUsers(
       "age-transition invite acceptance failed",
     );
     const ageLinkId = ageAccepted.data.link_id;
-    await withDatabase(async (database) => {
+    const ageTransition = await withDatabase(async (database) => {
       await database.query("begin");
       try {
-        await database.query(
-          "update public.profiles set role = 'adult', dob = '2000-01-15' where id = $1",
-          [agedTeen.id],
-        );
-        await database.query(
-          "insert into public.adult_profiles(user_id) values ($1) on conflict (user_id) do nothing",
-          [agedTeen.id],
+        await database.query("set local role service_role");
+        const result = await database.query(
+          "select private.apply_guardian_age_transitions_at($1::date) as result",
+          ["2029-01-15"],
         );
         await database.query("commit");
+        return result.rows[0]?.result;
       } catch (error) {
         await database.query("rollback");
         throw error;
       }
     });
-    const guardianReadAfterBirthday = await agedGuardian.client
+    assertQa(
+      ageTransition?.guardian_links_revoked >= 1,
+      "service-only guardian age transition worker did not revoke the aged-out link",
+    );
+    const guardianReadAfterTransition = await agedGuardian.client
       .from("guardian_connections")
       .select("id")
       .eq("id", ageLinkId);
     assertQa(
-      !guardianReadAfterBirthday.error && guardianReadAfterBirthday.data.length === 0,
-      "guardian retained connection visibility after the teen aged out",
-    );
-    const ageTransition = await serviceClient.rpc("run_guardian_age_transitions");
-    assertQa(
-      !ageTransition.error && ageTransition.data?.guardian_links_revoked >= 1,
-      `guardian age transition worker failed: ${ageTransition.error?.message}`,
+      !guardianReadAfterTransition.error && guardianReadAfterTransition.data.length === 0,
+      "guardian retained connection visibility after the age transition",
     );
     const transitionedLink = await serviceClient
       .from("guardian_connections")

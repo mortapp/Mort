@@ -37,10 +37,9 @@ void main() {
   });
 
   test('MORT Spark is gated behind the real ads SDK flags', () {
-    expect(
-      sparkSection,
-      contains('if (!AppConfig.nativeAdsCompiledIn || !AppConfig.adsEnabled)'),
-    );
+    expect(sparkSection, contains('!AppConfig.nativeAdsCompiledIn'));
+    expect(sparkSection, contains('!AppConfig.adsEnabled'));
+    expect(sparkSection, contains('profile?.role != UserRole.adult'));
     expect(sparkSection, contains('return const SizedBox.shrink();'));
   });
 
@@ -57,6 +56,7 @@ void main() {
   test('MORT Spark has a real, tasteful, non-sensitive UI entry point', () {
     expect(teenProfileScreen, contains('MortSparkSection'));
     expect(teenProfileScreen, isNot(contains("push('/teen/safety")));
+    expect(sparkSection, contains('profile?.role != UserRole.adult'));
   });
 
   test(

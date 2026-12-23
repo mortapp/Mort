@@ -37,7 +37,7 @@ await withQaUsers(
   [
     { key: "adult", role: "adult" },
     { key: "otherAdult", role: "adult" },
-    { key: "teen", role: "teen" },
+    { key: "teen", role: "teen", seedVerifiedAgeCase: true },
     { key: "normalTeen", role: "teen", isTest: false },
   ],
   async ({ adult, otherAdult, teen, normalTeen }) => {
@@ -228,7 +228,10 @@ await withQaUsers(
       p_availability_confirmed: true,
       p_portfolio_ids: [],
     });
-    assertQa(!application.error && application.data?.ok === true, "assigned fixture application failed");
+    assertQa(
+      !application.error && application.data?.ok === true,
+      `assigned fixture application failed: ${application.error?.message ?? application.data?.code ?? "unexpected response"}`,
+    );
     const legacyApplicationTransition = await adult.client.rpc(
       "update_application_status_v2",
       {

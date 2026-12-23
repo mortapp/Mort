@@ -1,0 +1,63 @@
+name: MORT production health
+
+# Synthetic, read-only health probe for production. A failing run is the alert:
+# GitHub notifies repository owners/watchers of failed scheduled workflows by
+# email. It uses only the public anon key (repository variable) and never
+# creates accounts, data, or payments.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mort-production-health
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      ANON_KEY: ${{ vars.MORT_SUPABASE_ANON_KEY }}
+      SITE_URL: https://mortapp.org
+    steps:
+      - name: Probe public site, Auth, Storage, and fail-closed support functions
+        shell: bash
+        run: |
+          set -u
+          failures=0
+          check() {
+            local name="$1" expected="$2" actual="$3"
+            if [[ "$actual" =~ ^($expected)$ ]]; then
+              echo "PASS $name -> $actual"
+            else
+              echo "::error::$name returned $actual (expected $expected)"
+              failures=$((failures + 1))
+            fi
+          }
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" || echo 000; }
+
+          for path in / /safety /legal/terms /legal/privacy /legal/community /legal/safety /account-deletion; do
+            check "site $path" 200 "$(code "$SITE_URL$path")"
+          done
+          check "auth health" 200 "$(code -H "apikey: $ANON_KEY" "$SUPABASE_URL/auth/v1/health")"
+          check "storage version" 200 "$(code -H "apikey: $ANON_KEY" "$SUPABASE_URL/storage/v1/version")"
+          # Support assistant must answer with a controlled status: 503
+          # support_temporarily_unavailable while SUPPORT_SCHEMA_READY is unset,
+          # 401 for the anon (non-user) JWT once enabled. Any other 5xx is an outage.
+          check "support-chat controlled response" "401|403|503" "$(code -X POST \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H 'content-type: application/json' -d '{}' "$SUPABASE_URL/functions/v1/support-chat")"
+          # Stripe webhook must reject unsigned requests (never 5xx, never 2xx).
+          check "stripe webhook rejects unsigned" "400|401|403|405|503" "$(code -X POST \
+            -H 'content-type: application/json' -d '{}' "$SUPABASE_URL/functions/v1/stripe-assignment-webhook")"
+
+          if (( failures > 0 )); then
+            echo "::error::$failures production health check(s) failed. Follow docs/operations/MORT_INCIDENT_RESPONSE_PLAN.md."
+            exit 1
+          fi

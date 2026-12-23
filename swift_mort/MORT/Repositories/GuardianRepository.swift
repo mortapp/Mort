@@ -28,7 +28,10 @@ final class GuardianRepository: SupabaseRepository, GuardianRepositoryProtocol {
     func acceptInvite(code: String) async throws -> UUID {
         struct Params: Encodable { let p_invite_code: String }
         return try await translated {
-            try await client.rpc("accept_guardian_invite", params: Params(p_invite_code: code.trimmed.uppercased())).execute().value
+            let result: GenericRPCResult = try await client.rpc("accept_guardian_invite", params: Params(p_invite_code: code.trimmed.lowercased())).execute().value
+        let accepted = try result.requireSuccess(defaultMessage: "The guardian invitation could not be accepted.")
+        guard let linkID = accepted.linkID else { throw MortError.invalidResponse }
+        return linkID
         }
     }
 

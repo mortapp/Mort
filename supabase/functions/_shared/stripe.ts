@@ -1,4 +1,4 @@
-import Stripe from "npm:stripe@22.1.1";
+import Stripe from "npm:stripe@23.2.0";
 import { createClient, SupabaseClient, User } from "npm:@supabase/supabase-js@2.110.1";
 import {
   constantTimeEqual,
@@ -92,7 +92,11 @@ export async function requireRateLimit(context: StripeContext, action: string) {
   if (data !== true) throw new PublicError("rate_limit_exceeded", 429);
 }
 
-export async function runtime(context: StripeContext, needsWebhookSecret = false): Promise<StripeRuntime> {
+export async function runtime(
+  context: StripeContext,
+  needsWebhookSecret = false,
+  allowWhenPaymentsDisabled = false,
+): Promise<StripeRuntime> {
   const mode = Deno.env.get("MORT_STRIPE_MODE") ?? "disabled";
   if (mode !== "sandbox" && mode !== "live") throw new PublicError("stripe_disabled", 503);
   const environment: StripeEnvironment = mode === "sandbox" ? "test" : "live";
@@ -114,7 +118,7 @@ export async function runtime(context: StripeContext, needsWebhookSecret = false
   if (featureStatus.maintenance_mode === true) {
     throw new PublicError("maintenance_mode_active", 503);
   }
-  if (featureStatus.payments_disabled === true) {
+  if (featureStatus.payments_disabled === true && !allowWhenPaymentsDisabled) {
     throw new PublicError("payments_disabled", 503);
   }
 
@@ -144,7 +148,8 @@ export function webhookRuntime(): StripeRuntime {
   if (!secretKey.startsWith(environment === "test" ? "sk_test_" : "sk_live_") ||
       !publishableKey.startsWith(environment === "test" ? "pk_test_" : "pk_live_") ||
       !webhookSecret.startsWith("whsec_")) throw new PublicError("stripe_key_mode_mismatch", 503);
-  if (connectWebhookSecret && !connectWebhookSecret.startsWith("whsec_")) {
+  if (connectWebhookSecret &&
+    (!connectWebhookSecret.startsWith("whsec_") || constantTimeEqual(webhookSecret, connectWebhookSecret))) {
     throw new PublicError("stripe_connect_webhook_not_configured", 503);
   }
   return {
@@ -208,7 +213,7 @@ export function safeError(error: unknown, traceId = crypto.randomUUID()) {
       ok: false,
       code: "stripe_operation_failed",
       provider_code: providerCode,
-    }, 400, traceId);
+    }, stripeProviderErrorHttpStatus(error.constructor.name, error.statusCode), traceId);
   }
   structuredLog("error", "stripe.function_failed", traceId, {
     kind: safeErrorKind(error),
@@ -232,6 +237,28 @@ export function assertUuid(value: unknown, field: string) {
 export async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+
+export function stripeProviderErrorHttpStatus(kind: string, providerStatus?: number) {
+  const transientKinds = new Set([
+    "StripeConnectionError",
+    "StripeAPIError",
+    "StripeRateLimitError",
+    "StripeAuthenticationError",
+    "StripePermissionError",
+    "StripeIdempotencyError",
+  ]);
+  if (transientKinds.has(kind) || providerStatus === 429 ||
+      (typeof providerStatus === "number" && providerStatus >= 500)) {
+    return 503;
+  }
+  if (kind === "StripeCardError") return 402;
+  if (typeof providerStatus === "number" && providerStatus >= 400 && providerStatus < 500) {
+    return providerStatus;
+  }
+  // Unknown provider failures are retryable service failures, not client errors.
+  return 503;
 }
 
 function safeProviderCode(code?: string) {

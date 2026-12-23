@@ -92,7 +92,7 @@ begin
     return jsonb_build_object('ok', false, 'code', 'active_account_required');
   end if;
 
-  select p.role, p.date_of_birth into v_role, v_dob
+  select p.role::text::public.mort_role, p.date_of_birth into v_role, v_dob
   from public.profiles p where p.id = v_user;
   v_age := case when v_dob is null then null else private.mort_age_years(v_dob) end;
   if v_role <> 'teen' or v_age is null or v_age not between 13 and 17 then

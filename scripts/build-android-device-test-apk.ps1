@@ -47,6 +47,8 @@ if ($BrowserStackQa) {
   $defines += '--dart-define=MORT_BROWSERSTACK_QA_MODE=true'
 }
 
+. (Join-Path $PSScriptRoot 'Invoke-FlutterAndroidBuild.ps1')
+
 Push-Location $flutterRoot
 try {
   if ([string]::IsNullOrWhiteSpace($env:JAVA_HOME)) {
@@ -66,8 +68,7 @@ try {
   & flutter pub get
   if ($LASTEXITCODE -ne 0) { throw 'flutter pub get failed.' }
 
-  & flutter build apk --debug @defines
-  if ($LASTEXITCODE -ne 0) { throw 'Device-test APK build failed.' }
+  Invoke-FlutterAndroidBuild -Arguments (@('build', 'apk', '--debug') + $defines) -Label 'Device-test APK'
 } finally {
   Pop-Location
 }

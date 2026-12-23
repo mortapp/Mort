@@ -11,14 +11,22 @@
 -- Definition source: production-baseline-2026-11-12.sql lines 95-102, 969-974, 1588-1599, 1771-1782, 2237-2246, 9071-9077.
 -- The enum must match production exactly ('pending','teen','adult','admin','moderator','guardian').
 
-create type public.mort_role as enum (
-  'pending',
-  'teen',
-  'adult',
-  'admin',
-  'moderator',
-  'guardian'
-);
+-- The enum is bootstrapped earlier for the historical identity migration
+-- chain, and production may already contain it from the captured baseline.
+do $role_type$
+begin
+  if to_regtype('public.mort_role') is null then
+    create type public.mort_role as enum (
+      'pending',
+      'teen',
+      'adult',
+      'admin',
+      'moderator',
+      'guardian'
+    );
+  end if;
+end;
+$role_type$;
 
 create schema if not exists private;
 
@@ -55,7 +63,7 @@ create table public.team_hustle_members (
   joined_at timestamptz default now() not null
 );
 
-create function private.current_role() returns public.mort_role
+create or replace function private.current_role() returns public.mort_role
   language sql
   stable
   security definer
@@ -69,7 +77,7 @@ as $$
   where p.id = (select auth.uid());
 $$;
 
-create function private.is_active_user() returns boolean
+create or replace function private.is_active_user() returns boolean
   language sql
   stable
   security definer
@@ -85,7 +93,7 @@ $$;
 
 -- Staff role grants are operator-managed in production; the table carries
 -- admin/moderator rows and a check constraint matching production exactly.
-create table private.user_roles (
+create table if not exists private.user_roles (
   user_id uuid not null,
   role public.mort_role not null,
   granted_by uuid,
@@ -105,7 +113,7 @@ create table private.mort_job_mutation_requests (
   created_at timestamptz default now() not null
 );
 
-create function private.has_staff_role(required_roles public.mort_role[]) returns boolean
+create or replace function private.has_staff_role(required_roles public.mort_role[]) returns boolean
   language sql
   stable
   security definer
@@ -119,7 +127,7 @@ as $$
   );
 $$;
 
-create function private.mort_age_years(p_date_of_birth date) returns integer
+create or replace function private.mort_age_years(p_date_of_birth date) returns integer
   language sql
   stable
   set search_path = ''
