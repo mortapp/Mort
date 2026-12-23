@@ -59,6 +59,12 @@ verify_jwt = false
 [functions.stripe-webhook]
 verify_jwt = false
 
+[functions.stripe-create-transfer-reversal]
+verify_jwt = true
+
+[functions.stripe-reconcile-ledger]
+verify_jwt = false
+
 [functions.google-play-rtdn]
 verify_jwt = false
 

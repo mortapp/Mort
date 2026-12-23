@@ -15,3 +15,14 @@
 1. Port the production Stripe payment schema (payment resolutions, refunds, disputes, payout records) as a production-baseline migration, additively.
 2. Re-run the guardian Connect adversarial suite against the replica built from that port.
 3. Separate approval to enable any Stripe runtime control.
+
+## 2026-12-23 additive port
+
+The following source-only production-baseline migrations now exist for isolated replay. They are **not** applied to production:
+
+- `20261223170000_stripe_marketplace_schema_port_v1.sql`
+- `20261223170500_stripe_webhook_observation_v3_port.sql`
+- `20261223171000_stripe_guardian_owned_connect_v1.sql`
+- `20261223174000_stripe_reversals_disputes_reconciliation_age18.sql`
+
+They remain listed in `PENDING_PRODUCTION_APPROVAL.txt`. Live Stripe flags stay false until a separate reviewed release.
