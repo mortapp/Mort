@@ -14,10 +14,46 @@ Status labels used below: `VERIFIED COMPLETE`, `IMPLEMENTED BUT UNVERIFIED`, `IN
 
 | Lane | Status | Notes |
 |---|---|---|
-| Engineering completion | IMPLEMENTED BUT UNVERIFIED | Source integration, local tests, and pending SQL are in place. GitHub CI on `f9eb15ac` passed 14 checks with 3 hosted Stripe jobs skipped. Docs-only head `54466858` passed 13 checks; `ios-unsigned-build` was cancelled with no `macos-26` runner assigned. Hosted catalog and device runtime remain outstanding. Skipped and cancelled are not passes. |
+| Engineering completion | IMPLEMENTED BUT UNVERIFIED | Pass 2 closed the remaining in-repo gaps: disabled reconciliation schedule, stuck-lease recovery, production `review_payment_dispute`, and guardian-owned payout visibility. Live catalog, hosted Stripe, and device runtime remain outstanding. |
 | Launch authorization readiness | BLOCKED BY EXTERNAL APPROVAL | Legal, Stripe live mode, staffing, signing, backup key, and production apply approvals remain unsigned. |
 
 MORT is not production-ready. A successful local test run is not launch approval.
+
+## Pass 2 weighted completion metrics
+
+Scores use the weighted requirements below. Skipped, cancelled, and blocked items earn zero.
+
+| Metric | Score | Basis |
+|---|---|---|
+| Engineering implementation completion | 94% | 94 of 100 weighted source requirements are implemented. Release signing and store packets remain incomplete (6). |
+| Engineering verification completion | 60% | Local Node, Deno, Flutter, adversarial SQL, Stripe baseline SQL, and Pass 2 SQL passed (60). This head's GitHub CI is not yet recorded (10). Emulator/device (15), hosted Stripe (10), and live catalog (5) earned zero. |
+| Cross-system integration completion | 65% | All 44 mort-web PR #51 RPC names now exist on the production chain, staff parameter names match, and guardian payout/dispute contracts were repaired (65). Signed-in web dashboard checks (15), web `pending` support status mismatch (10), and unverified Flutter production-name scan remainder (10) earned zero. |
+| Operational readiness | 30% | Disabled schedule wiring and existing runbooks (30). Support staffing (20), backup key (15), local Docker replica (15), and device QA (20) earned zero. |
+| External launch authorization readiness | 0% | No owner, counsel, Stripe, signing, or production-apply approval is on file. |
+
+### Weighted requirement register
+
+| ID | Requirement | Weight | Implementation | Verification |
+|---|---|---|---|---|
+| W01 | Dual migration chains preserved | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W02 | Staff role binding | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W03 | Team-hustle RLS | 5 | IMPLEMENTED BUT UNVERIFIED | IMPLEMENTED BUT UNVERIFIED |
+| W04 | Teen ages 13-17 | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W05 | `send-push` caller binding | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W06 | Document vault controls | 4 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W07 | Staff `safety_reports` actions | 5 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W08 | Guardian pause contract | 4 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W09 | Ads fail-closed rules | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W10 | Flutter production-flow repairs | 5 | VERIFIED COMPLETE | VERIFIED COMPLETE |
+| W11 | Guardian-owned payment lifecycle source | 8 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W12 | Reconciliation schedule, disabled until authorized | 6 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W13 | Stuck webhook lease recovery | 5 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W14 | Production `review_payment_dispute` | 6 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W15 | Guardian-owned payout visibility | 5 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE |
+| W16 | Signed release artifacts and store packets | 6 | INCOMPLETE | BLOCKED BY EXTERNAL APPROVAL |
+| W17 | Hosted/device/live-catalog confirmation | 16 | IMPLEMENTED BUT UNVERIFIED | BLOCKED BY ENVIRONMENT |
+
+W17 verification weight is split across emulator/device, hosted Stripe, and live catalog in the metric table above.
 
 ## System architecture map
 
@@ -86,10 +122,10 @@ Top 5 P0 engineering blockers at baseline:
 | T11 | Database | Mort | P0 | Keep production-baseline additive files separate from generic migrations | T02 | VERIFIED COMPLETE | VERIFIED COMPLETE | Pending list updated; no migration deleted to force reset | Full generic `supabase start` replay |
 | T12 | Mobile | Mort | P0 | Integrate #151 Flutter production-flow repairs | T02 | VERIFIED COMPLETE | VERIFIED COMPLETE | `flutter analyze` clean; `flutter test` 656 passed, 2 skipped | Device/runtime QA |
 | T13 | Ads | Mort | P0 | No dashboard home banners; no teen rewarded SDK requests | T12 | VERIFIED COMPLETE | VERIFIED COMPLETE | Home `MortBannerAd` removed; teen rewarded fails closed before `RewardedAd.load` | Device confirmation with ads compiled in |
-| T14 | Payments | Mort | P0 | Integrate #154 Stripe Connect completion; live mode stays off | T02 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE | Deno 115/115; Stripe SQL 53/53 | Hosted sandbox E2E; Stripe written approval |
+| T14 | Payments | Mort | P0 | Integrate #154 Stripe Connect completion; live mode stays off | T02 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE | Deno 115/115; Stripe SQL 53/53; Pass 2 schedule/recovery SQL PASS | Hosted sandbox E2E; Stripe written approval; enable schedule only after authorization |
 | T15 | QA | Mort | P0 | Adversarial authorization tests | T04,T09,T10 | VERIFIED COMPLETE | VERIFIED COMPLETE | `node scripts/qa/run-master-completion-adversarial-sql.mjs` PASS | Hosted multi-user isolation |
 | T16 | Release | Mort | P1 | Prepare release artifacts and deployment instructions | T12 | INCOMPLETE | BLOCKED BY ENVIRONMENT | Existing Android AAB left untouched | Signing, iOS, store packets |
-| T17 | Web | mort-web | P1 | Website/dashboard PR #49 | none | NOT APPLICABLE | NOT APPLICABLE | Out of this repository's write scope | Separate web run |
+| T17 | Web | mort-web | P1 | Cross-repo contract parity with mort-web PR #51 | T09,T14 | IMPLEMENTED BUT UNVERIFIED | IMPLEMENTED BUT UNVERIFIED | 44/44 web RPC names present on production chain after pending `review_payment_dispute` | Signed-in dashboard checks; web `pending` support status is not a production ticket status |
 | T18 | Legal | Mort | P0 | Counsel, terms, child-safety contacts | none | INCOMPLETE | BLOCKED BY EXTERNAL APPROVAL | `docs/release/MORT_RELEASE_AUTHORIZATION_2026-12-12.md` | Founder/counsel signatures |
 | T19 | Ops | Mort | P0 | Support staffing and `SUPPORT_SCHEMA_READY` | none | INCOMPLETE | BLOCKED BY EXTERNAL APPROVAL | Production flag remains unset | Named staff assignments |
 | T20 | Payments | Mort | P0 | Live Stripe enablement | T14 | INCOMPLETE | BLOCKED BY EXTERNAL APPROVAL | Runtime controls remain disabled | A8 payment launch sign-off |
@@ -107,6 +143,10 @@ CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format)
 | `deno check` `send-push` and `document-vault-access` | passed |
 | `flutter analyze --no-pub` | no issues |
 | `flutter test --no-pub` | 656 passed, 2 skipped, 0 failed. Skipped tests are not counted as passes. |
+| `flutter test test/google_auth_activation_test.dart` with closed-test activation defines | 2 passed, 0 skipped, 0 failed |
+| `node --test` Pass 2 plus prior source contracts | 66 passed, 0 failed, 0 skipped |
+| `node scripts/qa/run-pass2-contract-sql.mjs` | PASS |
+| Android emulator / `integration_test/android_native_smoke_test.dart` | BLOCKED BY ENVIRONMENT: no `/dev/kvm`, CPU flags lack `vmx`/`svm`, no Android SDK/AVD, `flutter emulators` found no sources, integration test refused non-Android devices |
 | `node scripts/qa/run-master-completion-adversarial-sql.mjs` | PASS |
 | `node scripts/qa/run-stripe-production-baseline-sql.mjs` | 53 SQL assertions passed, 0 failed |
 | `supabase start` / Docker replica / device runtime | BLOCKED BY ENVIRONMENT: Docker is unavailable on this VM |
@@ -128,6 +168,9 @@ CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format)
 6. Device, signing, iOS, and store submission.
 7. Legal/counsel and child-safety operational contacts.
 8. Hosted Stripe sandbox E2E remains skipped until QA secrets are present. Skipped is not a pass.
+9. Enable `private.stripe_reconciliation_schedule` only after owner authorization, Vault secret `stripe_reconcile_operations_secret`, and a reviewed function URL.
+10. Android emulator testing requires a VM with `/dev/kvm`. This VM cannot boot a trusted emulator.
+11. mort-web staff UI can submit support status `pending`; production `support_tickets` does not allow that status.
 
 ## Explicit non-actions
 

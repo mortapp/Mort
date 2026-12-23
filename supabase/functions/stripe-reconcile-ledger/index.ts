@@ -41,6 +41,11 @@ Deno.serve(async (request: Request) => {
       { p_environment: runtime.environment },
     );
     if (ledgerError) throw ledgerError;
+    const { error: recoverError } = await supabase.rpc(
+      "stripe_server_recover_stuck_webhook_leases_v1",
+      { p_environment: runtime.environment },
+    );
+    if (recoverError) throw recoverError;
     const { data: leases, error: leaseError } = await supabase.rpc(
       "stripe_server_detect_stuck_webhook_leases_v1",
       { p_environment: runtime.environment },
