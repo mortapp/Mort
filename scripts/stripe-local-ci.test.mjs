@@ -69,6 +69,14 @@ test("startup diagnostics retain actionable failures while redacting secrets and
 });
 
 
+test("local Stripe regression CI installs Deno before the Edge Function suite", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/mort-ci.yml", import.meta.url), "utf8");
+  const job = workflow.split("  stripe-local-regression:")[1]?.split("\n  backup-restore-drill:")[0] ?? "";
+  assert.match(job, /denoland\/setup-deno@v2/);
+  assert.match(job, /deno-version: v2\.x/);
+  assert.match(job, /stripe-local-ci\.mjs/);
+});
+
 test("startup diagnostics retain the failure at the end of long CLI output", () => {
   const output = `noise ${"x".repeat(25000)}\nERROR: migration failed at final step`
   const safe = safeCliDiagnostics(output)
