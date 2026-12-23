@@ -61,3 +61,14 @@ test('Flutter rewarded ads fail closed for teens and unknown roles', () => {
   assert.match(flutterAds, /Rewarded ads are disabled for teen users until legal review approves placements/);
   assert.match(spark, /profile\?\.role != UserRole\.adult/);
 });
+
+test('dashboard home placements cannot request banner ads', () => {
+  const home = fs.readFileSync(
+    path.join(root, 'flutter_mort/lib/features/mort_screens.dart'),
+    'utf8',
+  );
+  assert.doesNotMatch(home, /MortBannerAd\(/);
+  assert.match(flutterAds, /'adult_dashboard'/);
+  assert.match(flutterAds, /'teen_dashboard'/);
+  assert.match(migration, /'adult_dashboard'/);
+});

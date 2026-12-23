@@ -178,6 +178,9 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
+        // Edge Functions read secrets from the isolated workdir, not from the
+        // Node test process. Local generic replay includes the support schema.
+        writeFileSync(join(dest, ".env"), "SUPPORT_SCHEMA_READY=true\n");
         attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start", "--debug");

@@ -74,6 +74,7 @@ void main() {
     expect(safety, isNot(contains(".from('reports')")));
     expect(admin, contains(".from('safety_reports')"));
     expect(detail, contains('reportRecord'));
+    expect(detail, contains('updateReportStatus'));
   });
 
   test('accepted applications expose proof submission and review routes', () {

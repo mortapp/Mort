@@ -53,6 +53,10 @@ class AdMobService {
     'payment_preference',
     'admin',
     'paywall',
+    'dashboard',
+    'teen_dashboard',
+    'adult_dashboard',
+    'home',
   };
 
   AdMobDecision bannerDecision({

@@ -286,12 +286,68 @@ class _AdminModerationDetailScreenState
 
   Widget _reportActions(Map<String, dynamic> record) {
     final targetUserId = record['target_user_id']?.toString();
+    final status = record['status']?.toString() ?? '';
+    final closed = status == 'resolved' || status == 'dismissed';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MortSafetyBanner(
-          message:
-              'This report is read-only in the current production backend; staff report-status actions are not available in this screen.',
+        MortActionRow(
+          actions: [
+            MortAction(
+              label: 'Mark investigating',
+              icon: Icons.manage_search_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                    'Mark this report as investigating?',
+                    (reason) => ref
+                        .read(adminRepositoryProvider)
+                        .updateReportStatus(
+                          reportId: widget.recordId,
+                          status: 'investigating',
+                          reason: reason,
+                        ),
+                  ),
+            ),
+            MortAction(
+              label: 'Resolve report',
+              icon: Icons.task_alt_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                    'Resolve this report?',
+                    (reason) => ref
+                        .read(adminRepositoryProvider)
+                        .updateReportStatus(
+                          reportId: widget.recordId,
+                          status: 'resolved',
+                          reason: reason,
+                        ),
+                  ),
+            ),
+            MortAction(
+              label: 'Dismiss report',
+              icon: Icons.cancel_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                    'Dismiss this report?',
+                    (reason) => ref
+                        .read(adminRepositoryProvider)
+                        .updateReportStatus(
+                          reportId: widget.recordId,
+                          status: 'dismissed',
+                          reason: reason,
+                        ),
+                  ),
+            ),
+          ],
         ),
         if (targetUserId != null) ...[
           const SizedBox(height: MortSpacing.md),

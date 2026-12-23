@@ -45,6 +45,8 @@ test("status accepts only exact local endpoints and both local keys", () => {
   const status = `API_URL="${api}"\nDB_URL="${db}"\nANON_KEY="local-anon"\nSERVICE_ROLE_KEY="local-service"\n`;
   assert.equal(localEnvironment(status, ports).MORT_QA_LOCAL_SUPABASE, "true");
   assert.equal(localEnvironment(status, ports).SUPPORT_SCHEMA_READY, "true");
+  const source = readFileSync(new URL("./stripe-local-ci.mjs", import.meta.url), "utf8");
+  assert.match(source, /writeFileSync\(join\(dest, "\.env"\), "SUPPORT_SCHEMA_READY=true\\n"\)/);
   assert.throws(() => localEnvironment(status.replace(api, "https://example.test"), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace(db, db.replace("41235", "54322")), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace("local-service", ""), ports), /endpoints and keys/);

@@ -30,7 +30,6 @@ import '../data/repositories/providers.dart';
 import '../data/repositories/messaging_repository.dart';
 import '../data/repositories/uploads_repository.dart';
 import '../data/services/supabase_service.dart';
-import 'ads/widgets/mort_banner_ad.dart';
 import 'mission/partner_staff_screens.dart';
 import 'onboarding/mort_rules_copy.dart';
 import 'profile/profile_avatar_widgets.dart';
@@ -2347,11 +2346,6 @@ class RoleHomeScreen extends ConsumerWidget {
             ],
           ],
         ],
-        const SizedBox(height: MortSpacing.md),
-        if (role == UserRole.teen || role == UserRole.adult)
-          MortBannerAd(
-            placement: role == UserRole.teen ? 'job_feed' : 'adult_dashboard',
-          ),
       ],
     );
   }

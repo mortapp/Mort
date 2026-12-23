@@ -41,6 +41,12 @@ test('production stabilization and client-contract migrations stay pending and d
   const pending = read('supabase/production-baseline-migrations/PENDING_PRODUCTION_APPROVAL.txt');
   assert.match(pending, /20261223181000_backend_authorization_stabilization\.sql/);
   assert.match(pending, /20261223182000_production_client_contract_compat\.sql/);
+  assert.match(pending, /20261223201000_staff_ops_and_guardian_pause_compat\.sql/);
+  const staff = read('supabase/production-baseline-migrations/20261223201000_staff_ops_and_guardian_pause_compat.sql');
+  assert.match(staff, /from public\.safety_reports report/);
+  assert.match(staff, /mort_set_guardian_pause_v1/);
+  assert.match(staff, /private\.has_staff_role/);
+  assert.doesNotMatch(staff, /disable row level security/i);
   assert.match(pending, /20261223160000_teen_ads_profile_and_ping_guards\.sql/);
   const sql = read('supabase/production-baseline-migrations/20261223181000_backend_authorization_stabilization.sql');
   assert.match(sql, /is_eligible_guardian_of/);
@@ -63,9 +69,13 @@ test('edge function JWT configuration covers webhook and privileged entrypoints'
 test('send-push and document vault reject incomplete authorization or oversized bodies', () => {
   const push = read('supabase/functions/send-push/index.ts');
   assert.match(push, /Bearer\\s\+/);
+  assert.match(push, /push_service_role_required/);
+  assert.match(push, /push_recipient_mismatch/);
+  assert.match(push, /isServiceRoleBearer/);
   const vault = read('supabase/functions/document-vault-access/index.ts');
   assert.match(vault, /maximumBodyBytes/);
   assert.match(vault, /413/);
+  assert.match(vault, /PayloadTooLargeError/);
 });
 
 test('Flutter unblock and block-list clients speak the production contract', () => {

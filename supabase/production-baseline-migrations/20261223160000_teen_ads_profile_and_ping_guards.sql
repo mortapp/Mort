@@ -201,7 +201,8 @@ begin
         'chat', 'messages', 'safety', 'report', 'proof', 'verification',
         'guardian-approval', 'guardian_approval', 'admin', 'payment', 'paywall',
         'auth', 'onboarding', 'age_gate', 'safety_ping', 'proof_upload',
-        'payment_preference'
+        'payment_preference', 'dashboard', 'teen_dashboard', 'adult_dashboard',
+        'home'
       ]);
 
       if v_sensitive then

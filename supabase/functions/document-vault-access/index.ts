@@ -58,7 +58,15 @@ Deno.serve(async (request) => {
     return json({ error: "Request body is too large" }, 413);
   }
 
-  const payload = await readPayload(request);
+  let payload: AccessRequest;
+  try {
+    payload = await readPayload(request);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return json({ error: "Request body is too large" }, 413);
+    }
+    return json({ error: "Case, object, action, and a specific access reason are required" }, 400);
+  }
   if (
     !isUUID(payload.caseId) ||
     !isUUID(payload.vaultObjectId) ||
@@ -131,9 +139,12 @@ async function readPayload(request: Request): Promise<AccessRequest> {
   }
   try {
     const raw = await request.text();
-    if (raw.length > maximumBodyBytes) return {};
+    if (new TextEncoder().encode(raw).byteLength > maximumBodyBytes) {
+      throw new PayloadTooLargeError();
+    }
     return JSON.parse(raw) as AccessRequest;
-  } catch {
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) throw error;
     return {};
   }
 }
@@ -158,6 +169,8 @@ function isUUID(value: unknown): value is string {
     )
   );
 }
+
+class PayloadTooLargeError extends Error {}
 
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {

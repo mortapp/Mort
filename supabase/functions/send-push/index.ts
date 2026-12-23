@@ -103,7 +103,8 @@ Deno.serve(async (request) => {
     return correlatedJson({ ok: false, code: "post_required" }, 405, traceId);
   }
   const authorization = request.headers.get("authorization") ?? "";
-  if (!/^Bearer\s+\S+/i.test(authorization)) {
+  const bearer = authorization.replace(/^Bearer\s+/i, "").trim();
+  if (!bearer) {
     structuredLog("warn", "push.authorization_rejected", traceId);
     return correlatedJson({ ok: false, code: "push_authorization_required" }, 401, traceId);
   }
@@ -112,10 +113,37 @@ Deno.serve(async (request) => {
     structuredLog("warn", "push.authorization_rejected", traceId);
     return correlatedJson({ ok: false, code: "push_authorization_required" }, 401, traceId);
   }
+  const isServiceRole = isServiceRoleBearer(bearer, serviceRoleKey);
+  let callerId: string | null = null;
+  if (!isServiceRole) {
+    const { data: userData, error: userError } = await supabase.auth.getUser(bearer);
+    if (userError || !userData.user) {
+      structuredLog("warn", "push.authorization_rejected", traceId);
+      return correlatedJson({ ok: false, code: "push_authorization_required" }, 401, traceId);
+    }
+    callerId = userData.user.id;
+  }
 
   try {
     const payload = await readPayload(request);
     validatePayload(payload);
+    if (!isServiceRole) {
+      if (!payload.userId && !payload.notificationId) {
+        structuredLog("warn", "push.batch_requires_service_role", traceId);
+        return correlatedJson({ ok: false, code: "push_service_role_required" }, 403, traceId);
+      }
+      if (payload.userId && payload.userId !== callerId) {
+        structuredLog("warn", "push.recipient_mismatch", traceId);
+        return correlatedJson({ ok: false, code: "push_recipient_mismatch" }, 403, traceId);
+      }
+      if (payload.notificationId) {
+        const owned = await notificationBelongsToCaller(payload.notificationId, callerId);
+        if (!owned) {
+          structuredLog("warn", "push.recipient_mismatch", traceId);
+          return correlatedJson({ ok: false, code: "push_recipient_mismatch" }, 403, traceId);
+        }
+      }
+    }
     const notificationId = await ensureQueuedEvent(payload);
     const batchSize = notificationId ? 1 : Math.min(Math.max(payload.batchSize ?? 25, 1), 100);
     const result = await processQueue(batchSize, notificationId);
@@ -135,6 +163,24 @@ Deno.serve(async (request) => {
     return correlatedJson({ ok: false, code }, status, traceId);
   }
 });
+
+function isServiceRoleBearer(bearer: string, serviceRoleKey: string): boolean {
+  return constantTimeEqual(bearer, serviceRoleKey);
+}
+
+async function notificationBelongsToCaller(
+  notificationId: string,
+  callerId: string | null,
+): Promise<boolean> {
+  if (!callerId) return false;
+  const { data, error } = await supabase
+    .from("notification_events")
+    .select("recipient_id")
+    .eq("id", notificationId)
+    .maybeSingle();
+  if (error || !data) return false;
+  return data.recipient_id === callerId;
+}
 
 async function readPayload(request: Request): Promise<PushRequest> {
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
