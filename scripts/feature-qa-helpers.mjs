@@ -795,6 +795,16 @@ export async function withQaUsers(scope, definitions, run) {
             "insert into public.guardian_profiles (user_id) values ($1) on conflict (user_id) do nothing",
             [user.id],
           );
+        } else if (definition.role === "admin") {
+          await database.query(
+            `insert into private.user_roles (user_id, role, granted_by)
+             select $1, 'admin'::public.mort_role, $1
+             where not exists (
+               select 1 from private.user_roles
+               where user_id = $1 and role = 'admin'::public.mort_role
+             )`,
+            [user.id],
+          );
         }
         if (definition.seedVerifiedAgeCase === true) {
           // This synthetic case represents a teen whose age check was already

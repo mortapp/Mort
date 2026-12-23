@@ -127,3 +127,42 @@ verify_jwt = true
 
 [functions.support-evaluation-runner]
 verify_jwt = true
+
+[functions.document-vault-access]
+verify_jwt = true
+
+[functions.leaked-password-check]
+verify_jwt = true
+
+[functions.ai-safety]
+verify_jwt = true
+
+[functions.google-play-verify-purchase]
+verify_jwt = true
+
+[functions.stripe-config]
+verify_jwt = true
+
+[functions.stripe-create-connected-account]
+verify_jwt = true
+
+[functions.stripe-create-job-payment-intent]
+verify_jwt = true
+
+[functions.stripe-create-job-refund]
+verify_jwt = true
+
+[functions.stripe-create-job-transfer]
+verify_jwt = true
+
+[functions.stripe-create-onboarding-link]
+verify_jwt = true
+
+[functions.stripe-create-tip-payment-intent]
+verify_jwt = true
+
+[functions.stripe-create-tip-transfer]
+verify_jwt = true
+
+[functions.stripe-get-connected-account-status]
+verify_jwt = true

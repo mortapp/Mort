@@ -7,6 +7,7 @@ type AccessRequest = {
   reason?: string;
 };
 
+const maximumBodyBytes = 8 * 1024;
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -50,6 +51,11 @@ Deno.serve(async (request) => {
       },
       423,
     );
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maximumBodyBytes) {
+    return json({ error: "Request body is too large" }, 413);
   }
 
   const payload = await readPayload(request);
@@ -119,8 +125,14 @@ Deno.serve(async (request) => {
 });
 
 async function readPayload(request: Request): Promise<AccessRequest> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maximumBodyBytes) {
+    return {};
+  }
   try {
-    return (await request.json()) as AccessRequest;
+    const raw = await request.text();
+    if (raw.length > maximumBodyBytes) return {};
+    return JSON.parse(raw) as AccessRequest;
   } catch {
     return {};
   }

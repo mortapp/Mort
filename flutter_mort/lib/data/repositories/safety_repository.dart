@@ -97,11 +97,24 @@ class SafetyRepository extends RepositoryBase {
 
   Future<bool> unblockUser(String blockedId) async {
     requireUserId();
-    final value = await client.rpc(
-      'unblock_user',
-      params: {'p_blocked_id': blockedId},
-    );
-    return _requireSuccess(value, 'Unblock failed')['removed'] == true;
+    // Production exposes unblock_user_v2. The generic local chain still has
+    // unblock_user. Prefer the production contract, then fall back.
+    dynamic value;
+    try {
+      value = await client.rpc(
+        'unblock_user_v2',
+        params: {'p_blocked_id': blockedId},
+      );
+    } catch (_) {
+      value = await client.rpc(
+        'unblock_user',
+        params: {'p_blocked_id': blockedId},
+      );
+    }
+    final result = _requireSuccess(value, 'Unblock failed');
+    // Generic unblock_user returns removed. Production unblock_user_v2 returns
+    // ok/blocked_id after deleting the caller-owned user_blocks row.
+    return result['removed'] != false;
   }
 
   Future<Map<String, dynamic>> createSafetyPing({
@@ -170,12 +183,22 @@ class SafetyRepository extends RepositoryBase {
   }
 
   Future<List<Map<String, dynamic>>> listBlockedUsers() async {
-    final rows = await client
-        .from('blocks')
-        .select()
-        .eq('blocker_id', requireUserId())
-        .order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(rows as List);
+    final userId = requireUserId();
+    try {
+      final rows = await client
+          .from('user_blocks')
+          .select()
+          .eq('blocker_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(rows as List);
+    } catch (_) {
+      final rows = await client
+          .from('blocks')
+          .select()
+          .eq('blocker_id', userId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(rows as List);
+    }
   }
 
   Future<List<Map<String, dynamic>>> listMyReports() async {
