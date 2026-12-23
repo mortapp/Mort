@@ -95,7 +95,8 @@ Commits on this candidate after `2e536db2`:
 
 - `20910d4e` merge PR #150
 - `a8f33f95` merge PR #151
-- candidate repair commit: pending-production SQL, client compatibility, local CI support flag, and this report
+- `57a9de1d` candidate repairs, pending production SQL, and this report
+- `5ae9f76a` report wording follow-up
 
 Changed files in the repair commit:
 
