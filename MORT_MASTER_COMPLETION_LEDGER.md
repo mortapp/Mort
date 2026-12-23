@@ -98,7 +98,7 @@ Top 5 P0 engineering blockers at baseline:
 
 Repair commit: `8687db838994a947985885dcb80c13002367d847`  
 Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`  
-CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format) and `stripe-local-regression` (`support-evidence-url` never received `SUPPORT_SCHEMA_READY` because local functions load `supabase/functions/.env`). Head `e068669e` passed Flutter and support-evidence, then failed `qa-mutual-reporting` because `submit_safety_report_v2` no longer opened independent incident cases.
+CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format) and `stripe-local-regression` (`support-evidence-url` never received `SUPPORT_SCHEMA_READY` because local functions load `supabase/functions/.env`). Head `e068669e` passed Flutter and support-evidence, then failed `qa-mutual-reporting` because `submit_safety_report_v2` no longer opened independent incident cases. Head `7d36bac3` opened those cases, then failed `qa-messaging-safety-state-machine` because a `mort_job_status` cast was reintroduced. Head `a50a9631` removed that cast; messaging assertions passed, then QA cleanup failed because `safety_incidents.initial_safety_report_id` now restricts `safety_reports` deletion.
 
 | Command | Result |
 |---|---|
@@ -122,7 +122,7 @@ CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format)
 5. Stripe written approval and hosted sandbox E2E before any payment launch.
 6. Device, signing, iOS, and store submission.
 7. Legal/counsel and child-safety operational contacts.
-8. GitHub CI on the latest head after the format and local Edge Function env repairs.
+8. GitHub CI on the latest head after the QA incident-cleanup order repair.
 
 ## Explicit non-actions
 

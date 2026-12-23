@@ -116,12 +116,6 @@ export async function cleanupQaRestrictedData(userIds) {
     try {
       await database.query("select set_config('mort.internal_update', 'true', true)");
       await database.query(
-        `delete from public.safety_reports
-         where reporter_id = any($1::uuid[])
-            or reported_user_id = any($1::uuid[])`,
-        [userIds],
-      );
-      await database.query(
         `delete from public.job_management_requests
          where actor_id = any($1::uuid[])
             or job_id in (
@@ -214,6 +208,15 @@ export async function cleanupQaRestrictedData(userIds) {
                from public.incident_participants participant
                where participant.incident_id = incident.id
                  and participant.user_id = any($1::uuid[])
+             )
+             or exists (
+               select 1
+               from public.safety_reports report
+               where report.id = incident.initial_safety_report_id
+                 and (
+                   report.reporter_id = any($1::uuid[])
+                   or report.reported_user_id = any($1::uuid[])
+                 )
              )
         `,
         [userIds],
@@ -586,6 +589,15 @@ export async function cleanupQaRestrictedData(userIds) {
       }
       await database.query(
         "delete from public.safety_incidents where id in (select id from qa_restricted_incidents)",
+      );
+      // Incident cases now retain the originating safety report with ON DELETE
+      // RESTRICT, matching the original reports path. Delete those reports only
+      // after the case rows are gone so Auth cleanup can still remove posters.
+      await database.query(
+        `delete from public.safety_reports
+         where reporter_id = any($1::uuid[])
+            or reported_user_id = any($1::uuid[])`,
+        [userIds],
       );
       await database.query(
         "delete from public.safety_cancellations where actor_id = any($1::uuid[])",
