@@ -51,6 +51,33 @@ Pending explicit production approval (listed in `PENDING_PRODUCTION_APPROVAL.txt
 - The migration is listed in `PENDING_PRODUCTION_APPROVAL.txt` so the isolated production-replica runner applies it after catalog parity. This is test-only; production deployment still requires separate approval.
 - Regression contract: `supabase/production-baseline-tests/job_execution_gate_verified_status.test.sql`.
 
+## Relocated production-only December migrations — 2026-12-23
+
+These files were recorded on production through the SQL editor and depend on the
+production catalog (`guardian_links` as a table, `job_applications`,
+`notifications.user_id`, `private.job_execution_events`, `verification_cases`,
+`mort_release_control`). They are not replayable on the generic
+`supabase/migrations` chain, which still uses `guardian_connections`,
+`applications`, `notifications.recipient_id`, and `profiles.dob`.
+
+- `20261203142405_guardian_optionality_unlink_legacy_consent.sql`
+- `20261203143819_fk_indexes_and_guardian_probe_grants.sql`
+- `20261204003000_close_verification_intake_until_second_approval.sql`
+
+Do not copy them back into `supabase/migrations`. Generic-chain authorization
+repairs live in `20261223180000_backend_authorization_stabilization.sql`.
+
+## Backend authorization stabilization — 2026-12-23 (NOT applied to production)
+
+- `20261223181000_backend_authorization_stabilization.sql`
+
+Pending explicit production approval. Creates `private.is_eligible_guardian_of`
+and `private.teen_blocked_pending_guardian` only when those helpers are absent,
+rebinds `public.is_admin()` to `private.has_staff_role` when both exist, revokes
+PUBLIC/anon EXECUTE on guardian probe functions, keeps authenticated EXECUTE on
+`private.is_fully_consented_guardian` because the linked-teen profile policy
+calls it, and enables RLS on team-hustle tables. Teen eligibility remains ages 13-17.
+
 ## Server-enforced password attestation — 2026-11-16 (NOT applied to production)
 
 - `20261116130000_server_enforced_password_attestation.sql`

@@ -37,11 +37,12 @@ begin
   values (staff_id, 'moderator'::public.mort_role);
 
   insert into public.team_hustles (
-    id, poster_id, title, description, location_notes
+    id, poster_id, title, description, location_notes, review_status
   ) values (
     hustle_id, poster_id, 'Synthetic location privacy test',
     'A synthetic team hustle used only by the rolled-back privacy test.',
-    'SYNTHETIC PRIVATE MEETING NOTE - DO NOT EXPOSE'
+    'SYNTHETIC PRIVATE MEETING NOTE - DO NOT EXPOSE',
+    'approved'
   );
 end;
 $fixtures$;
