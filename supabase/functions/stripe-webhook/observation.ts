@@ -12,6 +12,8 @@ export const webhookRoutes = {
     "charge.dispute.created": "dispute",
     "charge.dispute.updated": "dispute",
     "charge.dispute.closed": "dispute",
+    "charge.dispute.funds_withdrawn": "dispute",
+    "charge.dispute.funds_reinstated": "dispute",
     "transfer.created": "transfer",
     "transfer.updated": "transfer",
     "transfer.reversed": "transfer",
@@ -24,6 +26,7 @@ export const webhookRoutes = {
   connect: {
     "account.updated": "account",
     "account.deleted": "account",
+    "account.application.deauthorized": "account",
     "payout.created": "payout",
     "payout.updated": "payout",
     "payout.paid": "payout",
@@ -75,6 +78,20 @@ export function targetForV2AccountNotification(
 export function targetFor(event: Stripe.Event, source: Source) {
   const routes: Readonly<Record<string, Kind>> = webhookRoutes[source];
   const kind = Object.hasOwn(routes, event.type) ? routes[event.type] : null;
+  if (
+    source === "connect" &&
+    (!event.account || !/^acct_[A-Za-z0-9]+$/.test(event.account))
+  ) return null;
+  if (source === "platform" && event.account) return null;
+  if (kind === "account" && event.type === "account.application.deauthorized") {
+    if (!event.account || !/^acct_[A-Za-z0-9]+$/.test(event.account)) return null;
+    return {
+      kind,
+      id: event.account,
+      account: event.account,
+      key: `${kind}:${event.account}:${event.account}`,
+    };
+  }
   const id = ref(event.data?.object);
   const prefix = kind && ({
     payment: "pi",
@@ -88,11 +105,6 @@ export function targetFor(event: Stripe.Event, source: Source) {
   if (
     !kind || !id || !prefix || !new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(id)
   ) return null;
-  if (
-    source === "connect" &&
-    (!event.account || !/^acct_[A-Za-z0-9]+$/.test(event.account))
-  ) return null;
-  if (source === "platform" && event.account) return null;
   if (kind === "account" && id !== event.account) return null;
   return {
     kind,
@@ -294,7 +306,11 @@ export async function observe(
         lost: "lost",
         prevented: "closed",
       };
-      const state = disputeStates[item.status];
+      const state = eventType === "charge.dispute.funds_withdrawn"
+        ? "funds_withdrawn"
+        : eventType === "charge.dispute.funds_reinstated"
+        ? "funds_reinstated"
+        : disputeStates[item.status];
       if (!state) throw new Error("unknown_dispute_status");
       const tip = payment.metadata.mort_tip_attempt_ref;
       if (tip) {
@@ -406,6 +422,21 @@ export async function observe(
             : null,
           country: account.identity?.country?.toUpperCase() ?? null,
           currency: account.defaults?.currency?.toUpperCase() ?? null,
+        };
+      }
+      if (eventType === "account.application.deauthorized") {
+        return {
+          ...base,
+          state: "disconnected",
+          submitted: false,
+          charges: false,
+          payouts: false,
+          transfers: "inactive",
+          requirements: "restricted",
+          guardian: "provider_managed_restricted",
+          disabled: "application_deauthorized",
+          country: null,
+          currency: null,
         };
       }
       const item = await stripe.accounts.retrieve(id);

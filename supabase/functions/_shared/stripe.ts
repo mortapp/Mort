@@ -28,6 +28,28 @@ export type StripeContext = {
 
 const maximumBodyBytes = 32 * 1024;
 
+// Pin one API version for every server Stripe client and for mobile ephemeral keys.
+export const STRIPE_API_VERSION = "2026-11-18.endive" as const;
+
+export function stripeSecretKeyMatchesEnvironment(
+  secretKey: string,
+  environment: StripeEnvironment,
+) {
+  if (environment === "test") {
+    return secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_");
+  }
+  return secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_");
+}
+
+export function createStripeClient(secretKey: string) {
+  return new Stripe(secretKey, {
+    apiVersion: STRIPE_API_VERSION,
+    maxNetworkRetries: 2,
+    timeout: 20_000,
+    telemetry: false,
+  });
+}
+
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-mort-operations-secret",
@@ -106,7 +128,7 @@ export async function runtime(
   if (!secretKey || !publishableKey || (needsWebhookSecret && !webhookSecret)) {
     throw new PublicError("stripe_server_not_configured", 503);
   }
-  if (!secretKey.startsWith(environment === "test" ? "sk_test_" : "sk_live_")) throw new PublicError("stripe_key_mode_mismatch", 503);
+  if (!stripeSecretKeyMatchesEnvironment(secretKey, environment)) throw new PublicError("stripe_key_mode_mismatch", 503);
   if (!publishableKey.startsWith(environment === "test" ? "pk_test_" : "pk_live_")) throw new PublicError("stripe_key_mode_mismatch", 503);
   if (needsWebhookSecret && !webhookSecret?.startsWith("whsec_")) throw new PublicError("stripe_webhook_not_configured", 503);
 
@@ -132,7 +154,7 @@ export async function runtime(
     secretKey,
     publishableKey,
     webhookSecret,
-    stripe: new Stripe(secretKey, { maxNetworkRetries: 2, timeout: 20_000, telemetry: false }),
+    stripe: createStripeClient(secretKey),
   };
 }
 
@@ -145,7 +167,7 @@ export function webhookRuntime(): StripeRuntime {
   const webhookSecret = Deno.env.get(environment === "test" ? "STRIPE_TEST_WEBHOOK_SECRET" : "STRIPE_LIVE_WEBHOOK_SECRET");
   const connectWebhookSecret = Deno.env.get(environment === "test" ? "STRIPE_TEST_CONNECT_WEBHOOK_SECRET" : "STRIPE_LIVE_CONNECT_WEBHOOK_SECRET");
   if (!secretKey || !publishableKey || !webhookSecret) throw new PublicError("stripe_webhook_not_configured", 503);
-  if (!secretKey.startsWith(environment === "test" ? "sk_test_" : "sk_live_") ||
+  if (!stripeSecretKeyMatchesEnvironment(secretKey, environment) ||
       !publishableKey.startsWith(environment === "test" ? "pk_test_" : "pk_live_") ||
       !webhookSecret.startsWith("whsec_")) throw new PublicError("stripe_key_mode_mismatch", 503);
   if (connectWebhookSecret &&
@@ -159,7 +181,7 @@ export function webhookRuntime(): StripeRuntime {
     publishableKey,
     webhookSecret,
     connectWebhookSecret,
-    stripe: new Stripe(secretKey, { maxNetworkRetries: 2, timeout: 20_000, telemetry: false }),
+    stripe: createStripeClient(secretKey),
   };
 }
 
