@@ -9,11 +9,6 @@ import '../../data/repositories/providers.dart';
 enum AdminModerationRecordType { report, identityVerification }
 
 extension on AdminModerationRecordType {
-  String get wireName => switch (this) {
-    AdminModerationRecordType.report => 'report',
-    AdminModerationRecordType.identityVerification => 'identity_verification',
-  };
-
   String get title => switch (this) {
     AdminModerationRecordType.report => 'Report detail',
     AdminModerationRecordType.identityVerification =>
@@ -59,10 +54,7 @@ class _AdminModerationDetailScreenState
         ? Future.error(const FormatException('Invalid moderation record ID.'))
         : widget.recordType == AdminModerationRecordType.identityVerification
         ? repository.verificationCase(widget.recordId)
-        : repository.moderationRecord(
-            recordType: widget.recordType.wireName,
-            recordId: widget.recordId,
-          );
+        : repository.reportRecord(widget.recordId);
     _verificationEvidenceUrl =
         widget.recordType == AdminModerationRecordType.identityVerification &&
             _uuid.hasMatch(widget.recordId)

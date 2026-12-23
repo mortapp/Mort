@@ -180,8 +180,8 @@ class SafetyRepository extends RepositoryBase {
 
   Future<List<Map<String, dynamic>>> listMyReports() async {
     final rows = await client
-        .from('reports')
-        .select('id,reason,status,created_at')
+        .from('safety_reports')
+        .select('id,category,status,created_at')
         .eq('reporter_id', requireUserId())
         .order('created_at', ascending: false)
         .limit(50);
