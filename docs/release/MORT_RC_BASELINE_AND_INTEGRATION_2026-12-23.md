@@ -95,9 +95,9 @@ Commits on this candidate after `2e536db2`:
 
 - `20910d4e` merge PR #150
 - `a8f33f95` merge PR #151
-- `1b7efd6e` candidate repairs, pending production SQL, and this report
+- candidate repair commit: pending-production SQL, client compatibility, local CI support flag, and this report
 
-Changed files in `1b7efd6e`:
+Changed files in the repair commit:
 
 - `docs/release/MORT_RC_BASELINE_AND_INTEGRATION_2026-12-23.md`
 - `flutter_mort/lib/data/repositories/safety_repository.dart`
