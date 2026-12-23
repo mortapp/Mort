@@ -14,7 +14,7 @@ Status labels used below: `VERIFIED COMPLETE`, `IMPLEMENTED BUT UNVERIFIED`, `IN
 
 | Lane | Status | Notes |
 |---|---|---|
-| Engineering completion | IMPLEMENTED BUT UNVERIFIED | Source integration, local tests, pending SQL, and GitHub `stripe-local-regression` on `35e79b53` exist. Hosted catalog, device runtime, and a completed `ios-unsigned-build` on this head are still outstanding. |
+| Engineering completion | IMPLEMENTED BUT UNVERIFIED | Source integration, local tests, pending SQL, and GitHub CI on `f9eb15ac` are in place: 14 checks passed, 3 hosted Stripe jobs skipped. Hosted catalog and device runtime remain outstanding. Skipped is not a pass. |
 | Launch authorization readiness | BLOCKED BY EXTERNAL APPROVAL | Legal, Stripe live mode, staffing, signing, backup key, and production apply approvals remain unsigned. |
 
 MORT is not production-ready. A successful local test run is not launch approval.
@@ -74,7 +74,7 @@ Top 5 P0 engineering blockers at baseline:
 | Task ID | Role | Repo | Priority | Description | Dependencies | Implementation status | Verification status | Evidence | Remaining work |
 |---|---|---|---|---|---|---|---|---|---|
 | T01 | CTO/TPM | Mort | P0 | Inspect PRs #148-#154 and choose a coherent integration line | none | VERIFIED COMPLETE | VERIFIED COMPLETE | PR heads and merge-bases recorded above | Keep later PRs from diverging |
-| T02 | Integration | Mort | P0 | Merge #153 and #154 onto the ops line without discarding working code | T01 | VERIFIED COMPLETE | IMPLEMENTED BUT UNVERIFIED | Merge commits `52be0856`, `a969c672` | GitHub CI on this head |
+| T02 | Integration | Mort | P0 | Merge #153 and #154 onto the ops line without discarding working code | T01 | VERIFIED COMPLETE | VERIFIED COMPLETE | Merge commits `52be0856`, `a969c672`; GitHub CI on `f9eb15ac` passed 14 checks | Live catalog confirmation remains separate |
 | T03 | Database | Mort | P0 | Keep `private.is_eligible_guardian_of(uuid,uuid)` defined on both chains | T02 | IMPLEMENTED BUT UNVERIFIED | IMPLEMENTED BUT UNVERIFIED | Generic `20261203160000`; production helper already in applied/pending SQL | Live catalog confirmation |
 | T04 | Security | Mort | P0 | Bind admin checks to `private.user_roles` / `private.has_staff_role` | T02 | IMPLEMENTED BUT UNVERIFIED | VERIFIED COMPLETE | Local adversarial SQL: role tamper denied; staff admin retained access | Apply pending `20261223181000` only after owner approval |
 | T05 | Security | Mort | P0 | Enable RLS / revoke client writes on `team_hustles` | T02 | IMPLEMENTED BUT UNVERIFIED | IMPLEMENTED BUT UNVERIFIED | Generic `20261223180000`; production pending `20261223181000` | Isolated replica replay of pending production SQL |
@@ -98,7 +98,7 @@ Top 5 P0 engineering blockers at baseline:
 
 Repair commit: `8687db838994a947985885dcb80c13002367d847`  
 Parent integration head: `a969c672ac9fb100e5c7930a307f7616c9417ed1`  
-CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format) and `stripe-local-regression` (`support-evidence-url` never received `SUPPORT_SCHEMA_READY` because local functions load `supabase/functions/.env`). Head `e068669e` passed Flutter and support-evidence, then failed `qa-mutual-reporting` because `submit_safety_report_v2` no longer opened independent incident cases. Head `7d36bac3` opened those cases, then failed `qa-messaging-safety-state-machine` because a `mort_job_status` cast was reintroduced. Head `a50a9631` removed that cast; messaging assertions passed, then QA cleanup failed because `safety_incidents.initial_safety_report_id` now restricts `safety_reports` deletion. Head `21acf6c5` repaired that cleanup order, then `qa-edge-rate-limits` failed because guardian-owned Connect validated `teen_id` before the Stripe runtime gate. Head `14fc292a` restored that fail-closed order, then `qa-stripe-payment-amount-forgery` failed because the QA suite still inspected the retired `stripe_server_prepare_job_payment` path. Head `da32a04a` aligned those suite checks, then `qa-stripe-funding-quote` failed because the fixture still seeded a teen-owned connected account. Head `a2385150` seeded the guardian-owned mapping, then `qa-stripe-observability` failed because ledger reconciliation no longer audited stale lease reclaim. Head `1d24a25d` restored those audit events and the 74-script local regression passed, then the job failed because `stripe-local-regression` never installed Deno. Head `35e79b53` installed Deno: `stripe-local-regression` passed, including 74 Auth/SQL scripts and 115 Deno tests. `ios-unsigned-build` was cancelled after 15 minutes with no `macos-26` runner assigned; the same job passed on `da32a04a`.
+CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format) and `stripe-local-regression` (`support-evidence-url` never received `SUPPORT_SCHEMA_READY` because local functions load `supabase/functions/.env`). Head `e068669e` passed Flutter and support-evidence, then failed `qa-mutual-reporting` because `submit_safety_report_v2` no longer opened independent incident cases. Head `7d36bac3` opened those cases, then failed `qa-messaging-safety-state-machine` because a `mort_job_status` cast was reintroduced. Head `a50a9631` removed that cast; messaging assertions passed, then QA cleanup failed because `safety_incidents.initial_safety_report_id` now restricts `safety_reports` deletion. Head `21acf6c5` repaired that cleanup order, then `qa-edge-rate-limits` failed because guardian-owned Connect validated `teen_id` before the Stripe runtime gate. Head `14fc292a` restored that fail-closed order, then `qa-stripe-payment-amount-forgery` failed because the QA suite still inspected the retired `stripe_server_prepare_job_payment` path. Head `da32a04a` aligned those suite checks, then `qa-stripe-funding-quote` failed because the fixture still seeded a teen-owned connected account. Head `a2385150` seeded the guardian-owned mapping, then `qa-stripe-observability` failed because ledger reconciliation no longer audited stale lease reclaim. Head `1d24a25d` restored those audit events and the 74-script local regression passed, then the job failed because `stripe-local-regression` never installed Deno. Head `35e79b53` installed Deno: `stripe-local-regression` passed, including 74 Auth/SQL scripts and 115 Deno tests. `ios-unsigned-build` was cancelled after 15 minutes with no `macos-26` runner assigned; the same job passed on `da32a04a`. Head `f9eb15ac` completed GitHub CI with 14 successful checks, 0 failed, and 3 skipped hosted Stripe jobs.
 
 | Command | Result |
 |---|---|
@@ -113,6 +113,7 @@ CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format)
 | GitHub `stripe-local-regression` on `35e79b53` | PASS: 74 local Auth/SQL scripts; Deno 115 passed, 0 failed |
 | GitHub `flutter-authoritative` on `35e79b53` | PASS |
 | GitHub `ios-unsigned-build` on `35e79b53` | CANCELLED: no `macos-26` runner assigned. Cancelled is not a pass. |
+| GitHub CI on `f9eb15ac` | PASS: 14 successful, 0 failed, 3 skipped. Includes `stripe-local-regression`, `flutter-authoritative`, and `ios-unsigned-build`. Skipped hosted Stripe jobs are not passes. |
 | Hosted Stripe jobs | BLOCKED BY ENVIRONMENT: QA secrets absent. Skipped is not a pass. |
 | Production catalog / Auth dashboard | BLOCKED BY EXTERNAL APPROVAL: no production credentials used |
 
@@ -125,7 +126,7 @@ CI follow-up: first head `c4763436` failed `flutter-authoritative` (Dart format)
 5. Stripe written approval and hosted sandbox E2E before any payment launch.
 6. Device, signing, iOS, and store submission.
 7. Legal/counsel and child-safety operational contacts.
-8. Re-run `ios-unsigned-build` on the latest head; the last attempt was cancelled with no macOS runner.
+8. Hosted Stripe sandbox E2E remains skipped until QA secrets are present. Skipped is not a pass.
 
 ## Explicit non-actions
 
