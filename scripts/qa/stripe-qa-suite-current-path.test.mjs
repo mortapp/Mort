@@ -22,3 +22,13 @@ test("Stripe QA follows current webhook, funding, and guardian transfer contract
   assert.match(suites, /eligible_guardian_connected_account_required/);
   assert.match(suites, /observation\.ts/);
 });
+
+test("funding fixtures no longer seed a teen-owned connected account", () => {
+  const helper = readFileSync(
+    new URL("../stripe-policy-qa-helpers.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(helper, /stripe_guardian_recipient_mappings/);
+  assert.match(helper, /ids\.connectedAccount, ids\.guardian/);
+});
+
