@@ -56,6 +56,29 @@ class AdminRepository extends RepositoryBase {
     return value;
   }
 
+  /// Production stores participant reports in `safety_reports`. Prefer the
+  /// redacted moderation RPC when the deployed backend exposes it, then fall
+  /// back to the staff-readable table so the report detail screen still opens.
+  Future<Map<String, dynamic>> reportRecord(String reportId) async {
+    requireUserId();
+    try {
+      return await moderationRecord(recordType: 'report', recordId: reportId);
+    } catch (_) {
+      final row = await client
+          .from('safety_reports')
+          .select()
+          .eq('id', reportId)
+          .maybeSingle();
+      if (row == null) {
+        throw StateError('The report is unavailable to this reviewer.');
+      }
+      final record = Map<String, dynamic>.from(row);
+      record['target_user_id'] ??= record['reported_user_id'];
+      record['reason'] ??= record['category'];
+      return {'ok': true, 'record': record};
+    }
+  }
+
   Future<String> verificationEvidenceUrl(String caseId) async {
     requireUserId();
     final row = await client

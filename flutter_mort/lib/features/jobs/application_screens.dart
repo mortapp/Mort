@@ -11,6 +11,7 @@ import '../../data/models/profile.dart';
 import '../../data/repositories/providers.dart';
 import '../profile/profile_avatar_widgets.dart';
 import '../teen/teen_shell.dart';
+import 'application_messages.dart';
 
 enum ApplicationView { teen, adult, guardian }
 
@@ -424,7 +425,7 @@ class _ApplicationLifecycleCard extends ConsumerWidget {
           ],
           if (view != ApplicationView.guardian) ...[
             const SizedBox(height: MortSpacing.md),
-            MortActionRow(actions: _actions(context)),
+            MortActionRow(actions: _actions(context, ref)),
           ],
           const SizedBox(height: MortSpacing.sm),
           _LazyApplicationStatusTimeline(
@@ -436,7 +437,7 @@ class _ApplicationLifecycleCard extends ConsumerWidget {
     );
   }
 
-  List<MortAction> _actions(BuildContext context) {
+  List<MortAction> _actions(BuildContext context, WidgetRef ref) {
     final job = application.job;
     if (view == ApplicationView.guardian) {
       return const [];
@@ -478,6 +479,13 @@ class _ApplicationLifecycleCard extends ConsumerWidget {
             route: '/jobs/progress/${application.id}',
           ),
         );
+        actions.add(
+          MortAction(
+            label: 'Review proof',
+            icon: Icons.fact_check_outlined,
+            route: '/adult/proof-review/${application.id}',
+          ),
+        );
       }
       if (application.status == 'accepted') {
         actions.add(
@@ -492,7 +500,8 @@ class _ApplicationLifecycleCard extends ConsumerWidget {
           MortAction(
             label: 'Message',
             icon: Icons.chat_outlined,
-            onPressed: () => context.push('/messages'),
+            onPressed: () =>
+                openApplicationMessages(context, ref, application.id),
           ),
         );
       }
@@ -536,13 +545,21 @@ class _ApplicationLifecycleCard extends ConsumerWidget {
           route: '/jobs/progress/${application.id}',
         ),
       );
+      actions.add(
+        MortAction(
+          label: 'Upload proof',
+          icon: Icons.upload_outlined,
+          route: '/teen/proof/${application.id}',
+        ),
+      );
     }
     if (application.status == 'accepted') {
       actions.add(
         MortAction(
           label: 'Message',
           icon: Icons.chat_outlined,
-          onPressed: () => context.push('/messages'),
+          onPressed: () =>
+              openApplicationMessages(context, ref, application.id),
         ),
       );
     }
