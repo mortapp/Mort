@@ -32,8 +32,22 @@ void main() {
     const service = AdMobService();
     for (final placement in AdMobService.sensitivePlacements) {
       expect(service.bannerDecision(placement: placement).canShow, isFalse);
-      expect(service.rewardedDecision(placement: placement).canShow, isFalse);
+      expect(
+        service.rewardedDecision(placement: placement, teenOrUnknown: false).canShow,
+        isFalse,
+      );
     }
+  });
+
+  test('rewarded ads stay blocked for teens and unknown roles', () {
+    const service = AdMobService();
+    expect(service.rewardedDecision(placement: 'profile_spark').canShow, isFalse);
+    expect(
+      service
+          .rewardedDecision(placement: 'profile_spark', teenOrUnknown: true)
+          .reason,
+      contains('teen'),
+    );
   });
 
   test('RevenueCat is guarded off on unsupported test platform', () {

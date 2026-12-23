@@ -46,6 +46,10 @@ verify_jwt = true
 [functions.identity-verification-webhook]
 verify_jwt = false
 
+[functions.verification-provider-event]
+# Providers authenticate with a per-provider HMAC envelope, not a user JWT.
+verify_jwt = false
+
 [functions.identity-verification-session]
 verify_jwt = true
 
