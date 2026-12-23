@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-23  
 **Branch:** `cursor/stripe-connect-payment-completion-7b94`  
+**Latest commit:** `667985abc34009475a39d1c2622d332c5a4ac341`  
 **Base:** PR #149 `ops/production-readiness-2026-12-12`
 
 ## Architecture decisions preserved
@@ -25,6 +26,7 @@
 
 ### Generic chain
 - `supabase/migrations/20261223174000_stripe_reversals_disputes_reconciliation_age18.sql`
+- `supabase/migrations/20261223180000_restore_safety_report_incident_cases.sql`
 
 ### Edge Functions / shared
 - `supabase/functions/_shared/stripe.ts`
@@ -46,6 +48,12 @@
 - `supabase/functions/_tests/stripe_webhook_verification_test.ts`
 - `supabase/production-baseline-tests/dryrun/stripe_completion_adversarial_test.sql`
 - `scripts/qa/run-stripe-production-baseline-sql.mjs`
+- `scripts/stripe-local-ci.mjs`
+- `scripts/stripe-qa-suites.mjs`
+- `scripts/stripe-policy-qa-helpers.mjs`
+- `scripts/qa-stripe-observability.mjs`
+- `scripts/secret_extraction_scan.mjs`
+- `scripts/secret-scan-git-history.mjs`
 
 ### Deliverables
 - `STRIPE_AUDIT.md`
@@ -68,6 +76,8 @@
 | Restricted-key (`rk_`) validation and pinned API version | VERIFIED COMPLETE | Deno tests and `deno check` passed. |
 | Age-18 transfer freeze | VERIFIED COMPLETE | SQL freeze RPC plus Deno/SQL assertions. Adult-account transition UX is not a production launch. |
 | Guardian consent / revocation / reauthorization | VERIFIED COMPLETE | Original 42 adversarial cases re-passed locally. |
+| `stripe-security-freeze` | VERIFIED COMPLETE | Secret scans and freeze contract tests passed locally; CI freeze passed on `f778d44f`. |
+| `stripe-local-regression` | VERIFIED COMPLETE | Exact local scripts passed after restoring evidence preview, incident cases, and current Stripe QA contracts. Hosted provider E2E remains unexecuted. |
 | Hosted Stripe sandbox E2E | BLOCKED BY EXTERNAL APPROVAL | Requires `QA_*` secrets and a v2 thin event destination. |
 | Live payments / Connect | BLOCKED BY EXTERNAL APPROVAL | Flags remain false; no production enablement. |
 | Legal / Stripe underwriting | BLOCKED BY EXTERNAL APPROVAL | See compliance register. |
