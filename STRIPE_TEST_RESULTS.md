@@ -1,7 +1,7 @@
 # STRIPE_TEST_RESULTS.md
 
 **Date:** 2026-12-23  
-**Branch commit:** `667985abc34009475a39d1c2622d332c5a4ac341`  
+**Branch commit:** `5aab9ea630df401478ace31814ac07a19998ea3f`  
 **Environment:** local Cloud Agent VM. Test mode / local PostgreSQL only.  
 **Skipped tests counted as passing:** no
 
@@ -22,6 +22,8 @@ Fixes:
 `stripe-security-freeze` passed on `f778d44ffc1734e3bd77237de0afe064506cb360` and again on `aa106b9492a8060d4f9db64e108ea078fb70a5e8`. The local-regression repairs are in `667985abc34009475a39d1c2622d332c5a4ac341`.
 
 On `aa106b94`, `stripe-local-regression` completed every Local Auth QA suite, then failed because the job did not install Deno before `run-mort-stripe-regression.ps1` ran `deno test`. The workflow now installs Deno with the same `denoland/setup-deno@v2` step used by the other Stripe jobs.
+
+CI on `5aab9ea630df401478ace31814ac07a19998ea3f` completed with 14 successful checks, 0 failures, and 3 skipped hosted jobs (`stripe-hosted-regression`, `stripe-connect-preflight`, `stripe-provider-e2e`). Skipped hosted jobs are not counted as passing. `stripe-security-freeze` and `stripe-local-regression` both succeeded.
 
 ## Commands and real results
 
