@@ -19,7 +19,9 @@ Fixes:
 - After the evidence suite passed, later pre-existing generic-chain regressions were repaired without skipping assertions: safety-report incident cases, Connect fail-closed ordering, guardian-owned quote fixtures, and current Stripe QA source contracts.
 - Reconciliation claim/complete RPCs again write the lease audit events required by `qa-stripe-observability.mjs`.
 
-`stripe-security-freeze` passed on `f778d44ffc1734e3bd77237de0afe064506cb360`. The local-regression repairs are in `667985abc34009475a39d1c2622d332c5a4ac341`.
+`stripe-security-freeze` passed on `f778d44ffc1734e3bd77237de0afe064506cb360` and again on `aa106b9492a8060d4f9db64e108ea078fb70a5e8`. The local-regression repairs are in `667985abc34009475a39d1c2622d332c5a4ac341`.
+
+On `aa106b94`, `stripe-local-regression` completed every Local Auth QA suite, then failed because the job did not install Deno before `run-mort-stripe-regression.ps1` ran `deno test`. The workflow now installs Deno with the same `denoland/setup-deno@v2` step used by the other Stripe jobs.
 
 ## Commands and real results
 

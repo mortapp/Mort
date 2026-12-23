@@ -77,7 +77,7 @@
 | Age-18 transfer freeze | VERIFIED COMPLETE | SQL freeze RPC plus Deno/SQL assertions. Adult-account transition UX is not a production launch. |
 | Guardian consent / revocation / reauthorization | VERIFIED COMPLETE | Original 42 adversarial cases re-passed locally. |
 | `stripe-security-freeze` | VERIFIED COMPLETE | Secret scans and freeze contract tests passed locally; CI freeze passed on `f778d44f`. |
-| `stripe-local-regression` | VERIFIED COMPLETE | Exact local scripts passed after restoring evidence preview, incident cases, and current Stripe QA contracts. Hosted provider E2E remains unexecuted. |
+| `stripe-local-regression` | IMPLEMENTED BUT UNVERIFIED | Exact local scripts passed. CI on `aa106b94` completed the Local Auth suites, then failed because the job lacked Deno. The workflow now installs Deno; CI re-verification is pending. Hosted provider E2E remains unexecuted. |
 | Hosted Stripe sandbox E2E | BLOCKED BY EXTERNAL APPROVAL | Requires `QA_*` secrets and a v2 thin event destination. |
 | Live payments / Connect | BLOCKED BY EXTERNAL APPROVAL | Flags remain false; no production enablement. |
 | Legal / Stripe underwriting | BLOCKED BY EXTERNAL APPROVAL | See compliance register. |
