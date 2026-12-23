@@ -262,6 +262,26 @@ Deno.test("enforces platform and Connect event routing", async () => {
   });
 });
 
+Deno.test("accepts dispute fund-movement and Connect deauthorization routes", async () => {
+  const withdrawn = await signedEvent(undefined, "charge.dispute.funds_withdrawn");
+  const verifiedWithdrawn = await verifyWebhookEvent(
+    stripe,
+    withdrawn.body,
+    withdrawn.signature,
+    { platform: platformSecret, connect: connectSecret },
+  );
+  assertWebhookEventRoute(snapshot(verifiedWithdrawn), verifiedWithdrawn.source);
+
+  const deauth = await signedEvent("acct_connected", "account.application.deauthorized");
+  const verifiedDeauth = await verifyWebhookEvent(
+    stripe,
+    deauth.body,
+    deauth.signature,
+    { platform: platformSecret, connect: connectSecret },
+  );
+  assertWebhookEventRoute(snapshot(verifiedDeauth), verifiedDeauth.source);
+});
+
 Deno.test("rejects a correctly signed but replayed (stale) platform payload", async () => {
   const signed = await signedEvent();
   const stale = await signature(signed.body, platformSecret, 60 * 60);

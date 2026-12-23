@@ -130,8 +130,11 @@ async function main() {
     throw new Error("Usage: stripe-local-ci.mjs [--occupy-default-db-port]");
   }
   // Do not pass any ambient hosted/provider secrets through to local Supabase or its tests.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(SUPABASE_|EXPO_PUBLIC_SUPABASE_|PLAY_REVIEW_|STRIPE_|MORT_STRIPE_|MORT_QA_|MORT_SUPABASE_|PG)/i.test(key)));
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      !/^(SUPABASE_|EXPO_PUBLIC_SUPABASE_|PLAY_REVIEW_|STRIPE_|MORT_STRIPE_|MORT_QA_|MORT_SUPABASE_|PG)/i.test(key))),
+    SUPPORT_SCHEMA_READY: "true",
+  };
   const blocker = args.length ? await listen(54322).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
     console.log("[stripe-local-ci] Default DB port 54322 is already occupied; leaving its owner alone.");
@@ -171,6 +174,11 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
+        // The generic local chain includes the support schema. Keep the
+        // production SUPPORT_SCHEMA_READY gate fail-closed, and enable it only
+        // for this isolated loopback QA stack so evidence-preview assertions run.
+        writeFileSync(join(dest, ".env"), "SUPPORT_SCHEMA_READY=true\n");
+        writeFileSync(join(dest, "functions", ".env"), "SUPPORT_SCHEMA_READY=true\n");
         attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start", "--debug");

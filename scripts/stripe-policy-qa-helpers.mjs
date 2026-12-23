@@ -93,6 +93,9 @@ export async function createFundingFixture(database, basePayCents = 2500) {
     contractVersion: randomUUID(),
     obligation: randomUUID(),
     connectedAccount: randomUUID(),
+    guardian: randomUUID(),
+    guardianLink: randomUUID(),
+    authorization: randomUUID(),
   };
 
   await database.query("set local session_replication_role = replica");
@@ -100,6 +103,7 @@ export async function createFundingFixture(database, basePayCents = 2500) {
     [ids.adult, `bp02-adult-${ids.adult}@mort.test`],
     [ids.otherAdult, `bp02-other-${ids.otherAdult}@mort.test`],
     [ids.teen, `bp02-teen-${ids.teen}@mort.test`],
+    [ids.guardian, `bp02-guardian-${ids.guardian}@mort.test`],
   ]) {
     await database.query(
       `insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, '{}'::jsonb)`,
@@ -109,13 +113,25 @@ export async function createFundingFixture(database, basePayCents = 2500) {
 
   await database.query(
     `insert into public.profiles (
-       id, role, display_name, username, dob, city, state,
-       onboarding_completed, account_status, is_test_account
+       id, role, display_name, username, dob, date_of_birth, city, state,
+       onboarding_completed, account_status, is_test_account, verification_status
      ) values
-       ($1, 'adult', 'BP02 Adult', 'bp02_adult', '1990-01-01', 'Indianapolis', 'IN', true, 'active', true),
-       ($2, 'adult', 'BP02 Other', 'bp02_other', '1991-01-01', 'Indianapolis', 'IN', true, 'active', true),
-       ($3, 'teen', 'BP02 Teen', 'bp02_teen', '2011-01-01', 'Indianapolis', 'IN', true, 'active', true)`,
-    [ids.adult, ids.otherAdult, ids.teen],
+       ($1, 'adult', 'BP02 Adult', 'bp02_adult', '1990-01-01', '1990-01-01', 'Indianapolis', 'IN', true, 'active', true, 'approved'),
+       ($2, 'adult', 'BP02 Other', 'bp02_other', '1991-01-01', '1991-01-01', 'Indianapolis', 'IN', true, 'active', true, 'approved'),
+       ($3, 'teen', 'BP02 Teen', 'bp02_teen', '2011-01-01', '2011-01-01', 'Indianapolis', 'IN', true, 'active', true, 'approved'),
+       ($4, 'guardian', 'BP02 Guardian', 'bp02_guardian', '1984-01-01', '1984-01-01', 'Indianapolis', 'IN', true, 'active', true, 'approved')`,
+    [ids.adult, ids.otherAdult, ids.teen, ids.guardian],
+  );
+  await database.query(
+    `insert into public.verification_cases (user_id, verification_type, status)
+     values ($1, 'identity', 'verified'), ($1, 'age', 'verified')`,
+    [ids.guardian],
+  );
+  await database.query(
+    `insert into public.guardian_connections (
+       id, teen_id, guardian_id, status, teen_consent_at, guardian_consent_at
+     ) values ($1, $2, $3, 'active', statement_timestamp(), statement_timestamp())`,
+    [ids.guardianLink, ids.teen, ids.guardian],
   );
 
   await database.query(
@@ -176,7 +192,24 @@ export async function createFundingFixture(database, basePayCents = 2500) {
        country, default_currency, last_synchronized_at
      ) values ($1, $2, 'test', $3, 'complete', true, true, true,
        'active', 'satisfied', 'provider_managed_satisfied', 'US', 'USD', statement_timestamp())`,
-    [ids.connectedAccount, ids.teen, `acct_BP02${ids.teen.replaceAll("-", "")}`],
+    [ids.connectedAccount, ids.guardian, `acct_BP02${ids.guardian.replaceAll("-", "")}`],
+  );
+  await database.query(
+    `insert into private.stripe_guardian_payment_authorizations (
+       id, teen_user_id, guardian_user_id, guardian_link_id, environment,
+       consent_version, teen_consent_text_sha256, guardian_consent_text_sha256,
+       status, guardian_accepted_at, guardian_accepted_by
+     ) values (
+       $1, $2, $3, $4, 'test', 'guardian-payment-consent-v1',
+       repeat('a', 64), repeat('b', 64), 'active', statement_timestamp(), $3
+     )`,
+    [ids.authorization, ids.teen, ids.guardian, ids.guardianLink],
+  );
+  await database.query(
+    `insert into private.stripe_guardian_recipient_mappings (
+       teen_user_id, guardian_user_id, connected_account_id, authorization_id, environment, status
+     ) values ($1, $2, $3, $4, 'test', 'active')`,
+    [ids.teen, ids.guardian, ids.connectedAccount, ids.authorization],
   );
   await database.query("set local session_replication_role = origin");
   return ids;

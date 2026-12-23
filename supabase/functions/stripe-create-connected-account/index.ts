@@ -20,13 +20,16 @@ Deno.serve(async (request: Request) => {
   try {
     const context = await authenticate(request);
     await requireRateLimit(context, "stripe_connected_account_create");
+
+    // Fail closed at the disabled/approval boundary before body validation so
+    // an empty probe cannot skip the runtime gate with invalid_teen_id.
+    const stripeRuntime = await runtime(context, false, true);
     const payload = await readJson<{ teen_id?: unknown }>(request);
     const teenId = assertUuid(payload.teen_id, "teen_id");
 
     // Connect onboarding is deliberately sandbox-only until the provider and
     // release approvals are complete. The authenticated caller must be the
     // legal guardian; the teen is only the MORT recipient mapping.
-    const stripeRuntime = await runtime(context, false, true);
     if (
       stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
     ) {

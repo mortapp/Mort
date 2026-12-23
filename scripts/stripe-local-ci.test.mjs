@@ -41,6 +41,14 @@ test("allocates distinct host ports without touching an occupied port", async ()
   }
 });
 
+test("isolated local CI source enables support schema only for the QA stack", () => {
+  const source = readFileSync(new URL("./stripe-local-ci.mjs", import.meta.url), "utf8");
+  assert.match(source, /SUPPORT_SCHEMA_READY:\s*"true"/);
+  assert.match(source, /writeFileSync\(join\(dest, "\.env"\), "SUPPORT_SCHEMA_READY=true\\n"\)/);
+  assert.match(source, /writeFileSync\(join\(dest, "functions", "\.env"\), "SUPPORT_SCHEMA_READY=true\\n"\)/);
+  assert.doesNotMatch(source, /isSupportSchemaReady\s*=/);
+});
+
 test("status accepts only exact local endpoints and both local keys", () => {
   const status = `API_URL="${api}"\nDB_URL="${db}"\nANON_KEY="local-anon"\nSERVICE_ROLE_KEY="local-service"\n`;
   assert.equal(localEnvironment(status, ports).MORT_QA_LOCAL_SUPABASE, "true");
