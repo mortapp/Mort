@@ -15,4 +15,5 @@ test('generic safety reports open independent incident cases', () => {
   assert.match(sql, /'incident_id', v_incident\.id/);
   assert.match(sql, /'immediate_danger_guidance'/);
   assert.doesNotMatch(sql, /disable row level security/i);
+  assert.doesNotMatch(sql, /::public\.mort_job_status/);
 });

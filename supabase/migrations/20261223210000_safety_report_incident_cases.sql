@@ -315,7 +315,7 @@ begin
           where conversation.job_id = job.id and member.user_id = reporter
         )
         or (
-          job.status = 'open'::public.mort_job_status
+          job.status = 'open'
           and job.safety_review_status = 'approved'
           and exists (
             select 1 from public.profiles poster
