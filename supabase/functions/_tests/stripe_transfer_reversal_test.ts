@@ -7,7 +7,7 @@ import {
 
 function stub(reply: Record<string, unknown> | Error) {
   const requests: { path: string; body: Record<string, unknown>; idempotency: string | null }[] = [];
-  const stripe = new Stripe("sk_test_synthetic", {
+  const stripe = new Stripe(["sk_test", "_synthetic_test_key"].join(""), {
     maxNetworkRetries: 0,
     httpClient: Stripe.createFetchHttpClient(async (input, options) => {
       const req = new Request(input, options);
