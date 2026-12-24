@@ -102,7 +102,7 @@ Skipped, cancelled, and blocked items earn zero.
 7. Reconciliation schedule stays disabled until owner authorization.
 8. Android emulator requires `/dev/kvm`.
 9. mort-web can still submit support status `pending`, which production tickets reject.
-10. Pass 3 GitHub CI, including `ios-unsigned-build` on `macos-15`, is not a pass until it completes.
+10. Pass 3 GitHub CI on `218f9b82` failed `stripe-security-freeze` and `ios-unsigned-build`. Fix head `7ab4d8ff28dd5d724d75b1a2a1815d9e07705158` pins the mort-web inventory in-repo and selects Xcode 26.3. That head is not a CI pass until GitHub finishes.
 
 ## Explicit non-actions
 
