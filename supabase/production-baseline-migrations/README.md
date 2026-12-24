@@ -10,6 +10,17 @@ Run `scripts/run-issue-70-production-baseline.ps1` to construct a disposable loc
 
 Do not move these files into the generic migration chain or apply them to a hosted database without independent review and explicit deployment approval.
 
+## Release-candidate pending files — 2026-12-23
+
+These files are source-only until an owner reviews and applies them through the established production path:
+
+- `20261223160000_teen_ads_profile_and_ping_guards.sql` — teen ad/Spark denial, DOB and guardian-setup write protection, Safety Ping bind
+- `20261223181000_backend_authorization_stabilization.sql` — staff-role `is_admin()`, guardian helper repair if missing, team-hustle RLS
+- `20261223182000_production_client_contract_compat.sql` — `unblock_user` wrapper and production-shaped `update_my_profile`
+- `20261223201000_staff_ops_and_guardian_pause_compat.sql` — production `safety_reports` staff actions and `set_teen_pause` wrapper
+
+The generic local chain keeps `20261204003000_close_verification_intake_until_second_approval.sql` because the ops candidate already replays that file. Do not relocate it off this candidate.
+
 
 ## Production message safety and Realtime — 2026-11-14
 

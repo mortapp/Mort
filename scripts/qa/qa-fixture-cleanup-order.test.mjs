@@ -31,3 +31,12 @@ test("QA teardown removes only reports attached to fixture users before Auth cle
   assert.match(cleanup, /delete from public\.safety_reports\s+where reporter_id = any\(\$1::uuid\[\]\)\s+or reported_user_id = any\(\$1::uuid\[\]\)/i);
   assert.match(helper, /await cleanupQaRestrictedData\(created\.map\(\(user\) => user\.id\)\)[\s\S]*?serviceClient\.auth\.admin\.deleteUser\(user\.id, false\)/i);
 });
+
+test("QA teardown deletes incident cases before the safety reports they restrict", () => {
+  const incidents = cleanup.indexOf(
+    "delete from public.safety_incidents where id in (select id from qa_restricted_incidents)",
+  );
+  const reports = cleanup.indexOf("delete from public.safety_reports");
+  assert.ok(incidents >= 0 && reports > incidents);
+  assert.match(cleanup, /incident\.initial_safety_report_id/);
+});

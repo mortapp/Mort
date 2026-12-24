@@ -30,7 +30,6 @@ import '../data/repositories/providers.dart';
 import '../data/repositories/messaging_repository.dart';
 import '../data/repositories/uploads_repository.dart';
 import '../data/services/supabase_service.dart';
-import 'ads/widgets/mort_banner_ad.dart';
 import 'mission/partner_staff_screens.dart';
 import 'onboarding/mort_rules_copy.dart';
 import 'profile/profile_avatar_widgets.dart';
@@ -2347,11 +2346,6 @@ class RoleHomeScreen extends ConsumerWidget {
             ],
           ],
         ],
-        const SizedBox(height: MortSpacing.md),
-        if (role == UserRole.teen || role == UserRole.adult)
-          MortBannerAd(
-            placement: role == UserRole.teen ? 'job_feed' : 'adult_dashboard',
-          ),
       ],
     );
   }
@@ -2368,7 +2362,15 @@ class _TeenActiveJobSection extends ConsumerWidget {
     final applicationsAsync = ref.watch(myApplicationsProvider);
     return applicationsAsync.when(
       loading: () => const MortSkeletonCard(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => MortErrorState(
+        title: 'Active jobs unavailable',
+        message: userFacingError(error),
+        action: MortButton(
+          label: 'Retry',
+          icon: Icons.refresh,
+          onPressed: () => ref.invalidate(myApplicationsProvider),
+        ),
+      ),
       data: (applications) {
         MortApplication? featured;
         for (final status in [..._activeStatuses, ..._pendingStatuses]) {
@@ -2701,7 +2703,8 @@ _RoleDashboardDefinition _roleDashboardDefinition(
           ),
           _DashboardActionDefinition(
             label: 'Business profile',
-            description: 'Update public-safe poster and business information.',
+            description:
+                'Review the saved poster profile. Production profile edits stay unavailable until a profile-update action is deployed.',
             icon: Icons.storefront_outlined,
             route: '/adult/profile',
           ),
@@ -6050,6 +6053,9 @@ class _AdminRowCardState extends ConsumerState<_AdminRowCard> {
           (entry) => [
             'title',
             'reason',
+            'category',
+            'verification_type',
+            'description',
             'business_name',
             'subject',
             'event_type',
@@ -6402,7 +6408,8 @@ final _settingsGroups = <_SettingsGroup>[
     actions: [
       _SettingsAction(
         label: 'Profile',
-        description: 'Edit public-safe profile details and approximate area.',
+        description:
+            'Review saved profile details. Production profile edits stay unavailable until a profile-update action is deployed.',
         icon: Icons.person_outline_rounded,
         route: '/settings/profile',
       ),

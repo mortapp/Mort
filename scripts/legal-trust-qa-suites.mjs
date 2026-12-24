@@ -683,7 +683,7 @@ const suites = {
           adultPreview.data?.ok === true &&
           (localSignedUrl || hostedSignedUrl) &&
           new Date(adultPreview.data.expiresAt) > new Date(),
-        `Authorized participant preview failed: ${adultPreview.error?.message ?? adultPreview.data?.code ?? "invalid_signed_url"}`,
+        `Authorized participant preview failed: ${adultPreview.error?.message ?? adultPreview.data?.code ?? "invalid_signed_url"} status=${adultPreview.error?.context?.status ?? adultPreview.data?.ok ?? "unknown"}`,
       );
       let adultPreviewDownloadUrl = adultPreviewSignedUrl;
       if (localSignedUrl) {

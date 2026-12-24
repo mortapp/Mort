@@ -53,6 +53,10 @@ class AdMobService {
     'payment_preference',
     'admin',
     'paywall',
+    'dashboard',
+    'teen_dashboard',
+    'adult_dashboard',
+    'home',
   };
 
   AdMobDecision bannerDecision({
@@ -111,7 +115,15 @@ class AdMobService {
   AdMobDecision rewardedDecision({
     required String placement,
     bool userAdFree = false,
+    bool teenOrUnknown = true,
   }) {
+    if (teenOrUnknown) {
+      return const AdMobDecision(
+        canShow: false,
+        reason:
+            'Rewarded ads are disabled for teen users until legal review approves placements.',
+      );
+    }
     if (sensitivePlacements.contains(placement)) {
       return const AdMobDecision(
         canShow: false,

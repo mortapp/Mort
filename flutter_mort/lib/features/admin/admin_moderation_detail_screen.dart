@@ -9,11 +9,6 @@ import '../../data/repositories/providers.dart';
 enum AdminModerationRecordType { report, identityVerification }
 
 extension on AdminModerationRecordType {
-  String get wireName => switch (this) {
-    AdminModerationRecordType.report => 'report',
-    AdminModerationRecordType.identityVerification => 'identity_verification',
-  };
-
   String get title => switch (this) {
     AdminModerationRecordType.report => 'Report detail',
     AdminModerationRecordType.identityVerification =>
@@ -59,10 +54,7 @@ class _AdminModerationDetailScreenState
         ? Future.error(const FormatException('Invalid moderation record ID.'))
         : widget.recordType == AdminModerationRecordType.identityVerification
         ? repository.verificationCase(widget.recordId)
-        : repository.moderationRecord(
-            recordType: widget.recordType.wireName,
-            recordId: widget.recordId,
-          );
+        : repository.reportRecord(widget.recordId);
     _verificationEvidenceUrl =
         widget.recordType == AdminModerationRecordType.identityVerification &&
             _uuid.hasMatch(widget.recordId)
@@ -294,12 +286,68 @@ class _AdminModerationDetailScreenState
 
   Widget _reportActions(Map<String, dynamic> record) {
     final targetUserId = record['target_user_id']?.toString();
+    final status = record['status']?.toString() ?? '';
+    final closed = status == 'resolved' || status == 'dismissed';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const MortSafetyBanner(
-          message:
-              'This report is read-only in the current production backend; staff report-status actions are not available in this screen.',
+        MortActionRow(
+          actions: [
+            MortAction(
+              label: 'Mark investigating',
+              icon: Icons.manage_search_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                      'Mark this report as investigating?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'investigating',
+                            reason: reason,
+                          ),
+                    ),
+            ),
+            MortAction(
+              label: 'Resolve report',
+              icon: Icons.task_alt_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                      'Resolve this report?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'resolved',
+                            reason: reason,
+                          ),
+                    ),
+            ),
+            MortAction(
+              label: 'Dismiss report',
+              icon: Icons.cancel_outlined,
+              busy: _busy,
+              enabled: !closed,
+              onPressed: closed
+                  ? null
+                  : () => _run(
+                      'Dismiss this report?',
+                      (reason) => ref
+                          .read(adminRepositoryProvider)
+                          .updateReportStatus(
+                            reportId: widget.recordId,
+                            status: 'dismissed',
+                            reason: reason,
+                          ),
+                    ),
+            ),
+          ],
         ),
         if (targetUserId != null) ...[
           const SizedBox(height: MortSpacing.md),

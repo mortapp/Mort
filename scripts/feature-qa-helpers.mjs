@@ -116,12 +116,6 @@ export async function cleanupQaRestrictedData(userIds) {
     try {
       await database.query("select set_config('mort.internal_update', 'true', true)");
       await database.query(
-        `delete from public.safety_reports
-         where reporter_id = any($1::uuid[])
-            or reported_user_id = any($1::uuid[])`,
-        [userIds],
-      );
-      await database.query(
         `delete from public.job_management_requests
          where actor_id = any($1::uuid[])
             or job_id in (
@@ -214,6 +208,15 @@ export async function cleanupQaRestrictedData(userIds) {
                from public.incident_participants participant
                where participant.incident_id = incident.id
                  and participant.user_id = any($1::uuid[])
+             )
+             or exists (
+               select 1
+               from public.safety_reports report
+               where report.id = incident.initial_safety_report_id
+                 and (
+                   report.reporter_id = any($1::uuid[])
+                   or report.reported_user_id = any($1::uuid[])
+                 )
              )
         `,
         [userIds],
@@ -587,6 +590,15 @@ export async function cleanupQaRestrictedData(userIds) {
       await database.query(
         "delete from public.safety_incidents where id in (select id from qa_restricted_incidents)",
       );
+      // Incident cases now retain the originating safety report with ON DELETE
+      // RESTRICT, matching the original reports path. Delete those reports only
+      // after the case rows are gone so Auth cleanup can still remove posters.
+      await database.query(
+        `delete from public.safety_reports
+         where reporter_id = any($1::uuid[])
+            or reported_user_id = any($1::uuid[])`,
+        [userIds],
+      );
       await database.query(
         "delete from public.safety_cancellations where actor_id = any($1::uuid[])",
         [userIds],
@@ -793,6 +805,16 @@ export async function withQaUsers(scope, definitions, run) {
         } else if (definition.role === "guardian") {
           await database.query(
             "insert into public.guardian_profiles (user_id) values ($1) on conflict (user_id) do nothing",
+            [user.id],
+          );
+        } else if (definition.role === "admin") {
+          await database.query(
+            `insert into private.user_roles (user_id, role, granted_by)
+             select $1, 'admin'::public.mort_role, $1
+             where not exists (
+               select 1 from private.user_roles
+               where user_id = $1 and role = 'admin'::public.mort_role
+             )`,
             [user.id],
           );
         }

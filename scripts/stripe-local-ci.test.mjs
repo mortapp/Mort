@@ -44,6 +44,9 @@ test("allocates distinct host ports without touching an occupied port", async ()
 test("status accepts only exact local endpoints and both local keys", () => {
   const status = `API_URL="${api}"\nDB_URL="${db}"\nANON_KEY="local-anon"\nSERVICE_ROLE_KEY="local-service"\n`;
   assert.equal(localEnvironment(status, ports).MORT_QA_LOCAL_SUPABASE, "true");
+  assert.equal(localEnvironment(status, ports).SUPPORT_SCHEMA_READY, "true");
+  const source = readFileSync(new URL("./stripe-local-ci.mjs", import.meta.url), "utf8");
+  assert.match(source, /writeFileSync\(join\(dest, "functions", "\.env"\), "SUPPORT_SCHEMA_READY=true\\n"\)/);
   assert.throws(() => localEnvironment(status.replace(api, "https://example.test"), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace(db, db.replace("41235", "54322")), ports), /expected local endpoints/);
   assert.throws(() => localEnvironment(status.replace("local-service", ""), ports), /endpoints and keys/);
@@ -65,6 +68,14 @@ test("startup diagnostics retain actionable failures while redacting secrets and
   assert.match(safe, /\[redacted/);
 });
 
+
+test("local Stripe regression CI installs Deno before the Edge Function suite", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/mort-ci.yml", import.meta.url), "utf8");
+  const job = workflow.split("  stripe-local-regression:")[1]?.split("\n  backup-restore-drill:")[0] ?? "";
+  assert.match(job, /denoland\/setup-deno@v2/);
+  assert.match(job, /deno-version: v2\.x/);
+  assert.match(job, /stripe-local-ci\.mjs/);
+});
 
 test("startup diagnostics retain the failure at the end of long CLI output", () => {
   const output = `noise ${"x".repeat(25000)}\nERROR: migration failed at final step`

@@ -15,8 +15,25 @@ const _directoryProfileSelect =
 class ProfileRepository extends RepositoryBase {
   static const _uuid = Uuid();
 
+  /// Applies the server-side teen school-email policy (an existing teen whose
+  /// email is not a school email is transferred to Adult) and reports whether
+  /// this account was transferred. Returns null when the policy RPC is not
+  /// deployed yet, so older backends keep working.
+  Future<Map<String, dynamic>?> getTeenEmailPolicy() async {
+    if (client.auth.currentUser == null) return null;
+    try {
+      final result = await client.rpc('get_my_teen_email_policy_v1');
+      if (result is Map) return Map<String, dynamic>.from(result);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Profile?> getCurrentProfile() async {
     if (client.auth.currentUser == null) return null;
+    // Login-time enforcement: teen accounts require a school email.
+    await getTeenEmailPolicy();
     final rows = await client.rpc('get_my_profile');
     if (rows is! List || rows.isEmpty) return null;
     return Profile.fromMap(Map<String, dynamic>.from(rows.first as Map));
