@@ -306,9 +306,9 @@ jobs:
         run: python -m unittest scripts/qa/test_ios_release_policy.py
 
   ios-unsigned-build:
-    # macos-26 repeatedly queued for 15 minutes with no runner assigned.
-    # macos-15 is the available GitHub-hosted label already used by the
-    # other MORT iOS workflows.
+    # macos-15 starts more reliably than macos-26, but its default Xcode
+    # 16.4 cannot compile stripe-ios allowsNumberPadPopover. Select the
+    # installed Xcode 26.3 SDK before the unsigned release build.
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -331,6 +331,10 @@ jobs:
           if-no-files-found: error
       - name: Validate iOS property list
         run: plutil -lint ios/Runner/Info.plist
+      - name: Select Xcode 26.3 for the Stripe iOS SDK
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
       - name: Compile unsigned iOS release without Apple signing or upload
         env:
           COCOAPODS_DISABLE_STATS: "true"

@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
 const mort = new URL("../..", import.meta.url).pathname;
-const web = "/agent/repos/mort-web";
+const webCandidates = [
+  process.env.MORT_WEB_ROOT,
+  "/agent/repos/mort-web",
+  join(mort, "../mort-web"),
+].filter(Boolean);
+const web = webCandidates.find((candidate) => existsSync(join(candidate, "app")) && existsSync(join(candidate, "lib")));
 const read = (root, relative) => readFileSync(join(root, relative), "utf8");
+const fixture = JSON.parse(read(mort, "scripts/qa/mort-web-pr51-contract.json"));
 
 function walk(dir, acc = []) {
   for (const name of readdirSync(dir)) {
@@ -25,10 +31,11 @@ function productionSql() {
   return files.map((file) => readFileSync(file, "utf8")).join("\n");
 }
 
-test("iOS unsigned CI uses the available macos-15 runner", () => {
+test("iOS unsigned CI uses macos-15 and selects Xcode 26.3", () => {
   const workflow = read(mort, ".github/workflows/mort-ci.yml");
   const job = workflow.split("  ios-unsigned-build:")[1]?.split("\n  guardian-optionality-contract:")[0] ?? "";
   assert.match(job, /runs-on: macos-15/);
+  assert.match(job, /xcode-select -s \/Applications\/Xcode_26\.3\.app/);
   assert.doesNotMatch(job, /runs-on: macos-26/);
 });
 
@@ -49,8 +56,8 @@ test("mort-web production contracts exist for reports, ads, disputes, and suppor
   assert.match(pending, /20261224010000_pass3_web_reports_and_ad_preferences\.sql/);
 });
 
-test("mort-web PR branch references only production objects covered by this contract", () => {
-  const files = walk(join(web, "app")).concat(walk(join(web, "lib"))).filter((file) => /\.(ts|tsx|mjs)$/.test(file));
+function scanWebContract(webRoot) {
+  const files = walk(join(webRoot, "app")).concat(walk(join(webRoot, "lib"))).filter((file) => /\.(ts|tsx|mjs)$/.test(file));
   const tables = new Set();
   const rpcs = new Set();
   for (const file of files) {
@@ -58,13 +65,24 @@ test("mort-web PR branch references only production objects covered by this cont
     for (const match of text.matchAll(/\.from\(\s*['"]([a-z0-9_]+)['"]/g)) tables.add(match[1]);
     for (const match of text.matchAll(/\.rpc\(\s*['"]([a-z0-9_]+)['"]/g)) rpcs.add(match[1]);
   }
-  const sql = productionSql().toLowerCase();
-  const missingTables = [...tables].filter((name) => {
+  return { tables: [...tables].sort(), rpcs: [...rpcs].sort() };
+}
+
+test("mort-web PR #51 contract inventory is covered by production SQL", () => {
+  const sql = productionSql();
+  const missingTables = fixture.tables.filter((name) => {
     const table = new RegExp(`create table(?: if not exists)? public\\.${name}\\b`, "i");
     const view = new RegExp(`create(?: or replace)? view public\\.${name}\\b`, "i");
     return !table.test(sql) && !view.test(sql);
-  }).sort();
-  const missingRpcs = [...rpcs].filter((name) => !new RegExp(`function public\\.${name}\\s*\\(`, "i").test(sql)).sort();
+  });
+  const missingRpcs = fixture.rpcs.filter((name) => !new RegExp(`function public\\.${name}\\s*\\(`, "i").test(sql));
   assert.deepEqual(missingTables, []);
   assert.deepEqual(missingRpcs, []);
+});
+
+test("optional mort-web checkout still matches the pinned PR #51 inventory", () => {
+  if (!web) return;
+  const scanned = scanWebContract(web);
+  assert.deepEqual(scanned.tables, fixture.tables);
+  assert.deepEqual(scanned.rpcs, fixture.rpcs);
 });

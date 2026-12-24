@@ -5,6 +5,7 @@ Repository: `mortapp/Mort`
 Pull request: https://github.com/mortapp/Mort/pull/155  
 Branch: `cursor/mort-master-completion-7f87`  
 Starting head: `59e613b061085ca2ccf275c499133e6d5c7850db`
+Failed Pass 3 head: `218f9b8295278c4c950add5da25f7016b253c58d`
 
 This report is engineering evidence only. It is not launch authorization.
 
@@ -82,7 +83,7 @@ The first debug APK attempt failed because Gradle used JDK 21 against a Java 17 
 5. Written Stripe approval and hosted sandbox E2E.
 6. Device, signing, store, legal, and child-safety contacts.
 7. Android emulator requires a VM with `/dev/kvm`.
-8. Pass 3 CI must finish on the new head. A cancelled iOS job is not a pass.
+8. Head `218f9b82` CI: `stripe-security-freeze` failed because `pass3-web-contract.test.mjs` scanned `/agent/repos/mort-web`, which GitHub checkout does not contain. `ios-unsigned-build` started on `macos-15` and failed compiling stripe-ios `allowsNumberPadPopover` under default Xcode 16.4. Other runnable jobs on that head succeeded, including `flutter-authoritative`, `stripe-local-regression`, `disaster-recovery-drill`, `backup-restore-drill`, and both Android APK jobs. Skipped hosted Stripe jobs are not passes.
 
 ## Non-actions
 

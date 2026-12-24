@@ -69,7 +69,7 @@ Skipped, cancelled, and blocked items earn zero.
 | T07 | Release | Mort | P1 | Debug APK; existing AAB untouched | VERIFIED | VERIFIED | `app-debug.apk` 213078850 bytes | Signing and store packets |
 | T08 | Web | mort-web | P1 | PR #51 contract parity | IMPLEMENTED_UNVERIFIED | VERIFIED | Pass 3 contract tests | Signed-in dashboard checks |
 | T09 | Ops | Mort | P0 | Runbooks, local DR, support gate | VERIFIED | VERIFIED | `run-pass3-local-dr.mjs` PASS | Staffing and backup key |
-| T10 | iOS | Mort | P1 | Unsigned iOS CI on `macos-15` | IMPLEMENTED_UNVERIFIED | IMPLEMENTED_UNVERIFIED | Workflow label changed | CI result on the Pass 3 head |
+| T10 | iOS | Mort | P1 | Unsigned iOS CI on `macos-15` with Xcode 26.3 | IMPLEMENTED_UNVERIFIED | IMPLEMENTED_UNVERIFIED | Head `218f9b82` started on `macos-15` and failed because default Xcode 16.4 lacks `allowsNumberPadPopover` | CI result after selecting Xcode 26.3 |
 | T11 | Legal | Mort | P0 | Counsel and child-safety contacts | NOT_STARTED | BLOCKED_BY_EXTERNAL_APPROVAL | Release authorization docs | Founder/counsel signatures |
 | T12 | Payments | Mort | P0 | Live Stripe enablement | NOT_STARTED | BLOCKED_BY_EXTERNAL_APPROVAL | Runtime controls remain disabled | Written Stripe approval |
 
