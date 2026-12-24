@@ -10,19 +10,27 @@ const _activationProfileUnderTest = bool.fromEnvironment(
 );
 
 void main() {
-  test('closed-test compile configuration activates approved Google Auth', () {
-    expect(AppConfig.releaseStage, 'closed_test');
-    expect(AppConfig.googleAuthEnabled, isTrue);
-    expect(AppConfig.authRedirectUrl, 'com.mortapp.mobile://app/auth-callback');
-    expect(AppConfig.validationErrors, isEmpty);
-    expect(AppConfig.publicMarketplaceEnabled, isFalse);
-    expect(AppConfig.marketplacePaymentsEnabled, isFalse);
-    expect(AppConfig.adsEnabled, isFalse);
-    expect(AppConfig.iapEnabled, isFalse);
-    expect(AppConfig.remotePushEnabled, isFalse);
-  }, skip: !_activationProfileUnderTest);
+  test('Google Auth compile configuration matches the active profile', () {
+    if (_activationProfileUnderTest) {
+      expect(AppConfig.releaseStage, 'closed_test');
+      expect(AppConfig.googleAuthEnabled, isTrue);
+      expect(
+        AppConfig.authRedirectUrl,
+        'com.mortapp.mobile://app/auth-callback',
+      );
+      expect(AppConfig.validationErrors, isEmpty);
+      expect(AppConfig.publicMarketplaceEnabled, isFalse);
+      expect(AppConfig.marketplacePaymentsEnabled, isFalse);
+      expect(AppConfig.adsEnabled, isFalse);
+      expect(AppConfig.iapEnabled, isFalse);
+      expect(AppConfig.remotePushEnabled, isFalse);
+      return;
+    }
 
-  testWidgets('Google provider is visible, enabled, and accessible', (
+    expect(AppConfig.googleAuthEnabled, isFalse);
+  });
+
+  testWidgets('Google provider visibility matches the active profile', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -32,6 +40,12 @@ void main() {
       ),
     );
     await tester.pump();
+
+    if (!_activationProfileUnderTest) {
+      expect(find.text('Continue with Google'), findsNothing);
+      semantics.dispose();
+      return;
+    }
 
     expect(find.text('Continue with Google'), findsOneWidget);
     final googleSemantics = find.byWidgetPredicate(
@@ -50,5 +64,5 @@ void main() {
       isNotNull,
     );
     semantics.dispose();
-  }, skip: !_activationProfileUnderTest);
+  });
 }

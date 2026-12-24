@@ -231,6 +231,28 @@ jobs:
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub test/features/payment_os_integration_test.dart
       - run: flutter test --no-pub
+      - name: Run closed-test Google Auth activation checks
+        env:
+          # Public client anon key already used by the Expo reference job.
+          MORT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4Ym5ya2Fza3RiaHRpdWpraGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwMjE2NjcsImV4cCI6MjEwODU5NzY2N30.oNHdfbR27JrTxVO7-GM1SjS9sOdrkumoGNzMS97KjQE
+        run: >-
+          flutter test --no-pub test/google_auth_activation_test.dart
+          --dart-define=MORT_GOOGLE_AUTH_ACTIVATION_TEST=true
+          --dart-define=MORT_RELEASE_STAGE=closed_test
+          --dart-define=MORT_RELEASE_PROFILE=closed_test
+          --dart-define=MORT_OPERATIONAL_MODE=closed_pilot
+          --dart-define=GOOGLE_AUTH_ENABLED=true
+          --dart-define=MORT_PUBLIC_MARKETPLACE_ENABLED=false
+          --dart-define=MORT_IDENTITY_VERIFICATION_ENABLED=false
+          --dart-define=MORT_MARKETPLACE_PAYMENTS_ENABLED=false
+          --dart-define=MORT_REMOTE_PUSH_ENABLED=false
+          --dart-define=MORT_CRASH_REPORTING_ENABLED=false
+          --dart-define=ADS_ENABLED=false
+          --dart-define=IAP_ENABLED=false
+          --dart-define=SUPABASE_URL=https://jxbnrkasktbhtiujkhay.supabase.co
+          --dart-define=MORT_SUPABASE_PROJECT_REF=jxbnrkasktbhtiujkhay
+          --dart-define=MORT_AUTH_REDIRECT_URL=com.mortapp.mobile://app/auth-callback
+          --dart-define=SUPABASE_ANON_KEY=$MORT_PUBLIC_SUPABASE_ANON_KEY
       - name: Build provider-disabled web client
         run: >-
           flutter build web --release
@@ -284,7 +306,10 @@ jobs:
         run: python -m unittest scripts/qa/test_ios_release_policy.py
 
   ios-unsigned-build:
-    runs-on: macos-26
+    # macos-26 repeatedly queued for 15 minutes with no runner assigned.
+    # macos-15 is the available GitHub-hosted label already used by the
+    # other MORT iOS workflows.
+    runs-on: macos-15
     timeout-minutes: 45
     defaults:
       run:
@@ -373,6 +398,7 @@ jobs:
       - run: node --test scripts/qa/user-blocks-compatibility.test.mjs
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: node --test scripts/qa/pass2-stripe-schedule-and-web-contract.test.mjs
+      - run: node --test scripts/qa/pass3-web-contract.test.mjs
       - run: git diff --check
       - run: |
           git status --short
