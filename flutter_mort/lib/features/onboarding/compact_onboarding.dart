@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/auth/school_email_policy.dart';
 import '../../core/errors/user_facing_error.dart';
 import '../../core/theme/mort_colors.dart';
 import '../../core/theme/mort_spacing.dart';
@@ -267,6 +268,56 @@ class _CompactOnboardingScreenState
     }
   }
 
+  String? get _signedInEmail =>
+      ref.read(authRepositoryProvider).currentUser?.email;
+
+  /// Age says teen, but the signed-in email is not a school email.
+  bool get _personalEmailTeenTransfer {
+    final age = _enteredAge;
+    if (age == null || age < 13 || age >= 18) return false;
+    final email = _signedInEmail;
+    // No readable email yet: keep the age-based teen path and let the
+    // server-side guard decide.
+    if (email == null || email.trim().isEmpty) return false;
+    return !isSchoolEmail(email);
+  }
+
+  UserRole _accountRoleForAge(int age) {
+    if (age < 18) {
+      return _personalEmailTeenTransfer ? UserRole.adult : UserRole.teen;
+    }
+    return _adultWantsGuardianRole ? UserRole.guardian : UserRole.adult;
+  }
+
+  Future<void> _signOutForSchoolEmail() async {
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+    } catch (_) {
+      // Continue to the sign-in screen even if the local sign-out fails.
+    }
+    if (mounted) context.go('/auth/sign-in');
+  }
+
+  Widget _schoolEmailTransferNotice() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _OnboardingNotice(
+        key: ValueKey('teen-school-email-adult-transfer'),
+        icon: Icons.school_outlined,
+        color: MortColors.warning,
+        title: teenSchoolEmailTransferTitle,
+        message: teenSchoolEmailTransferMessage,
+        liveRegion: true,
+      ),
+      const SizedBox(height: MortSpacing.sm),
+      MortSecondaryButton(
+        label: 'Sign out and use my school email',
+        icon: Icons.logout_rounded,
+        onPressed: _busy ? null : _signOutForSchoolEmail,
+      ),
+    ],
+  );
+
   UserRole _resolvedRole() =>
       _role ?? ref.read(currentProfileProvider).value?.role ?? UserRole.teen;
 
@@ -305,10 +356,7 @@ class _CompactOnboardingScreenState
         if (_username.text.trim().isEmpty) {
           return 'Enter a username to continue.';
         }
-        final role = DateOfBirthParser.ageOn(dob, now) < 18
-            ? UserRole.teen
-            : (_adultWantsGuardianRole ? UserRole.guardian : UserRole.adult);
-        if (role == UserRole.teen) {
+        if (DateOfBirthParser.ageOn(dob, now) < 18) {
           if (_zip.text.trim().isEmpty) {
             return 'Enter a ZIP or city for general-area matching.';
           }
@@ -388,9 +436,7 @@ class _CompactOnboardingScreenState
       final dob = DateOfBirthParser.tryParse(_dob.text, today: now);
       if (dob == null) return;
       final age = DateOfBirthParser.ageOn(dob, now);
-      final role = age < 18
-          ? UserRole.teen
-          : (_adultWantsGuardianRole ? UserRole.guardian : UserRole.adult);
+      final role = _accountRoleForAge(age);
       final confirmed = await MortConfirmSheet.show(
         context,
         title: 'Confirm birthday and account',
@@ -414,10 +460,8 @@ class _CompactOnboardingScreenState
           final dob = DateOfBirthParser.tryParse(_dob.text, today: now);
           if (dob == null) return;
           final age = DateOfBirthParser.ageOn(dob, now);
-          _role = age < 18
-              ? UserRole.teen
-              : (_adultWantsGuardianRole ? UserRole.guardian : UserRole.adult);
-          final isTeen = _role == UserRole.teen;
+          _role = _accountRoleForAge(age);
+          final isTeen = age < 18;
           progress = await repo.saveOnboardingAccountV2(
             clientRequestId: requestId,
             payload: {
@@ -704,6 +748,9 @@ class _CompactOnboardingScreenState
             title: 'MORT is for ages 13 and older',
             message: 'An account cannot be created for someone under 13.',
           ),
+        ] else if (age != null && age < 18 && _personalEmailTeenTransfer) ...[
+          const SizedBox(height: MortSpacing.md),
+          _schoolEmailTransferNotice(),
         ] else if (age != null && age < 18) ...[
           const SizedBox(height: MortSpacing.md),
           const _OnboardingNotice(

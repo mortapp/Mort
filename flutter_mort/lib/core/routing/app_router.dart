@@ -56,6 +56,7 @@ import '../../features/teen/teen_profile_screen.dart';
 import '../../features/teen/teen_shell.dart';
 import '../../services/screen_security_service.dart';
 import '../widgets/mort_widgets.dart';
+import '../widgets/teen_school_email_transfer_gate.dart';
 import '../reviewer/reviewer_session.dart';
 import 'route_access.dart';
 
@@ -1356,7 +1357,9 @@ class GuardedRoute extends ConsumerWidget {
           allowIncompleteOnboarding: allowIncompleteOnboarding,
         );
         return switch (decision) {
-          RouteAccessDecision.allow => child,
+          RouteAccessDecision.allow => TeenSchoolEmailTransferGate(
+            child: child,
+          ),
           RouteAccessDecision.authenticationRequired =>
             const AuthRequiredScreen(),
           RouteAccessDecision.onboardingRequired =>
