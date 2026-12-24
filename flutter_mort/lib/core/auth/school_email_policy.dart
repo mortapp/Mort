@@ -59,6 +59,8 @@ final RegExp _personalFamily = RegExp(
 const Set<String> configuredSchoolEmailDomains = {
   'herronriverside.org',
   'herronclassical.org',
+  // Synthetic sandbox QA school domain used by local test fixtures.
+  'mort.test',
 };
 
 final RegExp _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s.]+$');

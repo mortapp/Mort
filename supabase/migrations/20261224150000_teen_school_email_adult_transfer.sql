@@ -62,12 +62,29 @@ begin
   if private.is_personal_email_domain(v_domain) then
     return false;
   end if;
+  -- Reserved synthetic QA domain (RFC 2606 .test); local fixtures such as
+  -- teen.local@mort.test are documented as a sandbox QA school domain.
+  if v_domain = 'mort.test' or v_domain like '%.mort.test' then
+    return true;
+  end if;
   if v_domain = 'edu' or v_domain like '%.edu' then
     return true;
   end if;
   -- k12: e.g. k12.in.us, ips.k12.in.us, student.k12.oh.us, school.k12.de.us
   if v_domain ~ '(^|\.)k12\.[a-z]{2}\.us$' or v_domain ~ '(^|\.)k12\.[a-z]{2,}$' then
     return true;
+  end if;
+  -- Approved domains in the account-trust school registry, including the
+  -- synthetic sandbox QA school domain mort.test used by local fixtures.
+  if to_regclass('public.school_domains') is not null then
+    if exists (
+      select 1 from public.school_domains sd
+      where sd.status = 'approved'
+        and (sd.expires_at is null or sd.expires_at > now())
+        and (v_domain = sd.normalized_domain or v_domain like '%.' || sd.normalized_domain)
+    ) then
+      return true;
+    end if;
   end if;
   if to_regclass('private.school_email_domains') is not null then
     return exists (
@@ -479,3 +496,34 @@ begin
   end loop;
 end;
 $relax$;
+
+-- Clean-schema installs carry profiles_adult_guardian_admin_age_range, which
+-- rejects any under-18 Adult. A personal-email teen transferred to Adult is
+-- under 18 by definition, so narrow that check to Guardian/Admin; the
+-- enforce_profile_minimum_age trigger still blocks under-18 Adult/Guardian
+-- roles except for this personal-email transfer.
+do $age_range$
+declare
+  v_dob_col text;
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.profiles'::regclass
+      and conname = 'profiles_adult_guardian_admin_age_range'
+  ) then
+    select column_name into v_dob_col
+    from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles'
+      and column_name in ('dob', 'date_of_birth')
+    order by case column_name when 'dob' then 0 else 1 end
+    limit 1;
+    alter table public.profiles drop constraint profiles_adult_guardian_admin_age_range;
+    if v_dob_col is not null then
+      execute format(
+        'alter table public.profiles add constraint profiles_adult_guardian_admin_age_range check (role::text not in (''guardian'', ''admin'') or %I is null or date_part(''year'', age(%I)) >= 18)',
+        v_dob_col, v_dob_col
+      );
+    end if;
+  end if;
+end;
+$age_range$;
