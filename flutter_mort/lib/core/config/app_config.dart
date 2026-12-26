@@ -129,6 +129,18 @@ class AppConfig {
     'MORT_BROWSERSTACK_QA_MODE',
     defaultValue: false,
   );
+  static const qaSupabaseProjectMode = bool.fromEnvironment(
+    'MORT_QA_SUPABASE_PROJECT_MODE',
+    defaultValue: false,
+  );
+  static const qaSupabaseProjectRef = 'ckcxakhxqlkhppsxxjhv';
+  static bool get qaSupabaseProjectConfigured =>
+      qaSupabaseProjectMode &&
+      releaseStage == 'internal_test' &&
+      releaseProfileName == 'automated_test' &&
+      supabaseProjectRef == qaSupabaseProjectRef &&
+      supabaseUrl == 'https://$qaSupabaseProjectRef.supabase.co' &&
+      supabaseAnonKey.trim().isNotEmpty;
   static const supportedReleaseStages = <String>{
     'development',
     'internal_test',
@@ -415,7 +427,7 @@ class AppConfig {
 
     final isRelease = releaseStage != 'development';
     if (isRelease) {
-      if (!browserStackQaMode) {
+      if (!browserStackQaMode && !qaSupabaseProjectConfigured) {
         if (!isSupabaseConfigured) {
           errors.add('hosted Supabase public configuration is missing');
         }
