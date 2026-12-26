@@ -2,6 +2,13 @@ import '../models/mission_pilot.dart';
 import 'repository_base.dart';
 
 class MissionPilotRepository extends RepositoryBase {
+  /// Checks the public backend contract available before a user signs in.
+  /// Authenticated-only runtime controls are intentionally not part of this
+  /// connectivity probe; they are loaded after authentication.
+  Future<void> checkPublicBackendConnection() async {
+    await client.rpc('get_release_mode_status');
+  }
+
   Future<Map<String, dynamic>> releaseModeStatus() async {
     final results = await Future.wait([
       client.rpc('get_release_mode_status'),
