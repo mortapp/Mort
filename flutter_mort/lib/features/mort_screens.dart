@@ -48,7 +48,7 @@ final backendConnectionStatusProvider = FutureProvider<bool>((ref) async {
   try {
     await ref
         .read(missionPilotRepositoryProvider)
-        .releaseModeStatus()
+        .checkPublicBackendConnection()
         .timeout(const Duration(seconds: 8));
     return true;
   } catch (_) {
