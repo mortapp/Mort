@@ -19,10 +19,15 @@ if (-not $OutputPath) {
 $supabaseUrl = 'https://ckcxakhxqlkhppsxxjhv.supabase.co'
 $supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNrY3hha2h4cWxraHBwc3h4amh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1Nzc1NjAsImV4cCI6MjEwOTE1MzU2MH0.8E8sGxUv7a1on8BHxq7_72TGASVkIcK4X5b1PgNO_d8'
 
+# BrowserStack QA mode deliberately disables external identity providers.
+# Email/password registration and verification remain available against QA.
+$googleAuthEnabled = 'false'
+
 $defines = @(
   "--dart-define=SUPABASE_URL=$supabaseUrl",
   "--dart-define=SUPABASE_ANON_KEY=$supabaseAnonKey",
   '--dart-define=MORT_SUPABASE_PROJECT_REF=ckcxakhxqlkhppsxxjhv',
+  '--dart-define=MORT_QA_SUPABASE_PROJECT_MODE=true',
   '--dart-define=MORT_RELEASE_STAGE=internal_test',
   '--dart-define=MORT_RELEASE_PROFILE=automated_test',
   '--dart-define=MORT_OPERATIONAL_MODE=automated_test',
@@ -36,12 +41,12 @@ $defines = @(
   '--dart-define=MORT_SUPPORT_AI_ENABLED=false',
   '--dart-define=MORT_DETERMINISTIC_SUPPORT_ENABLED=true',
   '--dart-define=MORT_PUBLIC_ACTIVATION_APPROVED=false',
-  '--dart-define=GOOGLE_AUTH_ENABLED=true',
+  "--dart-define=GOOGLE_AUTH_ENABLED=$googleAuthEnabled",
   '--dart-define=APPLE_AUTH_ENABLED=false',
   '--dart-define=ADS_ENABLED=false',
   '--dart-define=USE_TEST_ADS=true',
   '--dart-define=IAP_ENABLED=false'
-) 
+)
 
 if ($BrowserStackQa) {
   $defines += '--dart-define=MORT_BROWSERSTACK_QA_MODE=true'
