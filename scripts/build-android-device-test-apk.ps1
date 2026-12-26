@@ -21,12 +21,13 @@ $supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 
 # BrowserStack QA mode deliberately disables external identity providers.
 # Email/password registration and verification remain available against QA.
-$googleAuthEnabled = if ($BrowserStackQa) { 'false' } else { 'true' }
+$googleAuthEnabled = 'false'
 
 $defines = @(
   "--dart-define=SUPABASE_URL=$supabaseUrl",
   "--dart-define=SUPABASE_ANON_KEY=$supabaseAnonKey",
   '--dart-define=MORT_SUPABASE_PROJECT_REF=ckcxakhxqlkhppsxxjhv',
+  '--dart-define=MORT_QA_SUPABASE_PROJECT_MODE=true',
   '--dart-define=MORT_RELEASE_STAGE=internal_test',
   '--dart-define=MORT_RELEASE_PROFILE=automated_test',
   '--dart-define=MORT_OPERATIONAL_MODE=automated_test',
