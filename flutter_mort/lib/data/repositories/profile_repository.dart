@@ -250,13 +250,15 @@ class ProfileRepository extends RepositoryBase {
     required String approximateArea,
     required String goals,
   }) async {
+    // Production profile rows have no goals column. The pending
+    // update_my_profile contract rejects unknown fields, so goals stay local
+    // to onboarding copy and are not sent as a fake persisted field.
     return updateMyProfile({
       'display_name': displayName,
       'bio': bio,
       'availability': availability,
       'preferred_job_categories': preferredJobCategories,
       'approximate_area': approximateArea,
-      'goals': goals,
     });
   }
 

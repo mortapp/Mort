@@ -211,6 +211,7 @@ class _ServerBackedPaymentHistoryScreenState
       hasNextPage: _hasNextPage,
       onLoadMore: _hasNextPage && !_loading ? () => _load() : null,
       onViewReceipt: _showReceipt,
+      onRetry: () => _load(reset: true),
     );
   }
 }

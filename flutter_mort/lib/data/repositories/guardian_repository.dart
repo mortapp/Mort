@@ -11,19 +11,52 @@ class GuardianRepository extends RepositoryBase {
   }
 
   Future<Map<String, dynamic>> acceptInvite(String code) async {
-    final result = _requireSuccess(
-      await client.rpc(
+    try {
+      final result = await client.rpc(
         'accept_guardian_invite',
         params: {'p_invite_code': code.trim().toLowerCase()},
-      ),
-    );
-    if (result['link_id'] is! String) {
-      throw const MortCodedError(
-        'invalid_backend_response',
-        'The guardian invitation response was incomplete.',
       );
+      return parseGuardianInviteAcceptResponse(result);
+    } catch (error) {
+      if (error is MortCodedError) rethrow;
+      if (error.toString().contains('guardian_invite_invalid_or_expired')) {
+        throw const MortCodedError(
+          'guardian_invite_invalid_or_expired',
+          'That guardian invite code is invalid or expired.',
+        );
+      }
+      rethrow;
     }
-    return result;
+  }
+
+  /// Production's recovered baseline returns a bare link UUID. Later guardian
+  /// invite contracts return `{ok, link_id}` and may encode rejection as
+  /// `{ok: false}`. Accept both success shapes, and never treat a structured
+  /// rejection as a completed link.
+  static Map<String, dynamic> parseGuardianInviteAcceptResponse(
+    Object? result,
+  ) {
+    if (result is String && result.trim().isNotEmpty) {
+      return {'ok': true, 'link_id': result.trim()};
+    }
+    if (result is Map) {
+      final map = Map<String, dynamic>.from(result);
+      if (map['ok'] == false) {
+        throw MortCodedError(
+          (map['code'] as String?) ?? 'guardian_invite_invalid_or_expired',
+          (map['message'] as String?) ??
+              'That guardian invite code is invalid or expired.',
+        );
+      }
+      final linkId = map['link_id'] ?? map['id'];
+      if (linkId is String && linkId.trim().isNotEmpty) {
+        return {'ok': true, 'link_id': linkId.trim()};
+      }
+    }
+    throw const MortCodedError(
+      'invalid_backend_response',
+      'The guardian invitation response was incomplete.',
+    );
   }
 
   Future<void> skipSetup() async {
