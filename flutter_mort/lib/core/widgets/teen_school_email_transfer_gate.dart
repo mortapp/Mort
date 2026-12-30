@@ -20,22 +20,21 @@ final teenEmailPolicyProvider = FutureProvider<Map<String, dynamic>?>((
   return ref.watch(profileRepositoryProvider).getTeenEmailPolicy();
 });
 
-/// True when this account was automatically transferred from Teen to Adult
-/// because it does not use a school email.
+/// True when a signed-in teen still needs a school email.
+/// An under-18 account is never treated as a valid Adult transfer.
 final teenTransferredToAdultProvider = Provider<bool>((ref) {
   final profile = ref.watch(currentProfileProvider).value;
-  if (profile == null || profile.role != UserRole.adult) return false;
+  if (profile == null) return false;
+  final dob = profile.dob;
+  if (dob == null) return false;
+  final age = DateOfBirthParser.ageOn(dob, DateTime.now());
+  if (age < 13 || age >= 18) return false;
   final email = ref.watch(authRepositoryProvider).currentUser?.email;
   final policy = ref.watch(teenEmailPolicyProvider).value;
   if (policy != null && policy['ok'] == true) {
-    return policy['transferred_to_adult'] == true;
+    return policy['teen_allowed'] != true;
   }
-  // Fallback before the policy RPC is deployed: an under-18 Adult account
-  // with a non-school email can only exist through the transfer.
-  final dob = profile.dob;
-  if (dob == null || isSchoolEmail(email)) return false;
-  final age = DateOfBirthParser.ageOn(dob, DateTime.now());
-  return age >= 13 && age < 18;
+  return !isSchoolEmail(email);
 });
 
 /// Wraps signed-in screens and shows the dark-premium transfer notice when a
@@ -120,7 +119,7 @@ class _TeenSchoolEmailTransferGateState
                         ),
                         TextButton(
                           onPressed: () => setState(() => _dismissed = true),
-                          child: const Text('Continue as Adult'),
+                          child: const Text('Continue as teen'),
                         ),
                       ],
                     ),

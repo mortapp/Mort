@@ -284,7 +284,7 @@ class _CompactOnboardingScreenState
 
   UserRole _accountRoleForAge(int age) {
     if (age < 18) {
-      return _personalEmailTeenTransfer ? UserRole.adult : UserRole.teen;
+      return UserRole.teen;
     }
     return _adultWantsGuardianRole ? UserRole.guardian : UserRole.adult;
   }
@@ -430,6 +430,12 @@ class _CompactOnboardingScreenState
     final validationMessage = _validationMessage(now);
     if (validationMessage != null) {
       _showStepError(validationMessage);
+      return;
+    }
+    if (_step == 0 && _personalEmailTeenTransfer) {
+      _showStepError(
+        'Teen accounts require a school email. Sign out and log in with your school email.',
+      );
       return;
     }
     if (_step == 0) {
