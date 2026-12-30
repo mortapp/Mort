@@ -1,3 +1,4 @@
+import { OAuth2Client } from "npm:google-auth-library@10.9.0";
 import {
   constantTimeEqual,
   persistVerification,
@@ -8,6 +9,20 @@ import {
   verifyWithGoogle,
 } from "../_shared/google_play.ts";
 
+async function requirePubSubIdentity(request: Request) {
+  const audience = Deno.env.get("MORT_GOOGLE_PLAY_RTDN_AUDIENCE")?.trim();
+  if (!audience) return;
+  const authorization = request.headers.get("authorization") ?? "";
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
+  if (!token) throw new PublicError("rtdn_authorization_required", 401);
+  const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience });
+  const payload = ticket.getPayload();
+  const expectedEmail = Deno.env.get("MORT_GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT")?.trim();
+  if (!payload?.email_verified || (expectedEmail && payload.email !== expectedEmail)) {
+    throw new PublicError("rtdn_authorization_required", 401);
+  }
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return Response.json({ ok: false, code: "post_required" }, { status: 405 });
   try {
@@ -16,6 +31,7 @@ Deno.serve(async (request: Request) => {
     if (!expectedSecret || !suppliedSecret || !constantTimeEqual(expectedSecret, suppliedSecret)) {
       throw new PublicError("rtdn_authorization_required", 401);
     }
+    await requirePubSubIdentity(request);
     const envelope = await request.json().catch(() => ({}));
     const encoded = envelope?.message?.data;
     if (typeof encoded !== "string" || encoded.length > 16384) throw new PublicError("invalid_rtdn_message", 400);

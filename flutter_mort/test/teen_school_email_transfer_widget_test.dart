@@ -132,7 +132,7 @@ void main() {
   });
 
   testWidgets(
-    'personal email automatically transfers an under-18 teen to Adult',
+    'personal email keeps an under-18 user on the teen path and blocks save',
     (tester) async {
       final repo = _RecordingProfileRepository();
       await _pumpOnboarding(
@@ -147,10 +147,9 @@ void main() {
       expect(find.text('Sign out and use my school email'), findsOneWidget);
       expect(find.text('Teen account'), findsNothing);
 
-      await _fillAndSave(tester, 16);
-      expect(repo.accountPayload?['role'], 'adult');
-      // The under-18 general-area location is kept for the transfer.
-      expect(repo.accountPayload?['approximate_area'], 'Indianapolis');
+      await tester.tap(find.text('Save account').last);
+      await tester.pumpAndSettle();
+      expect(repo.accountPayload, isNull);
     },
   );
 
@@ -214,19 +213,20 @@ void main() {
     ) async {
       await pumpGate(
         tester,
-        profile: profile(UserRole.adult),
+        profile: profile(UserRole.teen, dob: DateTime(2010, 1, 1)),
         email: 'teen@gmail.com',
         policy: const {
           'ok': true,
           'school_email': false,
           'teen_allowed': false,
-          'role': 'adult',
-          'transferred_to_adult': true,
+          'role': 'teen',
+          'transferred_to_adult': false,
         },
       );
       expect(find.text('home'), findsOneWidget);
       expect(find.text(teenSchoolEmailTransferTitle), findsOneWidget);
       expect(find.text('Sign out and use my school email'), findsOneWidget);
+      expect(find.text('Continue as Adult'), findsNothing);
     });
 
     testWidgets('teen with a school email sees no transfer notice', (

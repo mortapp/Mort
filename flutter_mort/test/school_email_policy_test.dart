@@ -79,12 +79,19 @@ void main() {
       );
     });
 
-    test('personal email transfers an intended teen to adult', () {
-      expect(
-        teenRequiresAdultTransfer(intendsTeen: true, email: 'teen@gmail.com'),
-        isTrue,
-      );
-    });
+    test(
+      'personal email requires a school email and does not create an adult',
+      () {
+        expect(
+          teenRequiresSchoolEmail(intendsTeen: true, email: 'teen@gmail.com'),
+          isTrue,
+        );
+        expect(
+          teenRequiresAdultTransfer(intendsTeen: true, email: 'teen@gmail.com'),
+          isTrue,
+        );
+      },
+    );
 
     test('adult and business intentions are unaffected by personal email', () {
       expect(

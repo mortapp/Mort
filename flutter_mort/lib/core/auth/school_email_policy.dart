@@ -98,15 +98,23 @@ bool isSchoolEmail(
   return false;
 }
 
-/// True when a user intending to be a teen must be transferred to Adult.
-bool teenRequiresAdultTransfer({
+/// True when a 13-17 account is missing the required school email.
+/// Ages 13-17 stay teens. A personal email does not create an Adult account.
+bool teenRequiresSchoolEmail({
   required bool intendsTeen,
   required String? email,
 }) => intendsTeen && !isSchoolEmail(email);
 
-const String teenSchoolEmailTransferTitle = 'Switched to an Adult account';
+@Deprecated(
+  'Use teenRequiresSchoolEmail. Minors are never transferred to Adult.',
+)
+bool teenRequiresAdultTransfer({
+  required bool intendsTeen,
+  required String? email,
+}) => teenRequiresSchoolEmail(intendsTeen: intendsTeen, email: email);
+
+const String teenSchoolEmailTransferTitle = 'School email required';
 
 const String teenSchoolEmailTransferMessage =
-    'Teen accounts require a school email. Your personal email was '
-    'automatically switched to an Adult account. If you are a teen, sign out '
-    'and log in with your school email.';
+    'Teen accounts require a school email. Ages 13-17 stay teen accounts. '
+    'Sign out and log in with your school email.';

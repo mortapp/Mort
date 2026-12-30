@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/app_config.dart';
@@ -16,9 +15,9 @@ class SupabaseService {
 
   static Future<void> initializeIfConfigured() async {
     if (!isConfigured || _initialized) return;
-    final sessionStorage = kIsWeb
-        ? SharedPreferencesLocalStorage(persistSessionKey: mortSecureSessionKey)
-        : MortSecureSessionStorage();
+    // Web preview uses the same secure session store as native clients.
+    // SharedPreferences on web persists the refresh token in browser storage.
+    final sessionStorage = MortSecureSessionStorage();
     _sessionStorage = sessionStorage;
     await Supabase.initialize(
       url: AppConfig.supabaseUrl,
