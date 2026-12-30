@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// MORT monochrome palette: space black, graphite, silver, white, and a
-/// restrained cool-blue signal accent.
+/// MORT palette: near-black backgrounds, charcoal surfaces, and a neon
+/// green accent. Cool blue remains reserved for safety and information.
 class MortColors {
   const MortColors._();
 
@@ -36,7 +36,7 @@ class MortColors {
   static const roseGoldDark = silverDark;
   static const roseGoldMid = silver;
   static const neon = accent;
-  static const neonDeep = lightBlueDeep;
+  static const neonDeep = Color(0xFF00C46A);
 
   // -- Baby Blue family (supporting identity color) --
   static const babyBlue = Color(0xFFA7DFFF);
@@ -141,5 +141,5 @@ class MortColors {
 
   static const signatureGradient = <Color>[silverDark, silverBright, accent];
 
-  static const accent = Color(0xFFDCE7F2);
+  static const accent = Color(0xFF00FF88);
 }

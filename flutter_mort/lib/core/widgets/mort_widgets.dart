@@ -381,7 +381,7 @@ class MortButton extends StatelessWidget {
     final enabled =
         onPressed != null && style != MortButtonStyle.disabled && !busy;
     final bg = switch (style) {
-      MortButtonStyle.primary => MortColors.silverBright,
+      MortButtonStyle.primary => MortColors.accent,
       MortButtonStyle.secondary => MortColors.cardAlt,
       MortButtonStyle.tertiary => Colors.transparent,
       MortButtonStyle.danger => MortColors.dangerDeep,

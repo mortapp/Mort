@@ -265,7 +265,7 @@ class _ApplicationListScreenState extends ConsumerState<ApplicationListScreen> {
         if (widget.view == ApplicationView.guardian) ...[
           const MortSafetyBanner(
             message:
-                'Guardian application decisions are not supported by the production backend yet. This screen is read-only; no approval or decline has been recorded.',
+                'Jobs that require guardian approval can be accepted only after an active, mutually consented guardian is linked. This screen is read-only and does not record a separate approve or decline.',
           ),
           const SizedBox(height: MortSpacing.md),
         ],

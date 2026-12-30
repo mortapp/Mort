@@ -28,3 +28,18 @@ RouteAccessDecision evaluateRouteAccess({
   }
   return RouteAccessDecision.allow;
 }
+
+/// Role prefix for a path, or null when the route is shared or public.
+/// Widget-level guarded routes remain the runtime gate while the profile loads.
+UserRole? requiredRoleForPath(String path) {
+  if (path == '/teen' || path.startsWith('/teen/')) return UserRole.teen;
+  if (path == '/adult' || path.startsWith('/adult/')) return UserRole.adult;
+  if (path == '/guardian' || path.startsWith('/guardian/')) {
+    return UserRole.guardian;
+  }
+  if (path == '/admin' || path.startsWith('/admin/')) return UserRole.admin;
+  if (path == '/financial' || path.startsWith('/financial/')) {
+    return UserRole.teen;
+  }
+  return null;
+}

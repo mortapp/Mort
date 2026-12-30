@@ -15,6 +15,7 @@ class JobPaymentHistoryScreen extends StatefulWidget {
     this.loadError,
     this.onLoadMore,
     this.onViewReceipt,
+    this.onRetry,
     this.hasNextPage = false,
   });
 
@@ -25,6 +26,7 @@ class JobPaymentHistoryScreen extends StatefulWidget {
   final Object? loadError;
   final VoidCallback? onLoadMore;
   final ValueChanged<String>? onViewReceipt;
+  final VoidCallback? onRetry;
   final bool hasNextPage;
 
   @override
@@ -112,6 +114,13 @@ class _JobPaymentHistoryScreenState extends State<JobPaymentHistoryScreen> {
             title: 'History unavailable',
             message:
                 'MORT could not load authoritative history. Try again when connected.',
+            action: widget.onRetry == null
+                ? null
+                : MortButton(
+                    label: 'Retry',
+                    icon: Icons.refresh,
+                    onPressed: widget.onRetry,
+                  ),
           )
         else if (!widget.isLoading &&
             !widget.backendUnavailable &&

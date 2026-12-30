@@ -2429,7 +2429,17 @@ class _TeenNearbyWorkSection extends ConsumerWidget {
         MortSectionLabel(label: 'Available nearby work'),
         feedAsync.when(
           loading: () => const MortSkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
+          error: (error, _) => MortErrorState(
+            title: 'Nearby jobs unavailable',
+            message: userFacingError(error),
+            action: MortButton(
+              label: 'Retry',
+              icon: Icons.refresh,
+              onPressed: () => ref.invalidate(
+                openJobsProvider(const JobSearchFilters(limit: 3)),
+              ),
+            ),
+          ),
           data: (state) {
             if (state.items.isEmpty) {
               return const MortEmptyState(
@@ -2487,7 +2497,18 @@ class _TeenLeaderboardSection extends ConsumerWidget {
         MortSectionLabel(label: 'Leaderboard'),
         myRankAsync.when(
           loading: () => const MortSkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
+          error: (error, _) => MortErrorState(
+            title: 'Leaderboard unavailable',
+            message: userFacingError(error),
+            action: MortButton(
+              label: 'Retry',
+              icon: Icons.refresh,
+              onPressed: () {
+                ref.invalidate(myLeaderboardRankProvider);
+                ref.invalidate(leaderboardProvider);
+              },
+            ),
+          ),
           data: (rank) => MortGlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2561,7 +2582,15 @@ class _TeenLeaderboardSection extends ConsumerWidget {
         const SizedBox(height: MortSpacing.sm),
         boardAsync.when(
           loading: () => const SizedBox.shrink(),
-          error: (_, _) => const SizedBox.shrink(),
+          error: (error, _) => MortErrorState(
+            title: 'Community ranks unavailable',
+            message: userFacingError(error),
+            action: MortButton(
+              label: 'Retry',
+              icon: Icons.refresh,
+              onPressed: () => ref.invalidate(leaderboardProvider),
+            ),
+          ),
           data: (entries) {
             if (entries.isEmpty) return const SizedBox.shrink();
             return Column(

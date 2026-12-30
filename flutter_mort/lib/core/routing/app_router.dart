@@ -28,6 +28,7 @@ import '../../features/legal/trust_foundation_screens.dart';
 import '../../features/mort_screens.dart';
 import '../../features/mission/mission_pilot_screens.dart';
 import '../../features/mission/partner_staff_screens.dart';
+import '../../features/profile/profile_edit_screen.dart';
 import '../../features/profile/review_screens.dart';
 import '../../features/reviewer/reviewer_screens.dart';
 import '../../features/profile/activity_history_screen.dart';
@@ -242,10 +243,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       _guarded(
         '/teen/profile/edit',
-        _pilotUnavailable(
-          'Profile editing',
-          'Production does not expose a profile-update RPC yet. Your saved profile remains unchanged.',
-        ),
+        const ProfileEditScreen(),
         role: UserRole.teen,
       ),
       _guarded(
@@ -365,10 +363,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       _guarded(
         '/adult/profile',
-        _pilotUnavailable(
-          'Profile editing',
-          'Production does not expose a profile-update RPC yet. Your saved profile remains unchanged.',
-        ),
+        const ProfileEditScreen(),
         role: UserRole.adult,
       ),
       _guarded(
@@ -1016,13 +1011,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         const ServerBackedPaymentHistoryScreen(),
       ),
       _guarded('/settings/blocked-users', const BlockedUsersScreen()),
-      _guarded(
-        '/settings/profile',
-        _pilotUnavailable(
-          'Profile editing',
-          'Production does not expose a profile-update RPC yet. Your saved profile remains unchanged.',
-        ),
-      ),
+      _guarded('/settings/profile', const ProfileEditScreen()),
       _guarded('/settings/connected-accounts', const ConnectedAccountsScreen()),
       _guarded('/settings/guardian-mode', const GuardianModeScreen()),
       _guarded('/settings/username', const UsernameSettingsScreen()),

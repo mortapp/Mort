@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/user_facing_error.dart';
 import '../../core/theme/mort_spacing.dart';
 import '../../core/utils/financial_math.dart';
 import '../../core/widgets/mort_widgets.dart';
@@ -29,8 +30,19 @@ class FinancialDashboardCard extends ConsumerWidget {
     final alerts = ref.watch(financialAlertsProvider(year));
 
     return summary.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      loading: () => const MortSkeletonCard(),
+      error: (error, _) => MortErrorState(
+        title: 'Earnings summary unavailable',
+        message: userFacingError(error),
+        action: MortButton(
+          label: 'Retry',
+          icon: Icons.refresh,
+          onPressed: () {
+            ref.invalidate(financialSummaryProvider(year));
+            ref.invalidate(financialAlertsProvider(year));
+          },
+        ),
+      ),
       data: (data) {
         final levels =
             alerts.asData?.value.alerts
