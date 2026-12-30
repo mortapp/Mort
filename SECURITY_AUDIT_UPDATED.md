@@ -11,7 +11,7 @@ Reviewed heads: Mort #153 `bccbf006`, #154 `7a01e48a`, #155 `7d875a3a`, #156 `cb
 |---|---|---|---|
 | H-01 | High | VERIFIED COMPLETE on isolated databases after this branch | Teen session could previously set `mort.internal_update` and change `guardian_setup_status`. After the fix, the write is denied and the stored value stays `not_started`. |
 | H-02 | High | VERIFIED COMPLETE on isolated databases | Client DOB updates fail. Server onboarding RPC wrote `2011-05-01` for a school-email teen on the generic chain. |
-| H-03 | High | VERIFIED COMPLETE on the generic chain; production replica has no ad RPC | Generic `get_ad_eligibility` denied teen and unknown-DOB rewarded ads and allowed an eligible adult. Replica has `user_ad_preferences` but no `get_ad_eligibility`. Flutter already fails closed if the RPC is missing. |
+| H-03 | High | VERIFIED COMPLETE on both isolated databases for eligibility | Generic and replica `get_ad_eligibility` denied teen and unknown-DOB rewarded ads and allowed an eligible adult. Replica still has no Spark grant RPC; that skip is not a pass. |
 | H-04 | High | IMPLEMENTED BUT UNVERIFIED | Flutter prefers the production pause RPC. Pending SQL wraps `set_teen_pause`. Device and live catalog checks were not run. |
 | H-05 | High | INCOMPLETE | Two schemas remain. This branch added generic onboarding compatibility only. |
 | H-06 | High | VERIFIED COMPLETE on the replica replay | `private.is_eligible_guardian_of` exists after `20261203142300`. |
@@ -21,9 +21,9 @@ Reviewed heads: Mort #153 `bccbf006`, #154 `7a01e48a`, #155 `7d875a3a`, #156 `cb
 | M-03 | Medium | IMPLEMENTED BUT UNVERIFIED | Config declaration exists. Deployed gateway flag was not read. |
 | M-04 | Medium | VERIFIED COMPLETE on both isolated databases | Adult staff grant authorized; minor staff grant denied. |
 | M-05 | Medium | IMPLEMENTED BUT UNVERIFIED | `is_admin()` rebind is in source. Live admin grants were not inspected. |
-| M-06 | Medium | INCOMPLETE | mort-web #51 still grants `UPDATE (guardian_setup_status)`. |
+| M-06 | Medium | IMPLEMENTED BUT UNVERIFIED | mort-web PR #52 revokes the client grant. Production apply of that migration was not performed. |
 | M-07 | Medium | IMPLEMENTED BUT UNVERIFIED | `send-push` requires a bearer and binds non-service callers to their own recipient. Deployed secret was not inspected. |
-| M-08 | Medium | INCOMPLETE | RTDN still authenticates with a shared header, then re-checks the purchase with Google. Pub/Sub identity is not verified. |
+| M-08 | Medium | IMPLEMENTED BUT UNVERIFIED | RTDN still requires the shared header. When `MORT_GOOGLE_PLAY_RTDN_AUDIENCE` is set, it also verifies a Google ID token. The audience is not configured here. |
 | M-09 | Medium | IMPLEMENTED BUT UNVERIFIED | Generic team-hustle RLS is in source. |
 | M-10 | Medium | BLOCKED BY EXTERNAL APPROVAL | Hosted Auth confirmation and leaked-password settings need dashboard access. |
 | L-01 | Low | IMPLEMENTED BUT UNVERIFIED | Flutter web now uses `MortSecureSessionStorage` instead of `SharedPreferencesLocalStorage`. Browser runtime was not exercised. |

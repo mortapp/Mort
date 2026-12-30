@@ -30,7 +30,7 @@ See `SECURITY_AUDIT_UPDATED.md`.
 See `SECURITY_TEST_EXECUTION_REPORT.md`.
 
 Generic chain: `security-role-guards PASS`, with Safety Ping skipped because that helper is absent on the generic schema.
-Production replica: `security-role-guards PASS`, with ad RPCs skipped because they are absent on that replica.
+Production replica after the eligibility RPC was installed: `security-role-guards PASS`, including teen rewarded-ad denial. Spark grant RPC remained absent and was skipped.
 Full `supabase start` failed and was not counted as a pass.
 
 ## 4. Changed files and commits
