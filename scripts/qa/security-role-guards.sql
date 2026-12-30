@@ -208,9 +208,8 @@ declare
   v_allowed boolean;
   v_spark jsonb;
 begin
-  if to_regprocedure('public.get_ad_eligibility(text,public.ad_format)') is null
-     or to_regprocedure('public.grant_mort_spark_reward(uuid)') is null then
-    raise notice 'SKIP ad eligibility RPCs absent on this schema';
+  if to_regprocedure('public.get_ad_eligibility(text,public.ad_format)') is null then
+    raise notice 'SKIP ad eligibility RPC absent on this schema';
     return;
   end if;
 
@@ -229,9 +228,13 @@ begin
   if coalesce(v_allowed, true) then
     raise exception 'FAIL teen rewarded ads allowed';
   end if;
-  v_spark := public.grant_mort_spark_reward('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1');
-  if coalesce((v_spark->>'ok')::boolean, true) then
-    raise exception 'FAIL teen spark grant allowed';
+  if to_regprocedure('public.grant_mort_spark_reward(uuid)') is null then
+    raise notice 'SKIP spark grant RPC absent on this schema';
+  else
+    v_spark := public.grant_mort_spark_reward('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1');
+    if coalesce((v_spark->>'ok')::boolean, true) then
+      raise exception 'FAIL teen spark grant allowed';
+    end if;
   end if;
   reset role;
 

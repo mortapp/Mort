@@ -479,7 +479,7 @@ jobs:
       - name: Run defensive security role guards on the local replica
         run: |
           docker exec -i supabase_db_mort-production-replica \
-            psql -U postgres -v ON_ERROR_STOP=1 -f - < scripts/qa/security-role-guards.sql
+            psql -U supabase_admin -v ON_ERROR_STOP=1 -f - < scripts/qa/security-role-guards.sql
       - if: always()
         uses: actions/upload-artifact@v4
         with:
