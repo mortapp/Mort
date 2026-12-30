@@ -24,6 +24,17 @@ class LegalContractRepository extends RepositoryBase {
     );
   }
 
+  Future<Map<String, dynamic>> publishedLegalDocument(
+    String documentKey,
+  ) async {
+    return _map(
+      await client.rpc(
+        'get_published_legal_document',
+        params: {'p_document_key': documentKey},
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> acceptLegalVersion({
     required String versionId,
     required bool teenSummaryViewed,

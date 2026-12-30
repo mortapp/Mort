@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_mort/core/widgets/mort_widgets.dart';
 import 'package:flutter_mort/features/auth/unified_auth_screen.dart';
+import 'package:flutter_mort/data/repositories/legal_contract_repository.dart';
+import 'package:flutter_mort/data/repositories/providers.dart';
 import 'package:flutter_mort/features/mort_screens.dart';
 import 'package:go_router/go_router.dart';
 
@@ -71,9 +73,30 @@ GoRouter _onboardingRouter({required String initialLocation}) {
   );
 }
 
+class _PublishedLegalRepository extends LegalContractRepository {
+  @override
+  Future<Map<String, dynamic>> publishedLegalDocument(
+    String documentKey,
+  ) async {
+    return {
+      'ok': true,
+      'document_key': documentKey,
+      'title': 'Published $documentKey',
+      'version_label': 'PUB-QA',
+      'content_markdown':
+          'Published catalog text for $documentKey used by widget QA.',
+    };
+  }
+}
+
 Future<void> _pumpPublicRouter(WidgetTester tester, GoRouter router) async {
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        legalContractRepositoryProvider.overrideWithValue(
+          _PublishedLegalRepository(),
+        ),
+      ],
       child: MaterialApp.router(
         theme: mortTestTheme(ThemeData()),
         routerConfig: router,

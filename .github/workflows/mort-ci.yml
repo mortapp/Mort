@@ -403,6 +403,13 @@ jobs:
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: node --test scripts/qa/pass2-stripe-schedule-and-web-contract.test.mjs
       - run: node --test scripts/qa/pass3-web-contract.test.mjs
+      - run: node --test scripts/qa/youth-eligibility-and-store-contract.test.mjs
+      - name: Run youth eligibility checks against local PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql
+          sudo service postgresql start
+          node scripts/qa/run-youth-eligibility-sql.mjs
       - run: git diff --check
       - run: |
           git status --short

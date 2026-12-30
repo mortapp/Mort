@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/utils/date_of_birth.dart';
 import '../../../core/widgets/mort_widgets.dart';
 import '../../../data/models/profile.dart';
 import '../../../data/repositories/providers.dart';
@@ -48,7 +49,10 @@ class _MortNativeRewardedAdButtonState
 
   bool _teenOrUnknown() {
     final profile = ref.read(currentProfileProvider).asData?.value;
-    return profile?.role != UserRole.adult;
+    final dob = profile?.dob;
+    if (dob == null) return true;
+    final age = DateOfBirthParser.ageOn(dob, DateTime.now());
+    return age < 18 || profile?.role != UserRole.adult;
   }
 
   Future<void> _loadIfNeeded() async {
