@@ -16,6 +16,7 @@
 /temp_zip/
 *.log
 .env
+supabase/functions/.env
 .env.local
 .env.production
 .env.*.local

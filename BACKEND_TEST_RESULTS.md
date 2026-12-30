@@ -27,7 +27,7 @@ These results were produced in this pass. Earlier reports were not reused as pro
 
 Node contract tests: `backend-authorization-stabilization`, `play-release-qa-target`, `guardian-dec3-contract`, `staff-role-active-status`.
 
-The avatar-url failure happened because this local stack was started without the Edge Runtime. The storage and profile-attach assertions in that script passed. That function call is unverified here.
+On 2026-12-30, with the Edge Runtime running and local `SUPPORT_SCHEMA_READY=true`, `qa-avatar-storage.mjs`, `qa-ai-cost-prompt-boundary.mjs`, `qa-ai-safety-edge.mjs`, `qa-support-chatbot.mjs`, and `qa-support-human-operations.mjs` passed. Without that local flag, `support-chat` returned HTTP 503.
 
 A consented teen rewarded-ad RPC check was interrupted when the local stack was stopped. The unconsented teen call returned `allowed: false`. The Spark denial for the teen account returned `rewarded_ads_disabled_for_teens`.
 
@@ -40,6 +40,14 @@ On the rebuilt replica, `guardian_setup_status` UPDATE was temporarily re-grante
 - still rejected the write after the grant was restored, with `guardian_setup_status_requires_server`
 
 The transaction was rolled back. `grant_mort_spark_reward` and `get_ad_eligibility` are not present on the production replica, so those parts of the PR #150 migration did not execute there. They were tested on the generic chain after `20261223190000`.
+
+## CI on head `4c24b32d`
+
+| Check | Result |
+|---|---|
+| stripe-local-regression | Failed on 2026-12-23. The privacy fixture passed. `qa-ai-cost-prompt-boundary.mjs` failed because local `support-chat` returned 503 while `SUPPORT_SCHEMA_READY` was unset. |
+| Other required local jobs | Passed |
+| stripe-hosted-regression, stripe-provider-e2e | Skipped. Not a pass. |
 
 ## CI on previous head `dc6d57b`
 

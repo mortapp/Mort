@@ -48,6 +48,9 @@ This pass changes:
 - `BACKEND_TEST_RESULTS.md`
 - `BACKEND_BLOCKERS.md`
 - `BACKEND_RELEASE_REPORT.md`
+- `scripts/local-supabase-start.ps1`
+- `.gitignore`
+- `scripts/qa/backend-authorization-stabilization.test.mjs`
 
 Earlier commit on this branch: `dc6d57b0` `fix(backend): stabilize authz, repair generic migrations, and harden Edge Functions`.
 

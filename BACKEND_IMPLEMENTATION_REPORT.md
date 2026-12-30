@@ -46,6 +46,10 @@ Production-shaped pending migration `20261223191000_profile_eligibility_guards.s
 
 Avatar QA scripts now attach `avatar_path` only. Clients are no longer granted `avatar_moderation_status`.
 
+## Local support runtime for CI
+
+`scripts/local-supabase-start.ps1` writes `SUPPORT_SCHEMA_READY=true` into gitignored `supabase/functions/.env` before `supabase start`. The generic chain already has the support tables. Hosted production stays fail-closed until an owner sets that secret there. Without the local flag, `support-chat` returns 503 and `qa-ai-cost-prompt-boundary.mjs` fails.
+
 ## Not changed
 
 Production database, Auth dashboard, deployed functions, Stripe live controls, verification intake, support enablement, teen age range 13-17, and the Android AAB.

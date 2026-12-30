@@ -9,6 +9,14 @@ function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
+test('local Supabase start enables the support runtime only through a gitignored env file', () => {
+  const start = read('scripts/local-supabase-start.ps1');
+  assert.match(start, /SUPPORT_SCHEMA_READY=true/);
+  assert.match(start, /supabase\\functions\\\.env/);
+  assert.match(read('.gitignore'), /supabase\/functions\/\.env/);
+  assert.match(read('supabase/functions/support-chat/index.ts'), /supportSchemaReady/);
+});
+
 test('generic chain no longer contains production-only December migrations', () => {
   for (const name of [
     '20261203142405_guardian_optionality_unlink_legacy_consent.sql',
