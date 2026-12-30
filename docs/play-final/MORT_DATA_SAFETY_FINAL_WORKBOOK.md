@@ -24,10 +24,14 @@ This workbook is a code/schema recommendation for version `0.9.14+104`. The adul
 
 Bundled SDK conclusion: Supabase, secure storage, local auth, image picker,
 geolocation/geocoding, Firebase Core/Messaging, Sentry, device/package info, URL
-launcher, cached images, and Flutter runtime remain. Firebase remote push and
-Sentry crash reporting are fail-closed and uninitialized in the closed-test
-profile. AdMob and RevenueCat SDKs are not bundled. Verify the final dependency,
-Play SDK Index, and bundle reports before checking Play fields.
+launcher, cached images, Flutter runtime, and `google_mobile_ads` remain.
+Firebase remote push and Sentry crash reporting are fail-closed and uninitialized
+unless configured. `google_mobile_ads` is compiled into the Flutter client.
+`ADS_ENABLED` defaults false. Android removes advertising-ID permissions.
+Rewarded ads stay denied for teen and under-18 accounts, including under-18
+accounts in the Adult role. RevenueCat / `purchases_flutter` is not bundled.
+Verify the final dependency, Play SDK Index, and the exact uploaded AAB before
+checking Play fields. This workbook is not a store submission.
 
 - [ ] Owner confirms each category against the exact accepted AAB.
 - [ ] Owner confirms encryption, retention, deletion, and processor statements.

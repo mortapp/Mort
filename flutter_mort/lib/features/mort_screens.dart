@@ -6608,22 +6608,85 @@ class _SettingsAction {
   final String route;
 }
 
-class LegalDocScreen extends StatelessWidget {
+class LegalDocScreen extends ConsumerStatefulWidget {
   const LegalDocScreen({super.key, required this.title});
 
   final String title;
 
   @override
+  ConsumerState<LegalDocScreen> createState() => _LegalDocScreenState();
+}
+
+class _LegalDocScreenState extends ConsumerState<LegalDocScreen> {
+  late Future<Map<String, dynamic>> _documentFuture;
+
+  String get _documentKey => switch (widget.title.toLowerCase()) {
+    'terms' => 'terms',
+    'privacy' => 'privacy',
+    'community rules' => 'community-rules',
+    'teen safety' => 'teen-safety',
+    _ => widget.title.toLowerCase().replaceAll(' ', '_'),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _documentFuture = _load();
+  }
+
+  Future<Map<String, dynamic>> _load() => ref
+      .read(legalContractRepositoryProvider)
+      .publishedLegalDocument(_documentKey);
+
+  @override
   Widget build(BuildContext context) {
     return FeatureScaffoldScreen(
-      eyebrow: 'Legal draft',
-      title: title,
+      eyebrow: 'Published document',
+      title: widget.title,
       description:
-          'Review MORT policies, safety standards, and support options. Account access does not replace legal or safety review.',
-      children: const [
-        MortPaymentDisclaimer(),
-        SizedBox(height: MortSpacing.sm),
-        MortSafetyBanner(),
+          'This screen shows the current published document from the MORT legal catalog.',
+      children: [
+        FutureBuilder<Map<String, dynamic>>(
+          future: _documentFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const MortSkeletonCard();
+            }
+            if (snapshot.hasError) {
+              return MortErrorState(
+                title: 'Document unavailable',
+                message: userFacingError(snapshot.error),
+              );
+            }
+            final document = snapshot.data ?? const <String, dynamic>{};
+            final markdown = document['content_markdown']?.toString() ?? '';
+            if (document['ok'] != true || markdown.trim().isEmpty) {
+              return MortEmptyState(
+                title: 'Published document unavailable',
+                message:
+                    document['message']?.toString() ??
+                    'The published document is not available.',
+              );
+            }
+            return MortCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Version ${document['version_label']}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: MortSpacing.sm),
+                  SelectableText(markdown),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        const MortPaymentDisclaimer(),
+        const SizedBox(height: MortSpacing.sm),
+        const MortSafetyBanner(),
       ],
       actions: [
         MortAction(

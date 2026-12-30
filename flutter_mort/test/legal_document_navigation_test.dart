@@ -1,10 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_mort/core/widgets/mort_widgets.dart';
+import 'package:flutter_mort/data/repositories/legal_contract_repository.dart';
+import 'package:flutter_mort/data/repositories/providers.dart';
 import 'package:flutter_mort/features/mort_screens.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'helpers/mort_widget_harness.dart';
+
+class _PublishedLegalRepository extends LegalContractRepository {
+  @override
+  Future<Map<String, dynamic>> publishedLegalDocument(
+    String documentKey,
+  ) async {
+    return {
+      'ok': true,
+      'document_key': documentKey,
+      'title': 'Published $documentKey',
+      'version_label': 'PUB-QA',
+      'content_markdown':
+          'Published catalog text for $documentKey used by widget QA.',
+    };
+  }
+}
+
+Widget _app(GoRouter router) {
+  return ProviderScope(
+    overrides: [
+      legalContractRepositoryProvider.overrideWithValue(
+        _PublishedLegalRepository(),
+      ),
+    ],
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
 
 void main() {
   testMortWidgets('legal document action returns to its invoking route', (
@@ -34,9 +64,14 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(_app(router));
     await tester.tap(find.text('Open terms'));
     await tester.pumpAndSettle();
+
+    expect(
+      find.text('Published catalog text for terms used by widget QA.'),
+      findsOneWidget,
+    );
 
     final action = find.byWidgetPredicate(
       (widget) => widget is MortButton && widget.label == 'Back',
@@ -70,7 +105,12 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(_app(router));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Published catalog text for terms used by widget QA.'),
+      findsOneWidget,
+    );
     final action = find.byWidgetPredicate(
       (widget) => widget is MortButton && widget.label == 'Back',
     );
