@@ -13,6 +13,19 @@ try {
   throw "Docker is installed but the daemon is not running. Start Docker Desktop, then rerun this script."
 }
 
+# Local Edge Functions read secrets from supabase/functions/.env.
+# The generic chain already contains the support schema, so local QA must
+# enable the runtime. This file is gitignored and does not change hosted
+# production, which stays fail-closed until SUPPORT_SCHEMA_READY is set there.
+$functionsEnv = Join-Path (Get-Location) "supabase\functions\.env"
+$existing = ""
+if (Test-Path -LiteralPath $functionsEnv) {
+  $existing = Get-Content -LiteralPath $functionsEnv -Raw
+}
+if ($existing -notmatch '(?m)^SUPPORT_SCHEMA_READY=') {
+  Add-Content -LiteralPath $functionsEnv -Value "SUPPORT_SCHEMA_READY=true"
+}
+
 Write-Host "Starting local Supabase only. This does not touch the linked remote project." -ForegroundColor Cyan
 $result = Invoke-SupabaseCli -Arguments @("start")
 $result.Output

@@ -5,11 +5,11 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const guardian = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261203142405_guardian_optionality_unlink_legacy_consent.sql'),
+  path.join(root, 'supabase/production-baseline-migrations/20261203142405_guardian_optionality_unlink_legacy_consent.sql'),
   'utf8',
 );
 const probes = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261203143819_fk_indexes_and_guardian_probe_grants.sql'),
+  path.join(root, 'supabase/production-baseline-migrations/20261203143819_fk_indexes_and_guardian_probe_grants.sql'),
   'utf8',
 );
 const staff = fs.readFileSync(

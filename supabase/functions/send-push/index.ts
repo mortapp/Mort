@@ -102,6 +102,11 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") {
     return correlatedJson({ ok: false, code: "post_required" }, 405, traceId);
   }
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!/^Bearer\s+\S+/i.test(authorization)) {
+    structuredLog("warn", "push.authorization_rejected", traceId);
+    return correlatedJson({ ok: false, code: "push_authorization_required" }, 401, traceId);
+  }
   const suppliedSecret = request.headers.get("x-mort-push-secret") ?? "";
   if (!constantTimeEqual(invokeSecret, suppliedSecret)) {
     structuredLog("warn", "push.authorization_rejected", traceId);
