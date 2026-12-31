@@ -1,4 +1,4 @@
-import { assertUuid, authenticate, json, options, readJson, requireRateLimit, runtime, safeError } from "../_shared/stripe.ts";
+import { assertUuid, authenticate, json, options, readJson, requireRateLimit, runtime, safeError, STRIPE_API_VERSION } from "../_shared/stripe.ts";
 
 type PaymentRequest = {
   quote_id?: unknown;
@@ -115,7 +115,7 @@ Deno.serve(async (request: Request) => {
 
     const ephemeralKey = await stripeRuntime.stripe.ephemeralKeys.create(
       { customer: customerId },
-      { apiVersion: "2026-03-25.dahlia" },
+      { apiVersion: STRIPE_API_VERSION },
     );
     const { data: recorded, error: recordError } = await context.serviceClient.rpc(
       "stripe_server_record_payment_intent_v2",

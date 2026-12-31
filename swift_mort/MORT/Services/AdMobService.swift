@@ -39,7 +39,10 @@ final class AdMobService {
         isStarted = true
     }
 
-    func decision(placement: String, format: String, adFree: Bool) async -> AdDecision {
+    func decision(placement: String, format: String, adFree: Bool, teenOrUnknown: Bool = true) async -> AdDecision {
+        if format == "rewarded" && teenOrUnknown {
+            return AdDecision(canShow: false, reason: "Rewarded ads are disabled for teen users until legal review approves placements.", adUnitID: nil, requestNonPersonalized: true)
+        }
         guard !Self.sensitivePlacements.contains(placement) else {
             return AdDecision(canShow: false, reason: "Ads are blocked on safety-sensitive screens.", adUnitID: nil, requestNonPersonalized: true)
         }

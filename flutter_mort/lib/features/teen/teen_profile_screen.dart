@@ -219,8 +219,8 @@ class _TeenProfileBody extends ConsumerWidget {
             ),
         const MortSectionLabel(label: 'Account'),
         MortButton(
-          label: 'Edit profile',
-          icon: Icons.edit_outlined,
+          label: 'Profile details',
+          icon: Icons.badge_outlined,
           onPressed: () => context.push('/teen/profile/edit'),
         ),
         const SizedBox(height: MortSpacing.md),

@@ -113,6 +113,12 @@ test('Stripe account is owned by the guardian, never provisioned from teen ident
   assert.match(connectHelper, /v2\.core\.accounts\.create/);
   assert.doesNotMatch(createAccount, /stripe\.accounts\.create/);
   assert.match(createAccount, /stripeRuntime\.mode !== "sandbox"/);
+  assert.ok(
+    createAccount.indexOf('runtime(context, false, true)') <
+      createAccount.indexOf('assertUuid(payload.teen_id, "teen_id")'),
+    'connected-account creation must fail closed on the Stripe runtime gate before teen_id validation',
+  );
+  assert.match(createAccount, /stripe_connect_guardian_review_required/);
 });
 
 test('onboarding and account status are guardian-authenticated and teen-scoped', () => {

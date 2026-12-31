@@ -68,6 +68,15 @@ async function cleanupMutualTrustData(users) {
                where participant.incident_id = incident.id
                  and participant.user_id = any($1::uuid[])
              )
+             or exists (
+               select 1
+               from public.safety_reports report
+               where report.id = incident.initial_safety_report_id
+                 and (
+                   report.reporter_id = any($1::uuid[])
+                   or report.reported_user_id = any($1::uuid[])
+                 )
+             )
         `,
         [userIds],
       );

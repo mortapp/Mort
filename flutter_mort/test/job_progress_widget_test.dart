@@ -122,6 +122,7 @@ void main() {
       expect(find.text('Confirm job finish'), findsOneWidget);
       expect(find.text('Finish PIN refused'), findsOneWidget);
       expect(find.text('Person mismatch - Unavailable'), findsOneWidget);
+      expect(find.text('Upload proof'), findsOneWidget);
     },
   );
 

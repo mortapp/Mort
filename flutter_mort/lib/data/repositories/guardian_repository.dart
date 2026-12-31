@@ -87,10 +87,25 @@ class GuardianRepository extends RepositoryBase {
     bool paused, {
     String? reason,
   }) async {
-    await client.rpc(
-      'set_teen_pause',
-      params: {'p_teen_id': teenId, 'p_paused': paused, 'p_reason': reason},
-    );
+    try {
+      final production = await client.rpc(
+        'mort_set_guardian_pause_v1',
+        params: {'p_teen_id': teenId, 'p_paused': paused},
+      );
+      if (production is Map && production['ok'] == false) {
+        throw MortCodedError(
+          (production['code'] as String?) ?? 'guardian_pause_rejected',
+          'Guardian pause could not be updated.',
+        );
+      }
+      return;
+    } catch (error) {
+      if (error is MortCodedError) rethrow;
+      await client.rpc(
+        'set_teen_pause',
+        params: {'p_teen_id': teenId, 'p_paused': paused, 'p_reason': reason},
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> listConnections() async {

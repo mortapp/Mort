@@ -243,6 +243,18 @@ try {
   );
 
   await client.query(
+    `delete from private.user_roles where user_id = $1 and role = 'admin'::public.mort_role`,
+    [authUsers.admin]
+  );
+  await client.query(
+    `
+      insert into private.user_roles (user_id, role, granted_by)
+      values ($1, 'admin'::public.mort_role, $1)
+    `,
+    [authUsers.admin]
+  );
+
+  await client.query(
     `delete from public.admin_role_assignments where user_id = $1 and revoked_at is null`,
     [authUsers.admin]
   );

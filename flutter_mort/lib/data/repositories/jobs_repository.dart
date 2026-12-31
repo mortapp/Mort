@@ -136,7 +136,8 @@ class JobsRepository extends RepositoryBase {
         .from('jobs')
         .select(_jobSelect)
         .eq('poster_id', id)
-        .order('updated_at', ascending: false);
+        .order('updated_at', ascending: false)
+        .limit(100);
     return _jobs(rows);
   }
 

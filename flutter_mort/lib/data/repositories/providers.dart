@@ -376,6 +376,7 @@ void invalidateUserScopedProviders(WidgetRef ref) {
   ref.invalidate(accountTrustRepositoryProvider);
   ref.invalidate(accountDeletionRepositoryProvider);
   ref.invalidate(adminRepositoryProvider);
+  ref.invalidate(missionPilotRepositoryProvider);
   ref.invalidate(financialRepositoryProvider);
   ref.invalidate(financialSummaryProvider);
   ref.invalidate(financialAlertsProvider);

@@ -57,6 +57,8 @@ class _FakeApplicationsRepository extends ApplicationsRepository {
     teenAvatarPath: null,
   );
 
+  Duration updateDelay = Duration.zero;
+
   @override
   Future<MortApplication> updateStatus(
     String applicationId,
@@ -65,6 +67,9 @@ class _FakeApplicationsRepository extends ApplicationsRepository {
     DateTime? expectedUpdatedAt,
   }) async {
     statusUpdates.add(action);
+    if (updateDelay > Duration.zero) {
+      await Future<void>.delayed(updateDelay);
+    }
     return _application(applicationId);
   }
 
@@ -203,6 +208,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Open job progress'), findsOneWidget);
+        expect(
+          find.text(
+            view == ApplicationView.teen ? 'Upload proof' : 'Review proof',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Start job'), findsNothing);
         expect(find.text('Mark complete'), findsNothing);
 
@@ -214,4 +225,23 @@ void main() {
       },
     );
   }
+
+  testMortWidgets(
+    'adult accept ignores a second tap while the first is in flight',
+    (tester) async {
+      final repository = _FakeApplicationsRepository()
+        ..updateDelay = const Duration(milliseconds: 80);
+      await tester.pumpWidget(
+        _app(view: ApplicationView.adult, repository: repository),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept applicant'));
+      await tester.pump();
+      await tester.tap(find.text('Accept applicant'));
+      await tester.pumpAndSettle();
+
+      expect(repository.statusUpdates, ['accepted']);
+    },
+  );
 }

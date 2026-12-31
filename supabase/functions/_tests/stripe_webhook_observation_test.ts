@@ -115,7 +115,11 @@ for (const source of ["platform", "connect"] as const) {
   for (const [type, kind] of Object.entries(webhookRoutes[source])) {
     Deno.test(`subscribed ${source}/${type} has a defined result`, async () => {
       const target = targetFor(
-        event(type, ids[kind], source === "connect" ? ids.account : undefined),
+        event(
+          type,
+          type === "account.application.deauthorized" ? "ca_test" : ids[kind],
+          source === "connect" ? ids.account : undefined,
+        ),
         source,
       );
       assert.ok(target);

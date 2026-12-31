@@ -41,6 +41,8 @@ const platformEventTypes = new Set([
   "charge.dispute.created",
   "charge.dispute.updated",
   "charge.dispute.closed",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
   "transfer.created",
   "transfer.updated",
   "transfer.reversed",
@@ -53,6 +55,7 @@ const platformEventTypes = new Set([
 const connectEventTypes = new Set([
   "account.updated",
   "account.deleted",
+  "account.application.deauthorized",
   "payout.created",
   "payout.updated",
   "payout.paid",

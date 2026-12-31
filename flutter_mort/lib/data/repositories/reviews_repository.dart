@@ -41,7 +41,8 @@ class ReviewsRepository extends RepositoryBase {
         .select()
         .eq('subject_id', requireUserId())
         .eq('moderation_status', 'approved')
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(100);
     return List<Map<String, dynamic>>.from(
       rows as List,
     ).map(MortReview.fromMap).toList(growable: false);

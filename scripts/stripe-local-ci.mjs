@@ -121,6 +121,9 @@ export function localEnvironment(status, ports) {
     EXPO_PUBLIC_SUPABASE_URL: api, EXPO_PUBLIC_SUPABASE_ANON_KEY: vars.ANON_KEY,
     SUPABASE_DB_URL: db, SUPABASE_SERVICE_ROLE_KEY: vars.SERVICE_ROLE_KEY,
     MORT_QA_LOCAL_SUPABASE: "true", MORT_STRIPE_MODE: "sandbox",
+    // Isolated local generic chain includes the support schema. Production
+    // keeps SUPPORT_SCHEMA_READY unset until staffing is authorized.
+    SUPPORT_SCHEMA_READY: "true",
   };
 }
 
@@ -130,8 +133,12 @@ async function main() {
     throw new Error("Usage: stripe-local-ci.mjs [--occupy-default-db-port]");
   }
   // Do not pass any ambient hosted/provider secrets through to local Supabase or its tests.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(SUPABASE_|EXPO_PUBLIC_SUPABASE_|PLAY_REVIEW_|STRIPE_|MORT_STRIPE_|MORT_QA_|MORT_SUPABASE_|PG)/i.test(key)));
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      !/^(SUPABASE_|EXPO_PUBLIC_SUPABASE_|PLAY_REVIEW_|STRIPE_|MORT_STRIPE_|MORT_QA_|MORT_SUPABASE_|PG)/i.test(key))),
+    // Local isolated replay only. Do not treat this as production enablement.
+    SUPPORT_SCHEMA_READY: "true",
+  };
   const blocker = args.length ? await listen(54322).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
     console.log("[stripe-local-ci] Default DB port 54322 is already occupied; leaving its owner alone.");
@@ -171,6 +178,11 @@ async function main() {
         }
         const config = join(dest, "config.toml");
         writeFileSync(config, isolatedConfig(id, ports)(readFileSync(config, "utf8")));
+        // Local Edge Functions load secrets from supabase/functions/.env on
+        // `supabase start`. The Node test process env is not visible inside
+        // the function runtime. Isolated generic replay includes the support
+        // schema; production keeps SUPPORT_SCHEMA_READY unset.
+        writeFileSync(join(dest, "functions", ".env"), "SUPPORT_SCHEMA_READY=true\n");
         attemptedStart = true;
         console.log(`[stripe-local-ci] Attempt ${attempt}: ${id}, API ${ports[0]}, DB ${ports[1]}, shadow ${ports[2]}.`);
         const start = stack("start", "--debug");

@@ -58,14 +58,17 @@ Deno.serve(async (request: Request) => {
     const context = await authenticate(request);
     await requireRateLimit(context, "stripe_connected_account_status");
     const payload = await readJson<{ teen_id?: unknown }>(request);
-    const teenId = assertUuid(payload.teen_id, "teen_id");
 
     const stripeRuntime = await runtime(context, false, true);
     if (
       stripeRuntime.mode !== "sandbox" || stripeRuntime.environment !== "test"
     ) {
-      return json({ ok: false, code: "stripe_guardian_review_required" }, 403);
+      return json({
+        ok: false,
+        code: "stripe_connect_guardian_review_required",
+      }, 403);
     }
+    const teenId = assertUuid(payload.teen_id, "teen_id");
 
     const { data: prepared, error: prepareError } = await context.serviceClient
       .rpc(
