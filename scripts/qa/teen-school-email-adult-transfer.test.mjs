@@ -24,6 +24,7 @@ test("generic and production school-email migrations transfer personal-email tee
     assert.match(sql, /transfer_teen_without_school_email/);
     assert.match(sql, /get_my_teen_email_policy_v1/);
     assert.match(sql, /role_transferred_to_adult/);
+    assert.doesNotMatch(sql, /'self_reported'/);
     assert.doesNotMatch(sql, /disable row level security/i);
   }
 });

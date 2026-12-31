@@ -369,13 +369,7 @@ begin
     values (v_user_id, 'teen', lower(split_part(coalesce(v_auth_email, ''), '@', 2)), 'personal_email_teen_onboarding_to_adult');
   end if;
 
-  insert into public.verification_cases(user_id, verification_type, status, provider, submitted_at)
-  select v_user_id, 'age', 'pending'::public.mort_verification_status, 'self_reported', now()
-  where not exists (
-    select 1 from public.verification_cases vc
-    where vc.user_id = v_user_id and vc.verification_type = 'age'
-      and vc.status in ('pending'::public.mort_verification_status, 'verified'::public.mort_verification_status)
-  );
+  -- Real age evidence is submitted through the private staff-review workflow.
 
   v_result := private.evaluate_mort_onboarding(v_user_id) || jsonb_build_object('replayed', false);
   if v_transferred then
