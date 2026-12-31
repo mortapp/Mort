@@ -403,6 +403,7 @@ jobs:
       - run: node --test scripts/qa/account-deletion-receipt-wrapper.test.mjs
       - run: node --test scripts/qa/pass2-stripe-schedule-and-web-contract.test.mjs
       - run: node --test scripts/qa/pass3-web-contract.test.mjs
+      - run: node --test scripts/qa/teen-school-email-adult-transfer.test.mjs
       - run: git diff --check
       - run: |
           git status --short
