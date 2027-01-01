@@ -36,7 +36,10 @@ void main() {
       await tester.tap(find.text('Explore').last);
       await tester.pumpAndSettle();
       expect(find.text('Explore content'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('adult-explore-search')), 'Yard work');
+      await tester.enterText(
+        find.byKey(const Key('adult-explore-search')),
+        'Yard work',
+      );
 
       await tester.tap(find.text('Inbox').last);
       await tester.pumpAndSettle();
