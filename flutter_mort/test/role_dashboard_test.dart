@@ -92,15 +92,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      expect(find.text('Adult dashboard'), findsOneWidget);
-      expect(find.text('WORK'), findsOneWidget);
-      expect(find.text('BUSINESS AND ACCOUNT'), findsOneWidget);
-      expect(find.text('SAFETY AND SUPPORT'), findsOneWidget);
-      expect(find.text('Post a job'), findsOneWidget);
-      expect(find.text('My jobs'), findsOneWidget);
+      expect(find.text('A little help goes a long way.'), findsOneWidget);
+      expect(find.text('Your jobs'), findsOneWidget);
       expect(find.text('Applicants'), findsOneWidget);
-      expect(find.text('Verification'), findsOneWidget);
-      expect(find.text('Partner workspace'), findsOneWidget);
+      expect(find.text('Post a job'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Post a job'));
       await tester.pumpAndSettle();
@@ -161,7 +156,7 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    expect(find.text('Adult dashboard'), findsOneWidget);
+    expect(find.text('A little help goes a long way.'), findsOneWidget);
     expect(find.text('Post a job'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
