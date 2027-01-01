@@ -135,12 +135,7 @@ class _AdultNavigationBar extends StatelessWidget {
           children: [
             for (var index = 0; index < _destinations.length; index++)
               Expanded(
-                child: _destination(
-                  context,
-                  index,
-                  palette,
-                  reduceMotion,
-                ),
+                child: _destination(context, index, palette, reduceMotion),
               ),
           ],
         ),
@@ -156,8 +151,7 @@ class _AdultNavigationBar extends StatelessWidget {
   ) {
     final item = _destinations[index];
     final isPost = index == 2;
-    final selected =
-        !isPost && currentIndex == (index > 2 ? index - 1 : index);
+    final selected = !isPost && currentIndex == (index > 2 ? index - 1 : index);
     return Semantics(
       button: true,
       selected: selected,
