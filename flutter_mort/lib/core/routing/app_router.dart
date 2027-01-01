@@ -361,7 +361,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         const JobCreationScreen(),
         role: UserRole.adult,
       ),
-      _guarded('/adult/jobs', const AdultJobsScreen(), role: UserRole.adult),
+      GoRoute(
+        path: '/adult/jobs',
+        redirect: (_, _) => '/adult/explore',
+      ),
       GoRoute(
         path: '/adult/jobs/:id',
         builder: (_, state) => GuardedRoute(
