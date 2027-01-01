@@ -2820,7 +2820,7 @@ _RoleDashboardDefinition _roleDashboardDefinition(
             description:
                 'Manage drafts, open listings, assignments, and completed work.',
             icon: Icons.work_outline_rounded,
-            route: '/adult/jobs',
+            route: '/adult/explore',
           ),
           _DashboardActionDefinition(
             label: 'Applicants',
