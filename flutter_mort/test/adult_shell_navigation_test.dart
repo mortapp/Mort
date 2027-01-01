@@ -99,9 +99,7 @@ GoRouter _adultRouter() => GoRouter(
     ),
     GoRoute(
       path: '/adult/post-job',
-      builder: (_, _) => const MortScreen(
-        children: [Text('Post job content')],
-      ),
+      builder: (_, _) => const MortScreen(children: [Text('Post job content')]),
     ),
   ],
 );
