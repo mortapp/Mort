@@ -246,7 +246,7 @@ class MortHeader extends StatelessWidget {
                   Text(
                     eyebrow!,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: MortColors.silver,
+                      color: MortAdaptivePalette.of(context).textMuted,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.6,
                     ),
@@ -281,13 +281,13 @@ class MortCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(MortSpacing.md),
-    this.color = MortColors.card,
+    this.color,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
 
   @override
@@ -306,7 +306,7 @@ class MortGlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(MortSpacing.md),
-    this.color = MortColors.card,
+    this.color,
     this.onTap,
     this.blur = false,
     this.infoAccent = false,
@@ -323,9 +323,10 @@ class MortGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     return LiquidGlassContainer(
       padding: padding,
-      tint: infoAccent ? MortColors.lightBlue : color,
+      tint: infoAccent ? palette.infoSurface : color ?? palette.surface,
       liveBlur: blur,
       // Callers that explicitly opt into blur (MortGlassSheet, and any
       // future caller passing blur: true) get real blur on Android too,
@@ -378,23 +379,24 @@ class MortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final enabled =
         onPressed != null && style != MortButtonStyle.disabled && !busy;
     final bg = switch (style) {
-      MortButtonStyle.primary => MortColors.silverBright,
-      MortButtonStyle.secondary => MortColors.cardAlt,
+      MortButtonStyle.primary => palette.primary,
+      MortButtonStyle.secondary => palette.surfaceSoft,
       MortButtonStyle.tertiary => Colors.transparent,
       MortButtonStyle.danger => MortColors.dangerDeep,
       MortButtonStyle.ghost => Colors.transparent,
-      MortButtonStyle.disabled => MortColors.line,
+      MortButtonStyle.disabled => palette.border,
     };
     final fg = switch (style) {
-      MortButtonStyle.primary => MortColors.godBlack,
-      MortButtonStyle.secondary => MortColors.text,
-      MortButtonStyle.tertiary => MortColors.silverBright,
-      MortButtonStyle.danger => MortColors.godWhite,
-      MortButtonStyle.ghost => MortColors.silverBright,
-      MortButtonStyle.disabled => MortColors.textMuted,
+      MortButtonStyle.primary => palette.onPrimary,
+      MortButtonStyle.secondary => palette.text,
+      MortButtonStyle.tertiary => palette.primary,
+      MortButtonStyle.danger => Colors.white,
+      MortButtonStyle.ghost => palette.primary,
+      MortButtonStyle.disabled => palette.textMuted,
     };
 
     // Canonical press feedback: one preference-gated selection tick per
@@ -414,17 +416,15 @@ class MortButton extends StatelessWidget {
           : Icon(icon ?? Icons.arrow_forward_rounded, size: 18),
       label: Text(busy ? busyLabel ?? label : label),
       style: ElevatedButton.styleFrom(
-        backgroundColor: style == MortButtonStyle.primary
-            ? Colors.transparent
-            : bg,
+        backgroundColor: bg,
         foregroundColor: fg,
-        disabledBackgroundColor: MortColors.line,
-        disabledForegroundColor: MortColors.textMuted,
+        disabledBackgroundColor: palette.border,
+        disabledForegroundColor: palette.textMuted,
         minimumSize: const Size(48, 52),
         elevation: 0,
         shadowColor: Colors.transparent,
         side: style == MortButtonStyle.secondary
-            ? const BorderSide(color: MortColors.lineStrong)
+            ? BorderSide(color: palette.borderStrong)
             : BorderSide.none,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MortRadii.medium),
@@ -439,10 +439,7 @@ class MortButton extends StatelessWidget {
       opacity: enabled ? 1 : 0.58,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: style == MortButtonStyle.primary
-              ? MortGradients.metallic
-              : null,
-          color: style == MortButtonStyle.primary ? null : bg,
+          color: bg,
           borderRadius: BorderRadius.circular(MortRadii.medium),
           boxShadow: null,
         ),
