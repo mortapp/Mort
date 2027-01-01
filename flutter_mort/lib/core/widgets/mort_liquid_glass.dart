@@ -438,8 +438,8 @@ class MortGlassButton extends StatelessWidget {
     final tint = danger
         ? MortColors.danger
         : primary
-        ? palette.primary
-        : null;
+            ? palette.primary
+            : null;
     return Opacity(
       opacity: enabled ? 1 : 0.52,
       child: LiquidGlassContainer(
