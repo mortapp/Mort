@@ -144,7 +144,6 @@ class MortColors {
   static const accent = Color(0xFFDCE7F2);
 }
 
-
 /// Theme-aware MORT surfaces. Feature code can continue using the legacy
 /// static colors while shared navigation, cards, fields, and headers migrate
 /// to a coherent light-first palette.
