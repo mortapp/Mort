@@ -544,6 +544,7 @@ class MortToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     return SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero,
       minTileHeight: MortSpacing.minTouchTarget,
@@ -551,10 +552,10 @@ class MortToggle extends StatelessWidget {
       subtitle: subtitle == null ? null : Text(subtitle!),
       value: value,
       onChanged: enabled ? onChanged : null,
-      activeThumbColor: MortColors.bg,
-      activeTrackColor: MortColors.silver,
-      inactiveThumbColor: MortColors.textMuted,
-      inactiveTrackColor: MortColors.line,
+      activeThumbColor: palette.onPrimary,
+      activeTrackColor: palette.primary,
+      inactiveThumbColor: palette.textMuted,
+      inactiveTrackColor: palette.border,
     );
   }
 }
@@ -1059,6 +1060,7 @@ class MortAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final initials = (label == null || label!.trim().isEmpty)
         ? 'M'
         : label!
@@ -1070,11 +1072,11 @@ class MortAvatar extends StatelessWidget {
 
     return CircleAvatar(
       radius: radius,
-      backgroundColor: MortColors.raisedBlack,
+      backgroundColor: palette.surfaceSoft,
       child: Text(
         initials,
         style: TextStyle(
-          color: MortColors.silverBright,
+          color: palette.primary,
           fontWeight: FontWeight.w800,
           fontSize: radius * 0.7,
         ),
@@ -1115,10 +1117,10 @@ class MortLoading extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox.square(
+            SizedBox.square(
               dimension: 22,
               child: CircularProgressIndicator(
-                color: MortColors.silverBright,
+                color: MortAdaptivePalette.of(context).primary,
                 strokeWidth: 2.5,
               ),
             ),
@@ -1847,13 +1849,14 @@ class MortProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(99),
       child: LinearProgressIndicator(
         minHeight: 9,
         value: value.clamp(0, 1),
-        backgroundColor: MortColors.line,
-        valueColor: const AlwaysStoppedAnimation<Color>(MortColors.accent),
+        backgroundColor: palette.border,
+        valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
       ),
     );
   }
@@ -1867,6 +1870,7 @@ class MortStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     return Row(
       children: List.generate(total, (index) {
         final active = index <= current;
@@ -1877,7 +1881,7 @@ class MortStepper extends StatelessWidget {
               right: index == total - 1 ? 0 : MortSpacing.xs,
             ),
             decoration: BoxDecoration(
-              color: active ? MortColors.accent : MortColors.line,
+              color: active ? palette.primary : palette.border,
               borderRadius: BorderRadius.circular(99),
             ),
           ),
