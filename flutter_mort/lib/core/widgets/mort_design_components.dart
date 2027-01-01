@@ -328,13 +328,13 @@ class MortJobCard extends StatelessWidget {
             MortStatusChip(
               label: area,
               icon: Icons.location_on_outlined,
-              color: MortColors.lightBlue,
+              color: MortColors.silver,
             ),
             if (verified)
               const MortStatusChip(
                 label: 'Verified adult',
                 icon: Icons.verified_user_outlined,
-                color: MortColors.success,
+                color: MortColors.silverBright,
               ),
           ],
         ),
