@@ -156,7 +156,8 @@ class _AdultNavigationBar extends StatelessWidget {
   ) {
     final item = _destinations[index];
     final isPost = index == 2;
-    final selected = !isPost && currentIndex == (index > 2 ? index - 1 : index);
+    final selected =
+        !isPost && currentIndex == (index > 2 ? index - 1 : index);
     return Semantics(
       button: true,
       selected: selected,
@@ -204,9 +205,7 @@ class _AdultNavigationBar extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: isPost
-                        ? palette.text
-                        : selected
+                    color: isPost || selected
                         ? palette.text
                         : palette.textMuted,
                     fontWeight: selected || isPost
