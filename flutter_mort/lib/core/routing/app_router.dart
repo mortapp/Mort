@@ -197,8 +197,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/adult/home',
-                builder: (_, _) =>
-                    const RoleHomeScreen(role: UserRole.adult),
+                builder: (_, _) => const RoleHomeScreen(role: UserRole.adult),
               ),
             ],
           ),
