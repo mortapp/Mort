@@ -35,10 +35,9 @@ void main() {
 
       for (final label in [
         'ACTIVE JOB',
-        'AVAILABLE NEARBY WORK',
+        'QUICK JOBS',
+        'NEARBY WORK',
         'Safety',
-        'QUICK LINKS',
-        'LEADERBOARD',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
         await tester.ensureVisible(find.text(label));
@@ -114,26 +113,14 @@ void main() {
       final active = teenHome.indexOf('const _TeenActiveJobSection()');
       final nearby = teenHome.indexOf('const _TeenNearbyWorkSection()');
       final safety = teenHome.indexOf('MortSafetyPulse(');
-      final profile = teenHome.indexOf('MortProfileCompletionMeter(');
-      final quickLinks = teenHome.indexOf(
-        "MortSectionLabel(label: 'Quick links')",
-      );
-      final leaderboard = teenHome.indexOf('const _TeenLeaderboardSection()');
-      for (final index in [
-        active,
-        nearby,
-        safety,
-        profile,
-        quickLinks,
-        leaderboard,
-      ]) {
+      for (final index in [active, nearby, safety]) {
         expect(index, isNonNegative);
       }
       expect(active, lessThan(nearby));
       expect(nearby, lessThan(safety));
-      expect(safety, lessThan(profile));
-      expect(profile, lessThan(quickLinks));
-      expect(quickLinks, lessThan(leaderboard));
+      expect(teenHome, isNot(contains('MortProfileCompletionMeter(')));
+      expect(teenHome, isNot(contains("label: 'Quick links'")));
+      expect(teenHome, isNot(contains('_TeenLeaderboardSection()')));
     },
   );
 

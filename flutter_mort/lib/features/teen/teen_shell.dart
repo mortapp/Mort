@@ -122,24 +122,19 @@ class MortTeenDestinationHeader extends StatelessWidget {
 
 const _teenDestinations = [
   MortNavigationDestination(
-    label: 'Dashboard',
-    icon: Icons.grid_view_outlined,
-    selectedIcon: Icons.grid_view_rounded,
+    label: 'Home',
+    icon: Icons.home_outlined,
+    selectedIcon: Icons.home_rounded,
   ),
   MortNavigationDestination(
-    label: 'Jobs',
-    icon: Icons.assignment_outlined,
-    selectedIcon: Icons.assignment_rounded,
+    label: 'Explore',
+    icon: Icons.search_outlined,
+    selectedIcon: Icons.search_rounded,
   ),
   MortNavigationDestination(
-    label: 'Safety',
-    icon: Icons.shield_outlined,
-    selectedIcon: Icons.shield_rounded,
-  ),
-  MortNavigationDestination(
-    label: 'Messages',
-    icon: Icons.chat_bubble_outline_rounded,
-    selectedIcon: Icons.chat_bubble_rounded,
+    label: 'Inbox',
+    icon: Icons.inbox_outlined,
+    selectedIcon: Icons.inbox_rounded,
   ),
   MortNavigationDestination(
     label: 'Profile',

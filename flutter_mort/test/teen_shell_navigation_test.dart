@@ -34,27 +34,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Dashboard content'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('dashboard-search')), 'Yard');
+      expect(find.text('Home content'), findsOneWidget);
 
-      await tester.tap(find.text('Jobs').last);
+      await tester.tap(find.text('Explore').last);
       await tester.pumpAndSettle();
-      expect(find.text('Applications content'), findsOneWidget);
+      expect(find.text('Explore content'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('explore-search')), 'Yard');
+
+      await tester.tap(find.text('Inbox').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Inbox content'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Dashboard content'), findsOneWidget);
+      expect(find.text('Explore content'), findsOneWidget);
       expect(find.text('Yard'), findsOneWidget);
-
-      await tester.tap(find.text('Safety').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Safety content'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Dashboard content'), findsOneWidget);
-      expect(find.text('Yard'), findsOneWidget);
+      expect(find.text('Home content'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -83,9 +82,9 @@ void main() {
         await tester.tap(find.text('Profile').last);
         await tester.pumpAndSettle();
         expect(find.text('Profile content'), findsOneWidget);
-        await tester.tap(find.text('Dashboard').last);
+        await tester.tap(find.text('Home').last);
         await tester.pumpAndSettle();
-        expect(find.text('Dashboard content'), findsOneWidget);
+        expect(find.text('Home content'), findsOneWidget);
       }
 
       expect(find.byType(MortGlassNavigationBar), findsOneWidget);
@@ -101,10 +100,9 @@ GoRouter _teenRouter() => GoRouter(
       builder: (_, _, navigationShell) =>
           TeenShell(navigationShell: navigationShell),
       branches: [
-        _branch('/teen/home', 'Dashboard', includeSearch: true),
-        _branch('/teen/applications', 'Applications'),
-        _branch('/teen/safety', 'Safety'),
-        _branch('/teen/messages', 'Messages'),
+        _branch('/teen/home', 'Home'),
+        _branch('/teen/jobs', 'Explore', includeSearch: true),
+        _branch('/teen/messages', 'Inbox'),
         _branch('/teen/profile', 'Profile'),
       ],
     ),
@@ -125,7 +123,7 @@ StatefulShellBranch _branch(
           Text('$title content'),
           if (includeSearch)
             const TextField(
-              key: Key('dashboard-search'),
+              key: Key('explore-search'),
               decoration: InputDecoration(labelText: 'Search'),
             ),
         ],

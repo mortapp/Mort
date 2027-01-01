@@ -261,8 +261,8 @@ class _TeenJobFeedScreenState extends ConsumerState<TeenJobFeedScreen> {
     return MortScreen(
       children: [
         MortTeenDestinationHeader(
-          eyebrow: 'Teen-safe feed',
-          title: 'Jobs',
+          eyebrow: 'Find local work',
+          title: 'Explore',
           subtitle:
               'Open jobs in your selected area. Exact addresses never appear in the feed.',
           trailing: Row(
