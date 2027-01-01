@@ -2117,147 +2117,10 @@ class RoleHomeScreen extends ConsumerWidget {
     final hasPartnerWorkspace =
         partnerContexts?.asData?.value.isNotEmpty ?? false;
     final title = switch (role) {
-      UserRole.teen => 'Teen home',
+      UserRole.teen => 'Jobs near you',
       UserRole.adult => 'Adult dashboard',
       UserRole.guardian => 'Guardian dashboard',
       UserRole.admin => 'Admin dashboard',
-    };
-    final actions = switch (role) {
-      UserRole.teen => const [
-        MortAction(
-          label: 'Browse jobs',
-          icon: Icons.search,
-          route: '/teen/jobs',
-        ),
-        MortAction(
-          label: 'Applications',
-          icon: Icons.assignment,
-          route: '/teen/applications',
-        ),
-        MortAction(
-          label: 'Saved jobs',
-          icon: Icons.bookmarks_outlined,
-          route: '/teen/saved',
-        ),
-        MortAction(
-          label: 'Profile',
-          icon: Icons.person_outline,
-          route: '/teen/profile',
-        ),
-        MortAction(
-          label: 'Safety Ping',
-          icon: Icons.shield,
-          route: '/teen/safety',
-        ),
-        MortAction(label: 'Messages', icon: Icons.chat, route: '/messages'),
-      ],
-      UserRole.adult => [
-        const MortAction(
-          label: 'Post job',
-          icon: Icons.add_business,
-          route: '/adult/post-job',
-        ),
-        const MortAction(
-          label: 'My jobs',
-          icon: Icons.work,
-          route: '/adult/jobs',
-        ),
-        const MortAction(
-          label: 'Applicants',
-          icon: Icons.groups,
-          route: '/adult/applicants',
-        ),
-        const MortAction(
-          label: 'Verification',
-          icon: Icons.verified,
-          route: '/adult/verification',
-        ),
-        if (hasPartnerWorkspace)
-          const MortAction(
-            label: 'Partner workspace',
-            icon: Icons.account_balance_outlined,
-            route: '/partner/home',
-          ),
-      ],
-      UserRole.guardian => const [
-        MortAction(
-          label: 'Linked teens',
-          icon: Icons.family_restroom,
-          route: '/guardian/linked-teens',
-        ),
-        MortAction(
-          label: 'Approvals',
-          icon: Icons.fact_check,
-          route: '/guardian/approvals',
-        ),
-        MortAction(
-          label: 'Permissions',
-          icon: Icons.tune,
-          route: '/guardian/permissions',
-        ),
-        MortAction(
-          label: 'Safety pings',
-          icon: Icons.health_and_safety,
-          route: '/guardian/safety-pings',
-        ),
-        MortAction(
-          label: 'Activity',
-          icon: Icons.history,
-          route: '/guardian/activity',
-        ),
-      ],
-      UserRole.admin => const [
-        MortAction(
-          label: 'Reports',
-          icon: Icons.report,
-          route: '/admin/reports',
-        ),
-        MortAction(
-          label: 'Verifications',
-          icon: Icons.verified_user,
-          route: '/admin/verifications',
-        ),
-        MortAction(
-          label: 'Restricted queues',
-          icon: Icons.admin_panel_settings_outlined,
-          route: '/admin/restricted-queues',
-        ),
-        MortAction(
-          label: 'Incident cases',
-          icon: Icons.folder_shared_outlined,
-          route: '/admin/incidents',
-        ),
-        MortAction(
-          label: 'Jobs',
-          icon: Icons.work_history,
-          route: '/admin/jobs',
-        ),
-        MortAction(
-          label: 'Monetization',
-          icon: Icons.payments,
-          route: '/admin/monetization',
-        ),
-        MortAction(
-          label: 'Payment operations',
-          icon: Icons.account_balance_wallet_outlined,
-          route: '/admin/payment-operations',
-        ),
-        MortAction(
-          label: 'Operational alerts',
-          icon: Icons.monitor_heart_outlined,
-          route: '/admin/operational-alerts',
-        ),
-        MortAction(
-          label: 'Reviews',
-          icon: Icons.rate_review_outlined,
-          route: '/admin/reviews',
-        ),
-        MortAction(
-          label: 'Support',
-          icon: Icons.support_agent,
-          route: '/admin/support',
-        ),
-      ],
     };
     final dashboard = _roleDashboardDefinition(role, hasPartnerWorkspace);
     return MortScreen(
@@ -2274,9 +2137,24 @@ class RoleHomeScreen extends ConsumerWidget {
             eyebrow: profile?.displayName ?? 'MORT',
             title: title,
             subtitle:
-                'Safety-first workflows and optional perks without paywalling core safety.',
-            trailing: MortNotificationBell(
-              onPressed: () => context.push('/notifications'),
+                'Local work in your area. Exact addresses stay private.',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MortIconButton(
+                  icon: Icons.bookmark_outline_rounded,
+                  tooltip: 'Saved jobs',
+                  onPressed: () => context.push('/teen/saved'),
+                ),
+                MortIconButton(
+                  icon: Icons.shield_outlined,
+                  tooltip: 'Safety Center',
+                  onPressed: () => context.push('/teen/safety'),
+                ),
+                MortNotificationBell(
+                  onPressed: () => context.push('/notifications'),
+                ),
+              ],
             ),
           )
         else
@@ -2309,23 +2187,9 @@ class RoleHomeScreen extends ConsumerWidget {
           const SizedBox(height: MortSpacing.md),
           MortSafetyPulse(
             title: 'Safety',
-            status: 'Tap for the Safety Center, check-ins, and help.',
+            status: 'Check-ins, reporting, and support are always available.',
             onPressed: () => context.push('/teen/safety'),
           ),
-          const SizedBox(height: MortSpacing.md),
-          MortProfileCompletionMeter(
-            value: profile?.completionRatio ?? 0,
-            items: [
-              for (final item in profile?.completionChecklist ?? const [])
-                (label: item.label, complete: item.complete),
-            ],
-            onTap: () => context.push('/teen/profile'),
-          ),
-          const SizedBox(height: MortSpacing.md),
-          MortSectionLabel(label: 'Quick links'),
-          MortQuickActionGrid(actions: actions),
-          const SizedBox(height: MortSpacing.md),
-          const _TeenLeaderboardSection(),
         ] else ...[
           MortGlassButton(
             label: dashboard.primary.label,
@@ -2347,10 +2211,8 @@ class RoleHomeScreen extends ConsumerWidget {
           ],
         ],
         const SizedBox(height: MortSpacing.md),
-        if (role == UserRole.teen || role == UserRole.adult)
-          MortBannerAd(
-            placement: role == UserRole.teen ? 'job_feed' : 'adult_dashboard',
-          ),
+        if (role == UserRole.adult)
+          const MortBannerAd(placement: 'adult_dashboard'),
       ],
     );
   }
@@ -2412,51 +2274,174 @@ class _TeenActiveJobSection extends ConsumerWidget {
   };
 }
 
-class _TeenNearbyWorkSection extends ConsumerWidget {
+class _TeenNearbyWorkSection extends ConsumerStatefulWidget {
   const _TeenNearbyWorkSection();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final feedAsync = ref.watch(
-      openJobsProvider(const JobSearchFilters(limit: 3)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MortSectionLabel(label: 'Available nearby work'),
-        feedAsync.when(
-          loading: () => const MortSkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (state) {
-            if (state.items.isEmpty) {
-              return const MortEmptyState(
+  ConsumerState<_TeenNearbyWorkSection> createState() =>
+      _TeenNearbyWorkSectionState();
+}
+
+class _TeenNearbyWorkSectionState
+    extends ConsumerState<_TeenNearbyWorkSection> {
+  static const _filters = JobSearchFilters(limit: 20);
+
+  final Set<String> _savedJobIds = {};
+  String? _savingJobId;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadSavedJobs());
+  }
+
+  Future<void> _loadSavedJobs() async {
+    try {
+      final jobs = await ref.read(jobsRepositoryProvider).listSavedJobs();
+      if (!mounted) return;
+      setState(() {
+        _savedJobIds
+          ..clear()
+          ..addAll(jobs.map((job) => job.id));
+      });
+    } catch (_) {
+      // Browsing stays available if saved-state hydration fails.
+    }
+  }
+
+  Future<void> _toggleSaved(Job job) async {
+    if (_savingJobId != null) return;
+    final wasSaved = _savedJobIds.contains(job.id);
+    setState(() => _savingJobId = job.id);
+    try {
+      final repository = ref.read(jobsRepositoryProvider);
+      if (wasSaved) {
+        await repository.unsaveJob(job.id);
+      } else {
+        await repository.saveJob(job.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        if (wasSaved) {
+          _savedJobIds.remove(job.id);
+        } else {
+          _savedJobIds.add(job.id);
+        }
+      });
+      MortToast.show(context, wasSaved ? 'Job removed from saved.' : 'Job saved.');
+    } catch (error) {
+      if (mounted) MortToast.show(context, userFacingError(error));
+    } finally {
+      if (mounted) setState(() => _savingJobId = null);
+    }
+  }
+
+  String _safeArea(Job job) {
+    final neighborhood = job.neighborhood?.trim();
+    if (neighborhood?.isNotEmpty == true) return neighborhood!;
+    final cityState = [job.city, job.state]
+        .where((part) => part.trim().isNotEmpty)
+        .join(', ');
+    return cityState.isEmpty ? 'Nearby area' : cityState;
+  }
+
+  String _metadata(Job job) {
+    final parts = <String>[];
+    final poster = job.posterName?.trim();
+    if (poster?.isNotEmpty == true) parts.add('Posted by $poster');
+    final duration = job.estimatedDurationMinutes;
+    if (duration != null && duration > 0) {
+      parts.add('$duration min');
+    }
+    if (!job.isFlexible) parts.add(job.scheduleDisplay);
+    if (parts.isEmpty) return 'Open local job';
+    return parts.join(' · ');
+  }
+
+  Widget _jobCard(Job job) => MortJobCard(
+    title: job.title,
+    category: job.category,
+    area: _safeArea(job),
+    payout: job.payDisplay,
+    subtitle: _metadata(job),
+    verified: job.posterVerified,
+    saved: _savedJobIds.contains(job.id),
+    onSaved: _savingJobId == null ? () => _toggleSaved(job) : null,
+    onTap: () => context.push('/teen/jobs/${job.id}'),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final feedAsync = ref.watch(openJobsProvider(_filters));
+    return feedAsync.when(
+      loading: () => const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MortSectionLabel(label: 'Quick Jobs'),
+          MortSkeletonCard(),
+          SizedBox(height: MortSpacing.md),
+          MortSectionLabel(label: 'Nearby work'),
+          MortSkeletonCard(),
+        ],
+      ),
+      error: (error, _) => MortErrorState(
+        title: 'Nearby work is unavailable',
+        message: userFacingError(error),
+        action: MortButton(
+          label: 'Retry',
+          icon: Icons.refresh_rounded,
+          onPressed: () => ref.invalidate(openJobsProvider(_filters)),
+        ),
+      ),
+      data: (state) {
+        final quickJobs = state.items
+            .where((job) {
+              final duration = job.estimatedDurationMinutes;
+              return duration != null && duration > 0 && duration < 30;
+            })
+            .take(5)
+            .toList(growable: false);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const MortSectionLabel(label: 'Quick Jobs'),
+            if (quickJobs.isEmpty)
+              const Text('Short tasks under 30 minutes appear here when available.')
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final job in quickJobs)
+                      Padding(
+                        padding: const EdgeInsets.only(right: MortSpacing.sm),
+                        child: SizedBox(width: 300, child: _jobCard(job)),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: MortSpacing.lg),
+            const MortSectionLabel(label: 'Nearby work'),
+            if (state.items.isEmpty)
+              const MortEmptyState(
                 icon: Icons.search_off_rounded,
                 title: 'No open jobs right now',
-                message: 'Check back soon, or widen your search filters.',
-              );
-            }
-            return Column(
-              children: [
-                for (final job in state.items) ...[
-                  MortDashboardActionTile(
-                    label: job.title,
-                    description:
-                        '${job.payAmountCents != null ? formatCents(job.payAmountCents!) : job.payLabel ?? 'Pay varies'}'
-                        ' · ${job.city}, ${job.state} · ${job.category}',
-                    icon: Icons.work_outline_rounded,
-                    onPressed: () => context.push('/teen/jobs/${job.id}'),
-                  ),
-                  const SizedBox(height: MortSpacing.sm),
-                ],
+                message: 'Explore your area or adjust your filters to find more work.',
+              )
+            else ...[
+              for (final job in state.items.take(8)) ...[
+                _jobCard(job),
+                const SizedBox(height: MortSpacing.sm),
               ],
-            );
-          },
-        ),
-        MortSecondaryButton(
-          label: 'Browse all nearby jobs',
-          onPressed: () => context.push('/teen/jobs'),
-        ),
-      ],
+              MortSecondaryButton(
+                label: 'Explore all jobs',
+                onPressed: () => context.go('/teen/jobs'),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
