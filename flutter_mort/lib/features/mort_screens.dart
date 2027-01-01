@@ -2545,8 +2545,12 @@ class _TeenActiveJobSection extends ConsumerWidget {
               label: job?.title ?? 'Job details',
               description: job == null
                   ? _statusLabel(featured.status)
-                  : '${_statusLabel(featured.status)} · ${job.city}, ${job.state}'
-                        '${job.payAmountCents != null ? ' · ${formatCents(job.payAmountCents!)}' : ''}',
+                  : [
+                      _statusLabel(featured.status),
+                      '${job.city}, ${job.state}',
+                      if (job.payAmountCents != null)
+                        formatCents(job.payAmountCents!),
+                    ].join(' · '),
               icon: isActive
                   ? Icons.directions_run_rounded
                   : Icons.schedule_rounded,
@@ -2788,8 +2792,11 @@ class _TeenLeaderboardSection extends ConsumerWidget {
                           Text(
                             rank.completedCount == 0
                                 ? 'Complete a job to join the leaderboard.'
-                                : '${rank.completedCount} verified completed jobs'
-                                      '${rank.reviewCount > 0 ? ' · ${rank.averageRating.toStringAsFixed(1)}★ avg' : ''}',
+                                : [
+                                    '${rank.completedCount} verified completed jobs',
+                                    if (rank.reviewCount > 0)
+                                      '${rank.averageRating.toStringAsFixed(1)}★ avg',
+                                  ].join(' · '),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
