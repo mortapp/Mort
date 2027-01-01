@@ -123,7 +123,7 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
     final role = ref.watch(currentProfileProvider).asData?.value?.role;
     final recentJobRoute = switch (role) {
       UserRole.teen => '/teen/applications',
-      UserRole.adult => '/adult/jobs',
+      UserRole.adult => '/adult/explore',
       UserRole.guardian => '/guardian/activity',
       UserRole.admin => '/admin/jobs',
       null => null,
