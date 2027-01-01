@@ -160,25 +160,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/teen/safety',
-                builder: (_, _) => const SafetyCenterScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'applications/:applicationId',
-                    builder: (_, state) => SensitiveScreenProtection(
-                      child: JobSafetyWorkspaceScreen(
-                        applicationId:
-                            state.pathParameters['applicationId'] ?? '',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: '/teen/messages',
                 builder: (_, _) =>
                     const SensitiveScreenProtection(child: MessagesScreen()),
@@ -202,6 +183,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (_, _) => const TeenProfileDestinationScreen(),
               ),
             ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/teen/safety',
+        builder: (_, _) => GuardedRoute(
+          requiredRole: UserRole.teen,
+          child: const SafetyCenterScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'applications/:applicationId',
+            builder: (_, state) => GuardedRoute(
+              requiredRole: UserRole.teen,
+              child: SensitiveScreenProtection(
+                child: JobSafetyWorkspaceScreen(
+                  applicationId: state.pathParameters['applicationId'] ?? '',
+                ),
+              ),
+            ),
           ),
         ],
       ),
