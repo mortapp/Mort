@@ -120,8 +120,7 @@ class _MortAppState extends ConsumerState<MortApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: MortTheme.light(),
       darkTheme: MortTheme.dark(),
-      themeMode:
-          experience?.appearanceMode.themeMode ?? ThemeMode.light,
+      themeMode: experience?.appearanceMode.themeMode ?? ThemeMode.light,
       localizationsDelegates: const [
         MortLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
