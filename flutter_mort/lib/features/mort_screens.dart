@@ -2140,8 +2140,7 @@ class RoleHomeScreen extends ConsumerWidget {
           MortTeenDestinationHeader(
             eyebrow: profile?.displayName ?? 'MORT',
             title: title,
-            subtitle:
-                'Local work in your area. Exact addresses stay private.',
+            subtitle: 'Local work in your area. Exact addresses stay private.',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2315,8 +2314,9 @@ class AdultMarketplaceHomeScreen extends ConsumerWidget {
                               job.payDisplay,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
-                                    color: MortAdaptivePalette.of(context)
-                                        .primary,
+                                    color: MortAdaptivePalette.of(
+                                      context,
+                                    ).primary,
                                     fontWeight: FontWeight.w700,
                                   ),
                             ),
@@ -2455,14 +2455,14 @@ class AdultProfileDestinationScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              profile?.displayName ?? 'MORT member',
+                              profile.displayName ?? 'MORT member',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: MortSpacing.xxs),
                             Text(
-                              profile?.verificationStatus == 'approved'
+                              profile.verificationStatus == 'approved'
                                   ? 'Verification approved'
-                                  : 'Verification: ${_adultProfileStatusLabel(profile?.verificationStatus ?? 'not_started')}',
+                                  : 'Verification: ${_adultProfileStatusLabel(profile.verificationStatus)}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -2651,9 +2651,10 @@ class _TeenNearbyWorkSectionState
   String _safeArea(Job job) {
     final neighborhood = job.neighborhood?.trim();
     if (neighborhood?.isNotEmpty == true) return neighborhood!;
-    final cityState = [job.city, job.state]
-        .where((part) => part.trim().isNotEmpty)
-        .join(', ');
+    final cityState = [
+      job.city,
+      job.state,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
     return cityState.isEmpty ? 'Nearby area' : cityState;
   }
 
@@ -2758,155 +2759,6 @@ class _TeenNearbyWorkSectionState
           ],
         );
       },
-    );
-  }
-}
-
-/// Restrained silver hierarchy for the top ranks. Text and tier labels remain
-/// explicit, so color is never the only rank signal.
-Color _podiumColor(int rank) => switch (rank) {
-  1 => MortColors.silverBright,
-  2 => MortColors.silver,
-  3 => MortColors.silverDark,
-  _ => MortColors.textMuted,
-};
-
-class _TeenLeaderboardSection extends ConsumerWidget {
-  const _TeenLeaderboardSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final myRankAsync = ref.watch(myLeaderboardRankProvider);
-    final boardAsync = ref.watch(leaderboardProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MortSectionLabel(label: 'Leaderboard'),
-        myRankAsync.when(
-          loading: () => const MortSkeletonCard(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (rank) => MortGlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            rank.tierLabel,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(color: MortColors.silverBright),
-                          ),
-                          Text(
-                            rank.completedCount == 0
-                                ? 'Complete a job to join the leaderboard.'
-                                : [
-                                    '${rank.completedCount} verified completed jobs',
-                                    if (rank.reviewCount > 0)
-                                      '${rank.averageRating.toStringAsFixed(1)}★ avg',
-                                  ].join(' · '),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (rank.rank > 0 && !rank.leaderboardOptOut)
-                      Column(
-                        children: [
-                          Text(
-                            '#${rank.rank}',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const Text('your rank'),
-                        ],
-                      ),
-                  ],
-                ),
-                const SizedBox(height: MortSpacing.xs),
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await ref
-                          .read(leaderboardRepositoryProvider)
-                          .setOptOut(!rank.leaderboardOptOut);
-                      ref.invalidate(myLeaderboardRankProvider);
-                      ref.invalidate(leaderboardProvider);
-                      if (context.mounted) {
-                        MortToast.show(
-                          context,
-                          rank.leaderboardOptOut
-                              ? 'You are visible on the public leaderboard again.'
-                              : 'You are hidden from the public leaderboard. Your own rank is still visible to you.',
-                        );
-                      }
-                    } catch (error) {
-                      if (context.mounted) {
-                        MortToast.show(context, userFacingError(error));
-                      }
-                    }
-                  },
-                  child: Text(
-                    rank.leaderboardOptOut
-                        ? 'Show me on the public leaderboard'
-                        : 'Hide me from the public leaderboard',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: MortSpacing.sm),
-        boardAsync.when(
-          loading: () => const SizedBox.shrink(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (entries) {
-            if (entries.isEmpty) return const SizedBox.shrink();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Top community workers',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: MortSpacing.xs),
-                for (final entry in entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: MortSpacing.xs),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 28,
-                          child: Text(
-                            '#${entry.rank}',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: _podiumColor(entry.rank)),
-                          ),
-                        ),
-                        MortAvatar(label: entry.displayName, radius: 16),
-                        const SizedBox(width: MortSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            entry.displayName ?? 'MORT worker',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        MortStatusPill(
-                          label: entry.tierLabel,
-                          icon: Icons.military_tech_outlined,
-                          color: _podiumColor(entry.rank),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
     );
   }
 }
@@ -4313,8 +4165,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final threadBasePath = inTeenShell
         ? '/teen/messages'
         : inAdultShell
-            ? '/adult/inbox'
-            : '/messages';
+        ? '/adult/inbox'
+        : '/messages';
     final refreshButton = MortIconButton(
       icon: Icons.refresh,
       tooltip: 'Refresh conversations',
@@ -4329,21 +4181,21 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             trailing: refreshButton,
           )
         : inAdultShell
-            ? MortGlassHeader(
-                eyebrow: 'Protected chat',
-                title: 'Messages',
-                subtitle:
-                    'No ads in chat. Messages pass through MORT safety checks.',
-                showBack: false,
-                trailing: refreshButton,
-              )
-            : MortHeader(
-                eyebrow: 'Safety scanner',
-                title: 'Messages',
-                subtitle:
-                    'No ads in chat. Messages pass through MORT safety checks.',
-                trailing: refreshButton,
-              );
+        ? MortGlassHeader(
+            eyebrow: 'Protected chat',
+            title: 'Messages',
+            subtitle:
+                'No ads in chat. Messages pass through MORT safety checks.',
+            showBack: false,
+            trailing: refreshButton,
+          )
+        : MortHeader(
+            eyebrow: 'Safety scanner',
+            title: 'Messages',
+            subtitle:
+                'No ads in chat. Messages pass through MORT safety checks.',
+            trailing: refreshButton,
+          );
     return MortScreen(
       children: [
         header,
