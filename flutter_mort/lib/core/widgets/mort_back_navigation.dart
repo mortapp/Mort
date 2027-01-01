@@ -107,7 +107,7 @@ class MortBackNavigation {
       if (segments.length >= 4) {
         return '/adult/jobs/${segments[3]}';
       }
-      return '/adult/jobs';
+      return '/adult/explore';
     }
     if (normalized.startsWith('/adult/jobs/')) return '/adult/home';
     if (normalized.startsWith('/adult/applicants/')) return '/adult/home';
