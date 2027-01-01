@@ -675,7 +675,7 @@ class MortSectionLabel extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: palette.textMuted,
+          color: palette.textMuted,
           letterSpacing: 1.1,
         ),
       ),
@@ -703,37 +703,40 @@ class MortDashboardActionTile extends StatelessWidget {
     return Opacity(
       opacity: onPressed == null ? 0.62 : 1,
       child: MortGlassSoftSurface(
-      onTap: onPressed,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: MortSpacing.minTouchTarget,
-            height: MortSpacing.minTouchTarget,
-            decoration: BoxDecoration(
-              color: palette.infoSurface,
-              borderRadius: BorderRadius.circular(MortRadii.medium),
+        onTap: onPressed,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: MortSpacing.minTouchTarget,
+              height: MortSpacing.minTouchTarget,
+              decoration: BoxDecoration(
+                color: palette.infoSurface,
+                borderRadius: BorderRadius.circular(MortRadii.medium),
+              ),
+              child: Icon(icon, color: palette.icon),
             ),
-            child: Icon(icon, color: palette.icon),
-          ),
-          const SizedBox(width: MortSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: MortSpacing.xxs),
-                Text(description, style: Theme.of(context).textTheme.bodySmall),
-              ],
+            const SizedBox(width: MortSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: MortSpacing.xxs),
+                  Text(
+                    description,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: MortSpacing.xs),
-          if (onPressed != null)
-            Icon(Icons.chevron_right_rounded, color: palette.icon),
-        ],
+            const SizedBox(width: MortSpacing.xs),
+            if (onPressed != null)
+              Icon(Icons.chevron_right_rounded, color: palette.icon),
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 }
 
