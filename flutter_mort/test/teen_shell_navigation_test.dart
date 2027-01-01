@@ -83,7 +83,7 @@ void main() {
         await tester.tap(find.text('Profile').last);
         await tester.pumpAndSettle();
         expect(find.text('Profile content'), findsOneWidget);
-        await tester.tap(find.text('Dashboard').last);
+        await tester.tap(find.text('Home').last);
         await tester.pumpAndSettle();
         expect(find.text('Home content'), findsOneWidget);
       }
