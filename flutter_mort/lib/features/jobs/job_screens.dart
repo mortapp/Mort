@@ -1701,8 +1701,7 @@ class _AdultJobsScreenState extends ConsumerState<AdultJobsScreen> {
               return MortEmptyState(
                 icon: Icons.search_off_rounded,
                 title: 'No matching jobs',
-                message:
-                    'Try a different search or select another job status.',
+                message: 'Try a different search or select another job status.',
                 action: MortButton(
                   label: 'Clear filters',
                   icon: Icons.filter_alt_off_rounded,
@@ -1743,8 +1742,9 @@ class _AdultJobsScreenState extends ConsumerState<AdultJobsScreen> {
                               job.payDisplay,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
-                                    color: MortAdaptivePalette.of(context)
-                                        .primary,
+                                    color: MortAdaptivePalette.of(
+                                      context,
+                                    ).primary,
                                     fontWeight: FontWeight.w700,
                                   ),
                             ),
