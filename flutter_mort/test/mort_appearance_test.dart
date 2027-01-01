@@ -11,14 +11,8 @@ void main() {
   test('MORT provides distinct light-first and dark palettes', () {
     expect(MortTheme.light().brightness, Brightness.light);
     expect(MortTheme.dark().brightness, Brightness.dark);
-    expect(
-      MortTheme.light().extension<MortAdaptivePalette>()?.isDark,
-      isFalse,
-    );
-    expect(
-      MortTheme.dark().extension<MortAdaptivePalette>()?.isDark,
-      isTrue,
-    );
+    expect(MortTheme.light().extension<MortAdaptivePalette>()?.isDark, isFalse);
+    expect(MortTheme.dark().extension<MortAdaptivePalette>()?.isDark, isTrue);
     expect(
       MortAdaptivePalette.light.background,
       isNot(MortAdaptivePalette.dark.background),
@@ -34,10 +28,7 @@ void main() {
       seed: 12,
       palette: MortAdaptivePalette.light,
     );
-    final dark = MortSpacePainter(
-      seed: 12,
-      palette: MortAdaptivePalette.dark,
-    );
+    final dark = MortSpacePainter(seed: 12, palette: MortAdaptivePalette.dark);
 
     expect(light.palette.isDark, isFalse);
     expect(dark.palette.isDark, isTrue);
@@ -89,9 +80,7 @@ void main() {
       ),
     );
 
-    final palette = MortAdaptivePalette.of(
-      tester.element(find.text('MORT')),
-    );
+    final palette = MortAdaptivePalette.of(tester.element(find.text('MORT')));
     expect(palette.background, MortAdaptivePalette.light.background);
     expect(palette.text, MortAdaptivePalette.light.text);
     expect(tester.takeException(), isNull);
