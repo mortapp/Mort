@@ -2136,8 +2136,7 @@ class RoleHomeScreen extends ConsumerWidget {
           MortTeenDestinationHeader(
             eyebrow: profile?.displayName ?? 'MORT',
             title: title,
-            subtitle:
-                'Local work in your area. Exact addresses stay private.',
+            subtitle: 'Local work in your area. Exact addresses stay private.',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2346,9 +2345,10 @@ class _TeenNearbyWorkSectionState
   String _safeArea(Job job) {
     final neighborhood = job.neighborhood?.trim();
     if (neighborhood?.isNotEmpty == true) return neighborhood!;
-    final cityState = [job.city, job.state]
-        .where((part) => part.trim().isNotEmpty)
-        .join(', ');
+    final cityState = [
+      job.city,
+      job.state,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
     return cityState.isEmpty ? 'Nearby area' : cityState;
   }
 
