@@ -3,13 +3,35 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum MortAppearanceMode {
+  light,
+  dark,
+  system;
+
+  ThemeMode get themeMode => switch (this) {
+    MortAppearanceMode.light => ThemeMode.light,
+    MortAppearanceMode.dark => ThemeMode.dark,
+    MortAppearanceMode.system => ThemeMode.system,
+  };
+
+  static MortAppearanceMode fromPreference(String? value) {
+    return MortAppearanceMode.values.firstWhere(
+      (mode) => mode.name == value,
+      orElse: () => MortAppearanceMode.light,
+    );
+  }
+}
+
 class MortExperiencePreferences {
   const MortExperiencePreferences({
+    this.appearanceMode = MortAppearanceMode.light,
     this.reducedMotion = false,
     this.reducedTransparency = false,
     this.highContrast = false,
     this.hapticsEnabled = true,
   });
+
+  final MortAppearanceMode appearanceMode;
 
   final bool reducedMotion;
   final bool reducedTransparency;
@@ -17,11 +39,13 @@ class MortExperiencePreferences {
   final bool hapticsEnabled;
 
   MortExperiencePreferences copyWith({
+    MortAppearanceMode? appearanceMode,
     bool? reducedMotion,
     bool? reducedTransparency,
     bool? highContrast,
     bool? hapticsEnabled,
   }) => MortExperiencePreferences(
+    appearanceMode: appearanceMode ?? this.appearanceMode,
     reducedMotion: reducedMotion ?? this.reducedMotion,
     reducedTransparency: reducedTransparency ?? this.reducedTransparency,
     highContrast: highContrast ?? this.highContrast,
@@ -35,17 +59,35 @@ class MortExperiencePreferencesController
   static const _reducedTransparencyKey = 'mort.preference.reduced_transparency';
   static const _highContrastKey = 'mort.preference.high_contrast';
   static const _hapticsEnabledKey = 'mort.preference.haptics_enabled';
+  static const _appearanceModeKey = 'mort.preference.appearance_mode';
 
   @override
   Future<MortExperiencePreferences> build() async {
     final preferences = await SharedPreferences.getInstance();
     return MortExperiencePreferences(
+      appearanceMode: MortAppearanceMode.fromPreference(
+        preferences.getString(_appearanceModeKey),
+      ),
       reducedMotion: preferences.getBool(_reducedMotionKey) ?? false,
       reducedTransparency:
           preferences.getBool(_reducedTransparencyKey) ?? false,
       highContrast: preferences.getBool(_highContrastKey) ?? false,
       hapticsEnabled: preferences.getBool(_hapticsEnabledKey) ?? true,
     );
+  }
+
+  Future<void> setAppearanceMode(MortAppearanceMode value) async {
+    final current = state.value ?? const MortExperiencePreferences();
+    final next = current.copyWith(appearanceMode: value);
+    state = AsyncData(next);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = await preferences.setString(_appearanceModeKey, value.name);
+      if (!saved) throw StateError('Appearance preference was not saved.');
+    } catch (_) {
+      state = AsyncData(current);
+      rethrow;
+    }
   }
 
   Future<void> setReducedMotion(bool value) => _save(
