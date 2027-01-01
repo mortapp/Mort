@@ -1712,11 +1712,12 @@ class _AdultJobsScreenState extends ConsumerState<AdultJobsScreen> {
               );
             }
 
+            final countLabel = visibleJobs.length == 1 ? 'job' : 'jobs';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${visibleJobs.length} ${visibleJobs.length == 1 ? 'job' : 'jobs'}',
+                  '${visibleJobs.length} $countLabel',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: MortSpacing.sm),
