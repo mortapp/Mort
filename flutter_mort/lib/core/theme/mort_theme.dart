@@ -179,31 +179,32 @@ class MortTheme {
 
   static ThemeData light() {
     const palette = MortAdaptivePalette.light;
-    final colorScheme = ColorScheme.light(
-      primary: palette.primary,
-      onPrimary: palette.onPrimary,
-      secondary: palette.silver,
-      onSecondary: palette.onPrimary,
-      error: MortColors.danger,
-      onError: Colors.white,
-      surface: palette.surface,
-      onSurface: palette.text,
-    ).copyWith(
-      primaryContainer: palette.navigationIndicator,
-      onPrimaryContainer: palette.text,
-      surfaceContainerLowest: palette.background,
-      surfaceContainerLow: palette.backgroundSecondary,
-      surfaceContainer: palette.surface,
-      surfaceContainerHigh: palette.surfaceSoft,
-      surfaceContainerHighest: palette.surfaceRaised,
-      outline: palette.borderStrong,
-      outlineVariant: palette.border,
-      shadow: const Color(0x18000000),
-      scrim: Colors.black,
-      inverseSurface: palette.text,
-      onInverseSurface: palette.surface,
-      inversePrimary: palette.silver,
-    );
+    final colorScheme =
+        ColorScheme.light(
+          primary: palette.primary,
+          onPrimary: palette.onPrimary,
+          secondary: palette.silver,
+          onSecondary: palette.onPrimary,
+          error: MortColors.danger,
+          onError: Colors.white,
+          surface: palette.surface,
+          onSurface: palette.text,
+        ).copyWith(
+          primaryContainer: palette.navigationIndicator,
+          onPrimaryContainer: palette.text,
+          surfaceContainerLowest: palette.background,
+          surfaceContainerLow: palette.backgroundSecondary,
+          surfaceContainer: palette.surface,
+          surfaceContainerHigh: palette.surfaceSoft,
+          surfaceContainerHighest: palette.surfaceRaised,
+          outline: palette.borderStrong,
+          outlineVariant: palette.border,
+          shadow: const Color(0x18000000),
+          scrim: Colors.black,
+          inverseSurface: palette.text,
+          onInverseSurface: palette.surface,
+          inversePrimary: palette.silver,
+        );
 
     return ThemeData(
       useMaterial3: true,
