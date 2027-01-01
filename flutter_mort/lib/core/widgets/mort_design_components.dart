@@ -280,8 +280,8 @@ class MortJobCard extends StatelessWidget {
                     onPressed: onSaved,
                     icon: Icon(
                       saved
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
                       color: saved
                           ? MortColors.silverBright
                           : MortColors.textMuted,
