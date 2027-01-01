@@ -668,7 +668,10 @@ class MortSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = MortAdaptivePalette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: MortSpacing.lg, bottom: MortSpacing.sm),
+      padding: const EdgeInsets.only(
+        top: MortSpacing.lg,
+        bottom: MortSpacing.sm,
+      ),
       child: Text(
         label.toUpperCase(),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
