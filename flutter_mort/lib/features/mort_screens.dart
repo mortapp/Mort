@@ -2416,18 +2416,24 @@ class AdultProfileDestinationScreen extends ConsumerWidget {
             ),
           ),
           data: (profile) {
-            final name = profile?.displayName?.trim().isNotEmpty == true
-                ? profile!.displayName!
-                : 'Your MORT profile';
+            if (profile == null) {
+              return const MortEmptyState(
+                title: 'Profile setup required',
+                message: 'Complete account setup to view your MORT profile.',
+              );
+            }
+            final name = profile.displayName?.trim().isNotEmpty == true
+                ? profile.displayName!
+                : 'MORT member';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MortGlassHeader(
                   eyebrow: 'YOUR ACCOUNT',
                   title: name,
-                  subtitle: profile?.username == null
+                  subtitle: profile.username == null
                       ? 'Your identity, trust status, and account controls.'
-                      : '@${profile!.username}',
+                      : '@${profile.username}',
                   showBack: false,
                   trailing: MortNotificationBell(
                     onPressed: () => context.push('/notifications'),
@@ -2436,7 +2442,13 @@ class AdultProfileDestinationScreen extends ConsumerWidget {
                 MortGlassCard(
                   child: Row(
                     children: [
-                      MortAvatar(label: name, radius: 28),
+                      ProfileAvatarView(
+                        profileId: profile.id,
+                        avatarPath: profile.avatarPath,
+                        avatarUpdatedAt: profile.avatarUpdatedAt,
+                        fallbackLabel: name,
+                        radius: 28,
+                      ),
                       const SizedBox(width: MortSpacing.md),
                       Expanded(
                         child: Column(
