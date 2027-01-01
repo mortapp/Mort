@@ -122,17 +122,45 @@ class ExperienceSettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     const Divider(),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        Icons.dark_mode_outlined,
-                        color: MortColors.lightBlue,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Appearance',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      title: Text('Dark appearance'),
-                      subtitle: Text(
-                        'MORT currently supports its high-contrast dark identity only. Device text size remains the source of truth.',
+                    ),
+                    const SizedBox(height: MortSpacing.sm),
+                    SegmentedButton<MortAppearanceMode>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: MortAppearanceMode.light,
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode_outlined),
+                        ),
+                        ButtonSegment(
+                          value: MortAppearanceMode.dark,
+                          label: Text('Dark'),
+                          icon: Icon(Icons.dark_mode_outlined),
+                        ),
+                        ButtonSegment(
+                          value: MortAppearanceMode.system,
+                          label: Text('System'),
+                          icon: Icon(Icons.settings_brightness_outlined),
+                        ),
+                      ],
+                      selected: {value.appearanceMode},
+                      onSelectionChanged: (selection) => _change(
+                        context,
+                        () => ref
+                            .read(mortExperiencePreferencesProvider.notifier)
+                            .setAppearanceMode(selection.first),
                       ),
-                      trailing: MortBadge(label: 'Active'),
+                    ),
+                    const SizedBox(height: MortSpacing.xs),
+                    Text(
+                      'Light is the default. You can switch to dark or follow your device setting.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
