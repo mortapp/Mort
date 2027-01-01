@@ -33,6 +33,7 @@ import 'ads/widgets/mort_banner_ad.dart';
 import 'mission/partner_staff_screens.dart';
 import 'onboarding/mort_rules_copy.dart';
 import 'profile/profile_avatar_widgets.dart';
+import 'adult/adult_shell.dart';
 import 'teen/teen_shell.dart';
 
 bool get _backendReady => SupabaseService.isInitialized;
@@ -4203,7 +4204,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   Widget _threadCard(
     BuildContext context,
     MessageThread thread, {
-    required bool inTeenShell,
+    required String threadBasePath,
   }) {
     final name = thread.counterpartyDisplayName?.trim();
     final displayName = name?.isNotEmpty == true ? name! : 'MORT participant';
@@ -4211,9 +4212,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final jobTitle = thread.jobTitle?.trim();
     final preview = thread.lastMessagePreview?.trim();
     return MortCard(
-      onTap: () => context.push(
-        '${inTeenShell ? '/teen/messages' : '/messages'}/${thread.id}',
-      ),
+      onTap: () => context.push('$threadBasePath/${thread.id}'),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4291,28 +4290,40 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       return const SetupRequiredScreen();
     }
     final inTeenShell = TeenNavigationScope.maybeOf(context) != null;
+    final inAdultShell = AdultNavigationScope.maybeOf(context) != null;
+    final threadBasePath = inTeenShell
+        ? '/teen/messages'
+        : inAdultShell
+        ? '/adult/inbox'
+        : '/messages';
+    final refreshButton = MortIconButton(
+      icon: Icons.refresh,
+      tooltip: 'Refresh conversations',
+      onPressed: _reload,
+    );
     final header = inTeenShell
         ? MortTeenDestinationHeader(
             eyebrow: 'Protected chat',
             title: 'Messages',
             subtitle:
                 'No ads in chat. Messages pass through MORT safety checks.',
-            trailing: MortIconButton(
-              icon: Icons.refresh,
-              tooltip: 'Refresh conversations',
-              onPressed: _reload,
-            ),
+            trailing: refreshButton,
+          )
+        : inAdultShell
+        ? MortGlassHeader(
+            eyebrow: 'Protected chat',
+            title: 'Messages',
+            subtitle:
+                'No ads in chat. Messages pass through MORT safety checks.',
+            showBack: false,
+            trailing: refreshButton,
           )
         : MortHeader(
             eyebrow: 'Safety scanner',
             title: 'Messages',
             subtitle:
                 'No ads in chat. Messages pass through MORT safety checks.',
-            trailing: MortIconButton(
-              icon: Icons.refresh,
-              tooltip: 'Refresh conversations',
-              onPressed: _reload,
-            ),
+            trailing: refreshButton,
           );
     return MortScreen(
       children: [
@@ -4371,7 +4382,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           )
         else ...[
           for (final thread in _threads) ...[
-            _threadCard(context, thread, inTeenShell: inTeenShell),
+            _threadCard(context, thread, threadBasePath: threadBasePath),
             const SizedBox(height: MortSpacing.sm),
           ],
           if (_nextCursor != null)
