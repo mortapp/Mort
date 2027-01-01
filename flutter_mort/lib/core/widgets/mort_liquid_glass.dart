@@ -438,8 +438,8 @@ class MortGlassButton extends StatelessWidget {
     final tint = danger
         ? MortColors.danger
         : primary
-            ? palette.primary
-            : null;
+        ? palette.primary
+        : null;
     return Opacity(
       opacity: enabled ? 1 : 0.52,
       child: LiquidGlassContainer(
@@ -539,9 +539,7 @@ class MortSegmentedControl<T> extends StatelessWidget {
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(MortRadii.pill),
                       border: option.value == value
-                          ? Border.all(
-                              color: palette.borderStrong,
-                            )
+                          ? Border.all(color: palette.borderStrong)
                           : null,
                     ),
                     child: Row(
