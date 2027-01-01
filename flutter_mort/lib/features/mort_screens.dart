@@ -2433,7 +2433,8 @@ class _TeenNearbyWorkSectionState
                 icon: Icons.search_off_rounded,
                 title: 'No open jobs right now',
                 message:
-                    'Explore your area or adjust your filters to find more work.',
+                    'Explore your area or adjust your filters to '
+                    'find more work.',
               )
             else ...[
               for (final job in state.items.take(8)) ...[
