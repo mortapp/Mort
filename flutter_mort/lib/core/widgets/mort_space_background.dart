@@ -27,16 +27,22 @@ class _MortSpaceBackgroundState extends State<MortSpaceBackground> {
   late MortSpacePainter _painter;
 
   @override
-  void initState() {
-    super.initState();
-    _painter = MortSpacePainter(seed: widget.seed);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _painter = MortSpacePainter(
+      seed: widget.seed,
+      palette: MortAdaptivePalette.of(context),
+    );
   }
 
   @override
   void didUpdateWidget(covariant MortSpaceBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.seed != widget.seed) {
-      _painter = MortSpacePainter(seed: widget.seed);
+      _painter = MortSpacePainter(
+        seed: widget.seed,
+        palette: MortAdaptivePalette.of(context),
+      );
     }
   }
 
@@ -56,28 +62,38 @@ class _MortSpaceBackgroundState extends State<MortSpaceBackground> {
 
 @visibleForTesting
 class MortSpacePainter extends CustomPainter {
-  MortSpacePainter({required this.seed})
-    : _stars = _buildStars(seed),
-      _constellations = _buildConstellations(seed);
+  MortSpacePainter({
+    required this.seed,
+    this.palette = MortAdaptivePalette.dark,
+  }) : _stars = _buildStars(seed),
+       _constellations = _buildConstellations(seed);
 
   final int seed;
+  final MortAdaptivePalette palette;
   final List<_MortStar> _stars;
   final List<List<Offset>> _constellations;
-
-  static const _background = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [MortColors.bg, MortColors.black, MortColors.softBlack],
-    stops: [0, 0.7, 1],
-  );
 
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
-    canvas.drawRect(bounds, Paint()..shader = _background.createShader(bounds));
+    final background = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        palette.background,
+        palette.backgroundSecondary,
+        palette.surfaceSoft,
+      ],
+      stops: const [0, 0.7, 1],
+    );
+    canvas.drawRect(bounds, Paint()..shader = background.createShader(bounds));
+
+    // Keep the space texture in dark appearance only. Light mode is a quiet,
+    // paper-like surface with no decorative stars competing with job content.
+    if (!palette.isDark) return;
 
     final constellationPaint = Paint()
-      ..color = MortColors.silverDark.withValues(alpha: 0.1)
+      ..color = palette.silver.withValues(alpha: 0.1)
       ..strokeWidth = 0.65
       ..style = PaintingStyle.stroke;
     for (final constellation in _constellations) {
@@ -95,17 +111,14 @@ class MortSpacePainter extends CustomPainter {
 
     final starPaint = Paint()..style = PaintingStyle.fill;
     for (final star in _stars) {
-      starPaint.color =
-          (star.coolBlue ? MortColors.lightBlue : MortColors.white).withValues(
-            alpha: star.opacity,
-          );
+      starPaint.color = palette.star.withValues(alpha: star.opacity);
       canvas.drawCircle(_scale(star.position, size), star.radius, starPaint);
     }
   }
 
   @override
   bool shouldRepaint(covariant MortSpacePainter oldDelegate) =>
-      oldDelegate.seed != seed;
+      oldDelegate.seed != seed || oldDelegate.palette != palette;
 
   @override
   bool shouldRebuildSemantics(covariant MortSpacePainter oldDelegate) => false;
