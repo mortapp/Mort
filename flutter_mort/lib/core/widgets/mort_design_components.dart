@@ -247,100 +247,102 @@ class MortJobCard extends StatelessWidget {
   final VoidCallback? onSaved;
 
   @override
-  Widget build(BuildContext context) => MortGlassCard(
-    onTap: onTap,
-    semanticLabel: '$title, earn $payout, $area',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final stacked =
-                constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(16) > 21;
-            final titleWidget = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: MortSpacing.xxs),
-                Text(category, style: Theme.of(context).textTheme.bodyMedium),
-              ],
-            );
-            final payoutWidget = Text(
-              payout,
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: MortColors.silverBright,
-              ),
-            );
-            final saveWidget = onSaved == null
-                ? null
-                : IconButton(
-                    tooltip: saved ? 'Remove saved job' : 'Save job',
-                    onPressed: onSaved,
-                    icon: Icon(
-                      saved
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_border_rounded,
-                      color: saved
-                          ? MortColors.silverBright
-                          : MortColors.textMuted,
-                    ),
-                  );
-            if (stacked) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
+    return MortGlassCard(
+      onTap: onTap,
+      semanticLabel: '$title, earn $payout, $area',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 300 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 21;
+              final titleWidget = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  titleWidget,
-                  const SizedBox(height: MortSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(child: payoutWidget),
-                      ?saveWidget,
-                    ],
-                  ),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: MortSpacing.xxs),
+                  Text(category, style: Theme.of(context).textTheme.bodyMedium),
                 ],
               );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: titleWidget),
-                const SizedBox(width: MortSpacing.sm),
-                Flexible(child: payoutWidget),
-                if (saveWidget != null) ...[
-                  const SizedBox(width: MortSpacing.xs),
-                  saveWidget,
+              final payoutWidget = Text(
+                payout,
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: palette.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              );
+              final saveWidget = onSaved == null
+                  ? null
+                  : IconButton(
+                      tooltip: saved ? 'Remove saved job' : 'Save job',
+                      onPressed: onSaved,
+                      icon: Icon(
+                        saved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        color: saved ? palette.primary : palette.textMuted,
+                      ),
+                    );
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    titleWidget,
+                    const SizedBox(height: MortSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(child: payoutWidget),
+                        ?saveWidget,
+                      ],
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: titleWidget),
+                  const SizedBox(width: MortSpacing.sm),
+                  Flexible(child: payoutWidget),
+                  if (saveWidget != null) ...[
+                    const SizedBox(width: MortSpacing.xs),
+                    saveWidget,
+                  ],
                 ],
-              ],
-            );
-          },
-        ),
-        if (subtitle?.isNotEmpty == true) ...[
-          const SizedBox(height: MortSpacing.sm),
-          Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis),
-        ],
-        const SizedBox(height: MortSpacing.sm),
-        Wrap(
-          spacing: MortSpacing.xs,
-          runSpacing: MortSpacing.xs,
-          children: [
-            MortStatusChip(
-              label: area,
-              icon: Icons.location_on_outlined,
-              color: MortColors.silver,
-            ),
-            if (verified)
-              const MortStatusChip(
-                label: 'Verified adult',
-                icon: Icons.verified_user_outlined,
-                color: MortColors.silverBright,
-              ),
+              );
+            },
+          ),
+          if (subtitle?.isNotEmpty == true) ...[
+            const SizedBox(height: MortSpacing.sm),
+            Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: MortSpacing.sm),
+          Wrap(
+            spacing: MortSpacing.xs,
+            runSpacing: MortSpacing.xs,
+            children: [
+              MortStatusChip(
+                label: area,
+                icon: Icons.location_on_outlined,
+                color: palette.icon,
+              ),
+              if (verified)
+                MortStatusChip(
+                  label: 'Verified adult',
+                  icon: Icons.verified_user_outlined,
+                  color: palette.primary,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class MortPinPad extends StatelessWidget {
