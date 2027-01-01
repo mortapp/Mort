@@ -83,12 +83,7 @@ class MortFilterChip extends StatelessWidget {
 }
 
 class MortStatusChip extends StatelessWidget {
-  const MortStatusChip({
-    super.key,
-    required this.label,
-    this.icon,
-    this.color,
-  });
+  const MortStatusChip({super.key, required this.label, this.icon, this.color});
 
   final String label;
   final IconData? icon;
@@ -97,11 +92,7 @@ class MortStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MortAdaptivePalette.of(context);
-    return MortBadge(
-      label: label,
-      icon: icon,
-      color: color ?? palette.icon,
-    );
+    return MortBadge(label: label, icon: icon, color: color ?? palette.icon);
   }
 }
 
@@ -195,9 +186,7 @@ class MortPriceDisplay extends StatelessWidget {
           (emphasized
                   ? Theme.of(context).textTheme.headlineSmall
                   : Theme.of(context).textTheme.titleMedium)
-              ?.copyWith(
-                color: emphasized ? palette.primary : palette.text,
-              ),
+              ?.copyWith(color: emphasized ? palette.primary : palette.text),
     );
 
     return Semantics(
