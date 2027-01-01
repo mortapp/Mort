@@ -316,8 +316,11 @@ class MortAdaptivePalette extends ThemeExtension<MortAdaptivePalette> {
     return MortAdaptivePalette(
       isDark: t < 0.5 ? isDark : other.isDark,
       background: Color.lerp(background, other.background, t)!,
-      backgroundSecondary:
-          Color.lerp(backgroundSecondary, other.backgroundSecondary, t)!,
+      backgroundSecondary: Color.lerp(
+        backgroundSecondary,
+        other.backgroundSecondary,
+        t,
+      )!,
       surface: Color.lerp(surface, other.surface, t)!,
       surfaceRaised: Color.lerp(surfaceRaised, other.surfaceRaised, t)!,
       surfaceSoft: Color.lerp(surfaceSoft, other.surfaceSoft, t)!,
@@ -332,10 +335,16 @@ class MortAdaptivePalette extends ThemeExtension<MortAdaptivePalette> {
       silverBright: Color.lerp(silverBright, other.silverBright, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
-      navigationSurface:
-          Color.lerp(navigationSurface, other.navigationSurface, t)!,
-      navigationIndicator:
-          Color.lerp(navigationIndicator, other.navigationIndicator, t)!,
+      navigationSurface: Color.lerp(
+        navigationSurface,
+        other.navigationSurface,
+        t,
+      )!,
+      navigationIndicator: Color.lerp(
+        navigationIndicator,
+        other.navigationIndicator,
+        t,
+      )!,
       icon: Color.lerp(icon, other.icon, t)!,
       star: Color.lerp(star, other.star, t)!,
       infoSurface: Color.lerp(infoSurface, other.infoSurface, t)!,
