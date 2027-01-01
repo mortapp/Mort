@@ -4301,8 +4301,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final threadBasePath = inTeenShell
         ? '/teen/messages'
         : inAdultShell
-        ? '/adult/inbox'
-        : '/messages';
+            ? '/adult/inbox'
+            : '/messages';
     final refreshButton = MortIconButton(
       icon: Icons.refresh,
       tooltip: 'Refresh conversations',
@@ -4317,21 +4317,21 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             trailing: refreshButton,
           )
         : inAdultShell
-        ? MortGlassHeader(
-            eyebrow: 'Protected chat',
-            title: 'Messages',
-            subtitle:
-                'No ads in chat. Messages pass through MORT safety checks.',
-            showBack: false,
-            trailing: refreshButton,
-          )
-        : MortHeader(
-            eyebrow: 'Safety scanner',
-            title: 'Messages',
-            subtitle:
-                'No ads in chat. Messages pass through MORT safety checks.',
-            trailing: refreshButton,
-          );
+            ? MortGlassHeader(
+                eyebrow: 'Protected chat',
+                title: 'Messages',
+                subtitle:
+                    'No ads in chat. Messages pass through MORT safety checks.',
+                showBack: false,
+                trailing: refreshButton,
+              )
+            : MortHeader(
+                eyebrow: 'Safety scanner',
+                title: 'Messages',
+                subtitle:
+                    'No ads in chat. Messages pass through MORT safety checks.',
+                trailing: refreshButton,
+              );
     return MortScreen(
       children: [
         header,
