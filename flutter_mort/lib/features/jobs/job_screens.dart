@@ -1842,7 +1842,7 @@ class _AdultJobManagementScreenState
           );
       if (!mounted) return;
       if (action == 'delete_draft') {
-        context.go('/adult/jobs');
+        context.go('/adult/explore');
       } else if (action == 'duplicate' && result != null) {
         context.go('/adult/jobs/${result.id}/edit');
       } else {
