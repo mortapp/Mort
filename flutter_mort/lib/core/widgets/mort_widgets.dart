@@ -315,7 +315,7 @@ class MortGlassCard extends StatelessWidget {
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
   final bool blur;
   final bool infoAccent;
@@ -506,6 +506,7 @@ class MortIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     return IconButton.filledTonal(
       tooltip: tooltip,
       onPressed: onPressed == null
@@ -516,9 +517,9 @@ class MortIconButton extends StatelessWidget {
             },
       icon: Icon(icon),
       style: IconButton.styleFrom(
-        backgroundColor: MortColors.glass,
-        foregroundColor: MortColors.silverBright,
-        side: const BorderSide(color: MortColors.lineStrong),
+        backgroundColor: palette.surfaceSoft,
+        foregroundColor: palette.icon,
+        side: BorderSide(color: palette.borderStrong),
         minimumSize: const Size.square(MortSpacing.minTouchTarget),
       ),
     );
