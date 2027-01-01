@@ -2328,7 +2328,10 @@ class _TeenNearbyWorkSectionState
           _savedJobIds.add(job.id);
         }
       });
-      MortToast.show(context, wasSaved ? 'Job removed from saved.' : 'Job saved.');
+      MortToast.show(
+        context,
+        wasSaved ? 'Job removed from saved.' : 'Job saved.',
+      );
     } catch (error) {
       if (mounted) MortToast.show(context, userFacingError(error));
     } finally {
@@ -2406,7 +2409,9 @@ class _TeenNearbyWorkSectionState
           children: [
             const MortSectionLabel(label: 'Quick Jobs'),
             if (quickJobs.isEmpty)
-              const Text('Short tasks under 30 minutes appear here when available.')
+              const Text(
+                'Short tasks under 30 minutes appear here when available.',
+              )
             else
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -2427,7 +2432,8 @@ class _TeenNearbyWorkSectionState
               const MortEmptyState(
                 icon: Icons.search_off_rounded,
                 title: 'No open jobs right now',
-                message: 'Explore your area or adjust your filters to find more work.',
+                message:
+                    'Explore your area or adjust your filters to find more work.',
               )
             else ...[
               for (final job in state.items.take(8)) ...[
