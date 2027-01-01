@@ -122,7 +122,7 @@ void main() {
 
     final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
     expect(toggle.value, isTrue);
-    expect(toggle.activeTrackColor, MortColors.silver);
+    expect(toggle.activeTrackColor, MortColors.silverBright);
     expect(
       tester.getSize(find.byType(SwitchListTile)).height,
       greaterThanOrEqualTo(44),

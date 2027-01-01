@@ -1542,70 +1542,235 @@ class _JobCreationScreenState extends ConsumerState<JobCreationScreen>
   }
 }
 
-class AdultJobsScreen extends ConsumerWidget {
+class AdultJobsScreen extends ConsumerStatefulWidget {
   const AdultJobsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final jobs = ref.watch(myJobsProvider);
+  ConsumerState<AdultJobsScreen> createState() => _AdultJobsScreenState();
+}
+
+class _AdultJobsScreenState extends ConsumerState<AdultJobsScreen> {
+  final _search = TextEditingController();
+  String _filter = 'All';
+
+  static const _filters = ['All', 'Open', 'Drafts', 'Active', 'Completed'];
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matchesFilter(Job job) {
+    final status = job.status.toLowerCase();
+    return switch (_filter) {
+      'Open' => status == 'open',
+      'Drafts' => status == 'draft',
+      'Active' => const {
+        'accepted',
+        'in_progress',
+        'ready_to_finish',
+        'completion_review',
+      }.contains(status),
+      'Completed' => status == 'completed' || status == 'paid',
+      _ => true,
+    };
+  }
+
+  bool _matchesSearch(Job job, String query) {
+    if (query.isEmpty) return true;
+    final searchable = [
+      job.title,
+      job.category,
+      job.city,
+      job.state,
+      job.status,
+    ].join(' ').toLowerCase();
+    return searchable.contains(query);
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _search.clear();
+      _filter = 'All';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final jobsAsync = ref.watch(myJobsProvider);
     return MortScreen(
       children: [
         MortHeader(
-          eyebrow: 'Adult jobs',
-          title: 'Manage jobs',
+          eyebrow: 'Explore',
+          title: 'Your posted jobs',
           subtitle:
-              'Drafts, open jobs, assignments, proof, and completion use tracked workflow states.',
-          trailing: MortIconButton(
-            icon: Icons.refresh,
-            tooltip: 'Refresh jobs',
-            onPressed: () => ref.invalidate(myJobsProvider),
+              'Search listings, check their status, and open the next step.',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MortIconButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Post a job',
+                onPressed: () => context.push('/adult/post-job'),
+              ),
+              MortIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh jobs',
+                onPressed: () => ref.invalidate(myJobsProvider),
+              ),
+            ],
           ),
         ),
-        const MortActionRow(
-          actions: [
-            MortAction(
-              label: 'Create job',
-              icon: Icons.add,
-              route: '/adult/post-job',
+        MortGlassCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: MortSpacing.md,
+            vertical: MortSpacing.xs,
+          ),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              hintText: 'Search title, category, or area',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(_search.clear),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
             ),
+          ),
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        Wrap(
+          spacing: MortSpacing.xs,
+          runSpacing: MortSpacing.xs,
+          children: [
+            for (final filter in _filters)
+              ChoiceChip(
+                label: Text(filter),
+                selected: _filter == filter,
+                onSelected: (_) => setState(() => _filter = filter),
+              ),
           ],
         ),
         const SizedBox(height: MortSpacing.md),
-        jobs.when(
-          loading: () => const MortSkeletonCard(),
+        jobsAsync.when(
+          loading: () => const Column(
+            children: [
+              MortSkeletonCard(),
+              SizedBox(height: MortSpacing.sm),
+              MortSkeletonCard(),
+            ],
+          ),
           error: (error, _) => MortErrorState(
             title: 'Jobs unavailable',
             message: userFacingError(error),
             action: MortButton(
-              label: 'Retry',
-              icon: Icons.refresh,
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
               onPressed: () => ref.invalidate(myJobsProvider),
             ),
           ),
           data: (jobs) {
             if (jobs.isEmpty) {
-              return const MortEmptyState(
-                title: 'No jobs yet',
+              return MortEmptyState(
+                icon: Icons.work_outline_rounded,
+                title: 'No jobs posted yet',
                 message:
-                    'Create a draft, preview it, then publish when it is ready.',
+                    'Create a draft, review the details, and publish when it is ready.',
+                action: MortButton(
+                  label: 'Post a job',
+                  icon: Icons.add_rounded,
+                  onPressed: () => context.push('/adult/post-job'),
+                ),
               );
             }
+
+            final query = _search.text.trim().toLowerCase();
+            final visibleJobs = jobs
+                .where(_matchesFilter)
+                .where((job) => _matchesSearch(job, query))
+                .toList(growable: false);
+
+            if (visibleJobs.isEmpty) {
+              return MortEmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No matching jobs',
+                message: 'Try a different search or select another job status.',
+                action: MortButton(
+                  label: 'Clear filters',
+                  icon: Icons.filter_alt_off_rounded,
+                  style: MortButtonStyle.secondary,
+                  onPressed: _clearFilters,
+                ),
+              );
+            }
+
+            final countLabel = visibleJobs.length == 1 ? 'job' : 'jobs';
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final job in jobs) ...[
+                Text(
+                  '${visibleJobs.length} $countLabel',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: MortSpacing.sm),
+                for (final job in visibleJobs) ...[
                   MortCard(
                     onTap: () => context.go('/adult/jobs/${job.id}'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          job.title,
-                          style: Theme.of(context).textTheme.titleLarge,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                job.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                            const SizedBox(width: MortSpacing.sm),
+                            Text(
+                              job.payDisplay,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: MortAdaptivePalette.of(
+                                      context,
+                                    ).primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: MortSpacing.xs),
-                        Text('${job.payDisplay} | ${job.scheduleDisplay}'),
+                        Text(
+                          '${job.category} · ${job.city}, ${job.state}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: MortSpacing.xs),
+                        Text(
+                          job.scheduleDisplay,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                         const SizedBox(height: MortSpacing.sm),
-                        MortJobStatusBadge(status: job.status),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: MortJobStatusBadge(status: job.status),
+                            ),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -1677,7 +1842,7 @@ class _AdultJobManagementScreenState
           );
       if (!mounted) return;
       if (action == 'delete_draft') {
-        context.go('/adult/jobs');
+        context.go('/adult/explore');
       } else if (action == 'duplicate' && result != null) {
         context.go('/adult/jobs/${result.id}/edit');
       } else {

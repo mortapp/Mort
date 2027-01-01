@@ -14,7 +14,7 @@ void main() {
     expect(router, contains("_guarded(\n        '/safety'"));
     expect(support, isNot(contains("context.go('/jobs')")));
     expect(support, contains("UserRole.teen => '/teen/applications'"));
-    expect(support, contains("UserRole.adult => '/adult/jobs'"));
+    expect(support, contains("UserRole.adult => '/adult/explore'"));
     expect(support, contains("UserRole.guardian => '/guardian/activity'"));
     expect(support, contains("UserRole.admin => '/admin/jobs'"));
   });

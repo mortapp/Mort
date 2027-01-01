@@ -143,3 +143,212 @@ class MortColors {
 
   static const accent = Color(0xFFDCE7F2);
 }
+
+/// Theme-aware MORT surfaces. Feature code can continue using the legacy
+/// static colors while shared navigation, cards, fields, and headers migrate
+/// to a coherent light-first palette.
+@immutable
+class MortAdaptivePalette extends ThemeExtension<MortAdaptivePalette> {
+  const MortAdaptivePalette({
+    required this.isDark,
+    required this.background,
+    required this.backgroundSecondary,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.surfaceSoft,
+    required this.glass,
+    required this.glassPressed,
+    required this.border,
+    required this.borderStrong,
+    required this.text,
+    required this.textSoft,
+    required this.textMuted,
+    required this.silver,
+    required this.silverBright,
+    required this.primary,
+    required this.onPrimary,
+    required this.navigationSurface,
+    required this.navigationIndicator,
+    required this.icon,
+    required this.star,
+    required this.infoSurface,
+    required this.infoText,
+  });
+
+  static const light = MortAdaptivePalette(
+    isDark: false,
+    background: Color(0xFFF6F6F4),
+    backgroundSecondary: Color(0xFFEEF0F1),
+    surface: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFFFFFFF),
+    surfaceSoft: Color(0xFFF1F2F3),
+    glass: Color(0xFFF9FAFA),
+    glassPressed: Color(0xFFE9EBED),
+    border: Color(0xFFDDE1E4),
+    borderStrong: Color(0xFFC3C9CE),
+    text: Color(0xFF15181B),
+    textSoft: Color(0xFF40464D),
+    textMuted: Color(0xFF70777F),
+    silver: Color(0xFF78818A),
+    silverBright: Color(0xFFD4D9DE),
+    primary: Color(0xFF191D21),
+    onPrimary: Color(0xFFFFFFFF),
+    navigationSurface: Color(0xF8FFFFFF),
+    navigationIndicator: Color(0xFFE7EAEC),
+    icon: Color(0xFF4D555D),
+    star: Color(0xFFB7BEC4),
+    infoSurface: Color(0xFFF0F2F4),
+    infoText: Color(0xFF414951),
+  );
+
+  static const dark = MortAdaptivePalette(
+    isDark: true,
+    background: Color(0xFF030507),
+    backgroundSecondary: Color(0xFF0A0D11),
+    surface: Color(0xFF10141A),
+    surfaceRaised: Color(0xFF151B22),
+    surfaceSoft: Color(0xFF12171D),
+    glass: Color(0xCC10141A),
+    glassPressed: Color(0xE01A222B),
+    border: Color(0xFF27303A),
+    borderStrong: Color(0xFF3A4652),
+    text: Color(0xFFF4F7FB),
+    textSoft: Color(0xFFDCE2E8),
+    textMuted: Color(0xFF89939F),
+    silver: Color(0xFFB8C1CB),
+    silverBright: Color(0xFFE7EDF3),
+    primary: Color(0xFFE7EDF3),
+    onPrimary: Color(0xFF030507),
+    navigationSurface: Color(0xF0151B22),
+    navigationIndicator: Color(0xFF28303A),
+    icon: Color(0xFFDCE2E8),
+    star: Color(0xFFC4CDD7),
+    infoSurface: Color(0xFF1C242C),
+    infoText: Color(0xFFDCE2E8),
+  );
+
+  final bool isDark;
+  final Color background;
+  final Color backgroundSecondary;
+  final Color surface;
+  final Color surfaceRaised;
+  final Color surfaceSoft;
+  final Color glass;
+  final Color glassPressed;
+  final Color border;
+  final Color borderStrong;
+  final Color text;
+  final Color textSoft;
+  final Color textMuted;
+  final Color silver;
+  final Color silverBright;
+  final Color primary;
+  final Color onPrimary;
+  final Color navigationSurface;
+  final Color navigationIndicator;
+  final Color icon;
+  final Color star;
+  final Color infoSurface;
+  final Color infoText;
+
+  static MortAdaptivePalette of(BuildContext context) {
+    return Theme.of(context).extension<MortAdaptivePalette>() ??
+        (Theme.of(context).brightness == Brightness.dark ? dark : light);
+  }
+
+  @override
+  MortAdaptivePalette copyWith({
+    bool? isDark,
+    Color? background,
+    Color? backgroundSecondary,
+    Color? surface,
+    Color? surfaceRaised,
+    Color? surfaceSoft,
+    Color? glass,
+    Color? glassPressed,
+    Color? border,
+    Color? borderStrong,
+    Color? text,
+    Color? textSoft,
+    Color? textMuted,
+    Color? silver,
+    Color? silverBright,
+    Color? primary,
+    Color? onPrimary,
+    Color? navigationSurface,
+    Color? navigationIndicator,
+    Color? icon,
+    Color? star,
+    Color? infoSurface,
+    Color? infoText,
+  }) => MortAdaptivePalette(
+    isDark: isDark ?? this.isDark,
+    background: background ?? this.background,
+    backgroundSecondary: backgroundSecondary ?? this.backgroundSecondary,
+    surface: surface ?? this.surface,
+    surfaceRaised: surfaceRaised ?? this.surfaceRaised,
+    surfaceSoft: surfaceSoft ?? this.surfaceSoft,
+    glass: glass ?? this.glass,
+    glassPressed: glassPressed ?? this.glassPressed,
+    border: border ?? this.border,
+    borderStrong: borderStrong ?? this.borderStrong,
+    text: text ?? this.text,
+    textSoft: textSoft ?? this.textSoft,
+    textMuted: textMuted ?? this.textMuted,
+    silver: silver ?? this.silver,
+    silverBright: silverBright ?? this.silverBright,
+    primary: primary ?? this.primary,
+    onPrimary: onPrimary ?? this.onPrimary,
+    navigationSurface: navigationSurface ?? this.navigationSurface,
+    navigationIndicator: navigationIndicator ?? this.navigationIndicator,
+    icon: icon ?? this.icon,
+    star: star ?? this.star,
+    infoSurface: infoSurface ?? this.infoSurface,
+    infoText: infoText ?? this.infoText,
+  );
+
+  @override
+  MortAdaptivePalette lerp(
+    covariant ThemeExtension<MortAdaptivePalette>? other,
+    double t,
+  ) {
+    if (other is! MortAdaptivePalette) return this;
+    return MortAdaptivePalette(
+      isDark: t < 0.5 ? isDark : other.isDark,
+      background: Color.lerp(background, other.background, t)!,
+      backgroundSecondary: Color.lerp(
+        backgroundSecondary,
+        other.backgroundSecondary,
+        t,
+      )!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceRaised: Color.lerp(surfaceRaised, other.surfaceRaised, t)!,
+      surfaceSoft: Color.lerp(surfaceSoft, other.surfaceSoft, t)!,
+      glass: Color.lerp(glass, other.glass, t)!,
+      glassPressed: Color.lerp(glassPressed, other.glassPressed, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      borderStrong: Color.lerp(borderStrong, other.borderStrong, t)!,
+      text: Color.lerp(text, other.text, t)!,
+      textSoft: Color.lerp(textSoft, other.textSoft, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      silver: Color.lerp(silver, other.silver, t)!,
+      silverBright: Color.lerp(silverBright, other.silverBright, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
+      navigationSurface: Color.lerp(
+        navigationSurface,
+        other.navigationSurface,
+        t,
+      )!,
+      navigationIndicator: Color.lerp(
+        navigationIndicator,
+        other.navigationIndicator,
+        t,
+      )!,
+      icon: Color.lerp(icon, other.icon, t)!,
+      star: Color.lerp(star, other.star, t)!,
+      infoSurface: Color.lerp(infoSurface, other.infoSurface, t)!,
+      infoText: Color.lerp(infoText, other.infoText, t)!,
+    );
+  }
+}

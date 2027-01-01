@@ -41,6 +41,7 @@ import '../../features/receipts/screens/receipt_detail_screen.dart';
 import '../../features/admin/admin_moderation_detail_screen.dart';
 import '../../features/admin/admin_message_moderation_screen.dart';
 import '../../features/admin/admin_operational_alerts_screen.dart';
+import '../../features/adult/adult_shell.dart';
 import '../../features/auth/google_auth_screens.dart';
 import '../../features/auth/unified_auth_screen.dart';
 import '../../features/safety/trust_safety_screens.dart';
@@ -186,6 +187,57 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) => GuardedRoute(
+          requiredRole: UserRole.adult,
+          child: AdultShell(navigationShell: navigationShell),
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/adult/home',
+                builder: (_, _) => const RoleHomeScreen(role: UserRole.adult),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/adult/explore',
+                builder: (_, _) => const AdultJobsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/adult/inbox',
+                builder: (_, _) =>
+                    const SensitiveScreenProtection(child: MessagesScreen()),
+                routes: [
+                  GoRoute(
+                    path: ':conversationId',
+                    builder: (_, state) => SensitiveScreenProtection(
+                      child: MessageThreadScreen(
+                        threadId: state.pathParameters['conversationId'] ?? '',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/adult/profile',
+                builder: (_, _) => const AdultProfileDestinationScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
         path: '/teen/safety',
         builder: (_, _) => GuardedRoute(
@@ -305,16 +357,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       _guarded('/teen/hustle-academy', _academy(), role: UserRole.teen),
       _guarded(
-        '/adult/home',
-        const RoleHomeScreen(role: UserRole.adult),
-        role: UserRole.adult,
-      ),
-      _guarded(
         '/adult/post-job',
         const JobCreationScreen(),
         role: UserRole.adult,
       ),
-      _guarded('/adult/jobs', const AdultJobsScreen(), role: UserRole.adult),
+      GoRoute(path: '/adult/jobs', redirect: (_, _) => '/adult/explore'),
       GoRoute(
         path: '/adult/jobs/:id',
         builder: (_, state) => GuardedRoute(
@@ -365,14 +412,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       _guarded(
         '/adult/business-verification',
         const VerificationScreen(),
-        role: UserRole.adult,
-      ),
-      _guarded(
-        '/adult/profile',
-        _pilotUnavailable(
-          'Profile editing',
-          'Production does not expose a profile-update RPC yet. Your saved profile remains unchanged.',
-        ),
         role: UserRole.adult,
       ),
       _guarded(

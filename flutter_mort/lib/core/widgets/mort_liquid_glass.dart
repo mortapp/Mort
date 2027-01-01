@@ -52,13 +52,14 @@ class LiquidGlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final radius = borderRadius ?? BorderRadius.circular(MortRadii.card);
     final highContrast = MediaQuery.highContrastOf(context);
     final blur = _useLiveBlur(context);
     final base = switch (variant) {
-      MortGlassVariant.regular => MortColors.bgElevated,
-      MortGlassVariant.clear => MortColors.silverBright,
-      MortGlassVariant.soft => MortColors.cardAlt,
+      MortGlassVariant.regular => palette.surfaceRaised,
+      MortGlassVariant.clear => palette.silverBright,
+      MortGlassVariant.soft => palette.surfaceSoft,
     };
     final baseAlpha = highContrast
         ? 1.0
@@ -75,9 +76,9 @@ class LiquidGlassContainer extends StatelessWidget {
           };
     final effectiveTint = tint ?? base;
     final borderColor = highContrast
-        ? MortColors.silver
+        ? palette.borderStrong
         : Color.lerp(
-            MortColors.silverBright.withValues(alpha: 0.14),
+            palette.border.withValues(alpha: 0.7),
             effectiveTint.withValues(alpha: 0.44),
             tint == null ? 0.0 : 0.58,
           )!;
@@ -112,8 +113,8 @@ class LiquidGlassContainer extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: const Alignment(0.25, 0.25),
                   colors: [
-                    MortColors.silverBright.withValues(
-                      alpha: highContrast ? 0.02 : 0.16,
+                    palette.silverBright.withValues(
+                      alpha: highContrast ? 0.02 : 0.1,
                     ),
                     Colors.transparent,
                   ],
@@ -228,6 +229,7 @@ class MortGlassNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(currentIndex >= 0 && currentIndex < destinations.length);
+    final palette = MortAdaptivePalette.of(context);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
@@ -269,13 +271,13 @@ class MortGlassNavigationBar extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: currentIndex == index
-                              ? MortColors.silverBright.withValues(alpha: 0.14)
+                              ? palette.navigationIndicator
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(MortRadii.card),
                           border: currentIndex == index
                               ? Border.all(
-                                  color: MortColors.silver.withValues(
-                                    alpha: 0.36,
+                                  color: palette.borderStrong.withValues(
+                                    alpha: 0.72,
                                   ),
                                 )
                               : null,
@@ -289,8 +291,8 @@ class MortGlassNavigationBar extends StatelessWidget {
                                   : destinations[index].icon,
                               size: 22,
                               color: currentIndex == index
-                                  ? MortColors.silverBright
-                                  : MortColors.silver,
+                                  ? palette.primary
+                                  : palette.icon,
                             ),
                             const SizedBox(height: MortSpacing.xxs),
                             Text(
@@ -301,8 +303,8 @@ class MortGlassNavigationBar extends StatelessWidget {
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: currentIndex == index
-                                        ? MortColors.silverBright
-                                        : MortColors.textMuted,
+                                        ? palette.text
+                                        : palette.textMuted,
                                     fontSize: 10,
                                   ),
                             ),
@@ -346,6 +348,7 @@ class MortGlassHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final location = GoRouter.maybeOf(context)?.state.uri.path ?? '/';
     final resolvedShowBack =
         showBack ??
@@ -385,7 +388,7 @@ class MortGlassHeader extends StatelessWidget {
                   Text(
                     eyebrow!,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: MortColors.lightBlue,
+                      color: palette.textMuted,
                       letterSpacing: 0.8,
                     ),
                   ),
@@ -430,11 +433,12 @@ class MortGlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final enabled = onPressed != null;
     final tint = danger
         ? MortColors.danger
         : primary
-        ? MortColors.silver
+        ? palette.primary
         : null;
     return Opacity(
       opacity: enabled ? 1 : 0.52,
@@ -455,7 +459,7 @@ class MortGlassButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 20, color: MortColors.text),
+                Icon(icon, size: 20, color: palette.text),
                 const SizedBox(width: MortSpacing.xs),
                 Flexible(
                   child: Text(
@@ -500,6 +504,7 @@ class MortSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(options.isNotEmpty);
+    final palette = MortAdaptivePalette.of(context);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return LiquidGlassContainer(
       variant: MortGlassVariant.soft,
@@ -530,13 +535,11 @@ class MortSegmentedControl<T> extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: option.value == value
-                          ? MortColors.silverBright.withValues(alpha: 0.16)
+                          ? palette.navigationIndicator
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(MortRadii.pill),
                       border: option.value == value
-                          ? Border.all(
-                              color: MortColors.silver.withValues(alpha: 0.5),
-                            )
+                          ? Border.all(color: palette.borderStrong)
                           : null,
                     ),
                     child: Row(
@@ -546,8 +549,8 @@ class MortSegmentedControl<T> extends StatelessWidget {
                           option.icon,
                           size: 18,
                           color: option.value == value
-                              ? MortColors.silverBright
-                              : MortColors.silver,
+                              ? palette.primary
+                              : palette.icon,
                         ),
                         const SizedBox(width: MortSpacing.xs),
                         Flexible(
@@ -660,16 +663,22 @@ class MortSectionLabel extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: MortSpacing.lg, bottom: MortSpacing.sm),
-    child: Text(
-      label.toUpperCase(),
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: MortColors.textMuted,
-        letterSpacing: 1.1,
+  Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: MortSpacing.lg,
+        bottom: MortSpacing.sm,
       ),
-    ),
-  );
+      child: Text(
+        label.toUpperCase(),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: palette.textMuted,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
 }
 
 class MortDashboardActionTile extends StatelessWidget {
@@ -687,40 +696,46 @@ class MortDashboardActionTile extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: onPressed == null ? 0.62 : 1,
-    child: MortGlassSoftSurface(
-      onTap: onPressed,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: MortSpacing.minTouchTarget,
-            height: MortSpacing.minTouchTarget,
-            decoration: BoxDecoration(
-              color: MortColors.lightBlue.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(MortRadii.medium),
+  Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
+    return Opacity(
+      opacity: onPressed == null ? 0.62 : 1,
+      child: MortGlassSoftSurface(
+        onTap: onPressed,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: MortSpacing.minTouchTarget,
+              height: MortSpacing.minTouchTarget,
+              decoration: BoxDecoration(
+                color: palette.infoSurface,
+                borderRadius: BorderRadius.circular(MortRadii.medium),
+              ),
+              child: Icon(icon, color: palette.icon),
             ),
-            child: Icon(icon, color: MortColors.lightBlue),
-          ),
-          const SizedBox(width: MortSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: MortSpacing.xxs),
-                Text(description, style: Theme.of(context).textTheme.bodySmall),
-              ],
+            const SizedBox(width: MortSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: MortSpacing.xxs),
+                  Text(
+                    description,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: MortSpacing.xs),
-          if (onPressed != null)
-            const Icon(Icons.chevron_right_rounded, color: MortColors.silver),
-        ],
+            const SizedBox(width: MortSpacing.xs),
+            if (onPressed != null)
+              Icon(Icons.chevron_right_rounded, color: palette.icon),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class MortSafetyPulse extends StatelessWidget {

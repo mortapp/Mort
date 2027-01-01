@@ -33,6 +33,7 @@ import 'ads/widgets/mort_banner_ad.dart';
 import 'mission/partner_staff_screens.dart';
 import 'onboarding/mort_rules_copy.dart';
 import 'profile/profile_avatar_widgets.dart';
+import 'adult/adult_shell.dart';
 import 'teen/teen_shell.dart';
 
 bool get _backendReady => SupabaseService.isInitialized;
@@ -2110,6 +2111,9 @@ class RoleHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (role == UserRole.adult) {
+      return const AdultMarketplaceHomeScreen();
+    }
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final partnerContexts = role == UserRole.adult
         ? ref.watch(partnerStaffContextsProvider)
@@ -2216,6 +2220,308 @@ class RoleHomeScreen extends ConsumerWidget {
     );
   }
 }
+
+class AdultMarketplaceHomeScreen extends ConsumerWidget {
+  const AdultMarketplaceHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    final jobsAsync = ref.watch(myJobsProvider);
+
+    return MortScreen(
+      children: [
+        MortGlassHeader(
+          eyebrow: profile?.displayName ?? 'MORT FOR ADULTS',
+          title: 'A little help goes a long way.',
+          subtitle:
+              'Post a local job, choose a helper, and keep every detail in one place.',
+          showBack: false,
+          trailing: MortNotificationBell(
+            onPressed: () => context.push('/notifications'),
+          ),
+        ),
+        const MortVerificationDisclaimer(),
+        const SizedBox(height: MortSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Your jobs',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go('/adult/explore'),
+              child: const Text('View all'),
+            ),
+          ],
+        ),
+        jobsAsync.when(
+          loading: () => const Column(
+            children: [
+              MortSkeletonCard(),
+              SizedBox(height: MortSpacing.sm),
+              MortSkeletonCard(),
+            ],
+          ),
+          error: (error, _) => MortErrorState(
+            title: 'Your jobs are unavailable',
+            message: userFacingError(error),
+            action: MortButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: () => ref.invalidate(myJobsProvider),
+            ),
+          ),
+          data: (jobs) {
+            if (jobs.isEmpty) {
+              return MortEmptyState(
+                icon: Icons.handyman_outlined,
+                title: 'Ready for your first post?',
+                message:
+                    'Describe the help you need. MORT keeps the job details, applicants, and updates together.',
+                action: MortButton(
+                  label: 'Post a job',
+                  icon: Icons.add_rounded,
+                  onPressed: () => context.push('/adult/post-job'),
+                ),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final job in jobs.take(3)) ...[
+                  MortGlassCard(
+                    onTap: () => context.push('/adult/jobs/${job.id}'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                job.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: MortSpacing.sm),
+                            Text(
+                              job.payDisplay,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: MortAdaptivePalette.of(
+                                      context,
+                                    ).primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: MortSpacing.xs),
+                        Text(
+                          job.scheduleDisplay,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: MortSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: MortJobStatusBadge(status: job.status),
+                            ),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: MortSpacing.sm),
+                ],
+                MortSecondaryButton(
+                  label: 'Manage all jobs',
+                  icon: Icons.list_alt_rounded,
+                  onPressed: () => context.go('/adult/explore'),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: MortSpacing.lg),
+        MortGlassCard(
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: MortAdaptivePalette.of(context).surfaceSoft,
+                  borderRadius: BorderRadius.circular(MortRadii.medium),
+                ),
+                child: Icon(
+                  Icons.people_alt_outlined,
+                  color: MortAdaptivePalette.of(context).icon,
+                ),
+              ),
+              const SizedBox(width: MortSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Applicants',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: MortSpacing.xxs),
+                    Text(
+                      'Review applications and keep conversations job-specific.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Review applicants',
+                onPressed: () => context.push('/adult/applicants'),
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class AdultProfileDestinationScreen extends ConsumerWidget {
+  const AdultProfileDestinationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profileAsync = ref.watch(currentProfileProvider);
+    return MortScreen(
+      children: [
+        profileAsync.when(
+          loading: () => const MortSkeletonCard(),
+          error: (error, _) => MortErrorState(
+            title: 'Profile unavailable',
+            message: userFacingError(error),
+            action: MortButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: () => ref.invalidate(currentProfileProvider),
+            ),
+          ),
+          data: (profile) {
+            if (profile == null) {
+              return const MortEmptyState(
+                title: 'Profile setup required',
+                message: 'Complete account setup to view your MORT profile.',
+              );
+            }
+            final name = profile.displayName?.trim().isNotEmpty == true
+                ? profile.displayName!
+                : 'MORT member';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MortGlassHeader(
+                  eyebrow: 'YOUR ACCOUNT',
+                  title: name,
+                  subtitle: profile.username == null
+                      ? 'Your identity, trust status, and account controls.'
+                      : '@${profile.username}',
+                  showBack: false,
+                  trailing: MortNotificationBell(
+                    onPressed: () => context.push('/notifications'),
+                  ),
+                ),
+                MortGlassCard(
+                  child: Row(
+                    children: [
+                      ProfileAvatarView(
+                        profileId: profile.id,
+                        avatarPath: profile.avatarPath,
+                        avatarUpdatedAt: profile.avatarUpdatedAt,
+                        fallbackLabel: name,
+                        radius: 28,
+                      ),
+                      const SizedBox(width: MortSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              profile.displayName ?? 'MORT member',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: MortSpacing.xxs),
+                            Text(
+                              profile.verificationStatus == 'approved'
+                                  ? 'Verification approved'
+                                  : 'Verification: ${_adultProfileStatusLabel(profile.verificationStatus)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.verified_user_outlined),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        const MortSectionLabel(label: 'Your MORT'),
+        MortDashboardActionTile(
+          label: 'Account settings',
+          description: 'Login, connected accounts, and account preferences.',
+          icon: Icons.manage_accounts_outlined,
+          onPressed: () => context.push('/settings'),
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        MortDashboardActionTile(
+          label: 'Verification',
+          description: 'Review identity and business verification status.',
+          icon: Icons.verified_user_outlined,
+          onPressed: () => context.push('/adult/verification'),
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        MortDashboardActionTile(
+          label: 'Reviews and activity',
+          description: 'See feedback and your recent job history.',
+          icon: Icons.history_rounded,
+          onPressed: () => context.push('/settings/activity'),
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        MortDashboardActionTile(
+          label: 'Privacy and safety',
+          description: 'Manage privacy, safety, and blocked accounts.',
+          icon: Icons.shield_outlined,
+          onPressed: () => context.push('/settings/privacy'),
+        ),
+        const SizedBox(height: MortSpacing.sm),
+        MortDashboardActionTile(
+          label: 'Appearance',
+          description: 'Choose light, dark, or system appearance.',
+          icon: Icons.contrast_rounded,
+          onPressed: () => context.push('/settings/appearance'),
+        ),
+      ],
+    );
+  }
+}
+
+String _adultProfileStatusLabel(String value) => switch (value) {
+  'approved' => 'Approved',
+  'pending' => 'Pending review',
+  'rejected' => 'Needs attention',
+  _ => 'Not started',
+};
 
 class _TeenActiveJobSection extends ConsumerWidget {
   const _TeenActiveJobSection();
@@ -2514,7 +2820,7 @@ _RoleDashboardDefinition _roleDashboardDefinition(
             description:
                 'Manage drafts, open listings, assignments, and completed work.',
             icon: Icons.work_outline_rounded,
-            route: '/adult/jobs',
+            route: '/adult/explore',
           ),
           _DashboardActionDefinition(
             label: 'Applicants',
@@ -3769,7 +4075,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   Widget _threadCard(
     BuildContext context,
     MessageThread thread, {
-    required bool inTeenShell,
+    required String threadBasePath,
   }) {
     final name = thread.counterpartyDisplayName?.trim();
     final displayName = name?.isNotEmpty == true ? name! : 'MORT participant';
@@ -3777,9 +4083,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final jobTitle = thread.jobTitle?.trim();
     final preview = thread.lastMessagePreview?.trim();
     return MortCard(
-      onTap: () => context.push(
-        '${inTeenShell ? '/teen/messages' : '/messages'}/${thread.id}',
-      ),
+      onTap: () => context.push('$threadBasePath/${thread.id}'),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3857,28 +4161,40 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       return const SetupRequiredScreen();
     }
     final inTeenShell = TeenNavigationScope.maybeOf(context) != null;
+    final inAdultShell = AdultNavigationScope.maybeOf(context) != null;
+    final threadBasePath = inTeenShell
+        ? '/teen/messages'
+        : inAdultShell
+        ? '/adult/inbox'
+        : '/messages';
+    final refreshButton = MortIconButton(
+      icon: Icons.refresh,
+      tooltip: 'Refresh conversations',
+      onPressed: _reload,
+    );
     final header = inTeenShell
         ? MortTeenDestinationHeader(
             eyebrow: 'Protected chat',
             title: 'Messages',
             subtitle:
                 'No ads in chat. Messages pass through MORT safety checks.',
-            trailing: MortIconButton(
-              icon: Icons.refresh,
-              tooltip: 'Refresh conversations',
-              onPressed: _reload,
-            ),
+            trailing: refreshButton,
+          )
+        : inAdultShell
+        ? MortGlassHeader(
+            eyebrow: 'Protected chat',
+            title: 'Messages',
+            subtitle:
+                'No ads in chat. Messages pass through MORT safety checks.',
+            showBack: false,
+            trailing: refreshButton,
           )
         : MortHeader(
             eyebrow: 'Safety scanner',
             title: 'Messages',
             subtitle:
                 'No ads in chat. Messages pass through MORT safety checks.',
-            trailing: MortIconButton(
-              icon: Icons.refresh,
-              tooltip: 'Refresh conversations',
-              onPressed: _reload,
-            ),
+            trailing: refreshButton,
           );
     return MortScreen(
       children: [
@@ -3937,7 +4253,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           )
         else ...[
           for (final thread in _threads) ...[
-            _threadCard(context, thread, inTeenShell: inTeenShell),
+            _threadCard(context, thread, threadBasePath: threadBasePath),
             const SizedBox(height: MortSpacing.sm),
           ],
           if (_nextCursor != null)

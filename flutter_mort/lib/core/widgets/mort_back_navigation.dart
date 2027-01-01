@@ -24,6 +24,8 @@ class MortBackNavigation {
     '/teen/skills',
     '/teen/availability',
     '/adult/home',
+    '/adult/explore',
+    '/adult/inbox',
     '/adult/jobs',
     '/adult/applicants',
     '/adult/profile',
@@ -98,12 +100,14 @@ class MortBackNavigation {
       return '/teen/applications';
     if (normalized.startsWith('/teen/proof/')) return '/teen/applications';
     if (normalized.startsWith('/adult/post-job')) return '/adult/home';
+    if (normalized.startsWith('/adult/inbox/')) return '/adult/inbox';
+    if (normalized.startsWith('/adult/inbox/')) return '/adult/inbox';
     if (normalized.startsWith('/adult/jobs/') && normalized.endsWith('/edit')) {
       final segments = normalized.split('/');
       if (segments.length >= 4) {
         return '/adult/jobs/${segments[3]}';
       }
-      return '/adult/jobs';
+      return '/adult/explore';
     }
     if (normalized.startsWith('/adult/jobs/')) return '/adult/home';
     if (normalized.startsWith('/adult/applicants/')) return '/adult/home';
