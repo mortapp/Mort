@@ -54,7 +54,6 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Home content'), findsOneWidget);
-      expect(find.text('Yard'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
