@@ -47,14 +47,18 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    final initial = await container.read(mortExperiencePreferencesProvider.future);
+    final initial = await container.read(
+      mortExperiencePreferencesProvider.future,
+    );
     expect(initial.appearanceMode, MortAppearanceMode.light);
 
     await container
         .read(mortExperiencePreferencesProvider.notifier)
         .setAppearanceMode(MortAppearanceMode.dark);
 
-    final updated = container.read(mortExperiencePreferencesProvider).requireValue;
+    final updated = container
+        .read(mortExperiencePreferencesProvider)
+        .requireValue;
     expect(updated.appearanceMode, MortAppearanceMode.dark);
 
     final saved = await SharedPreferences.getInstance();
