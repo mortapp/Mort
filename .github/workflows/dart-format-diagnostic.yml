@@ -1,9 +1,9 @@
 name: MORT Dart Format Diagnostic
 
 on:
-  push:
+  pull_request:
     branches:
-      - uiux/dart-format-diagnostic
+      - uiux/light-theme-adult-shell
 
 permissions:
   contents: read
