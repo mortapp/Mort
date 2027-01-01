@@ -77,7 +77,7 @@ void main() {
 
     await tester.tap(find.text('Explore').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('adult-explore-search')));
+    await tester.showKeyboard(find.byKey(const Key('adult-explore-search')));
     await tester.pump();
     expect(find.text('Post'), findsNothing);
     expect(tester.takeException(), isNull);
