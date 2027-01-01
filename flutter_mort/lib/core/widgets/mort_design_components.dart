@@ -87,16 +87,22 @@ class MortStatusChip extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
-    this.color = MortColors.lightBlue,
+    this.color,
   });
 
   final String label;
   final IconData? icon;
-  final Color color;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) =>
-      MortBadge(label: label, icon: icon, color: color);
+  Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
+    return MortBadge(
+      label: label,
+      icon: icon,
+      color: color ?? palette.icon,
+    );
+  }
 }
 
 class MortTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -177,6 +183,7 @@ class MortPriceDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = MortAdaptivePalette.of(context);
     final labelWidget = Text(
       label,
       style: Theme.of(context).textTheme.bodyMedium,
@@ -189,7 +196,7 @@ class MortPriceDisplay extends StatelessWidget {
                   ? Theme.of(context).textTheme.headlineSmall
                   : Theme.of(context).textTheme.titleMedium)
               ?.copyWith(
-                color: emphasized ? MortColors.silverBright : MortColors.text,
+                color: emphasized ? palette.primary : palette.text,
               ),
     );
 
