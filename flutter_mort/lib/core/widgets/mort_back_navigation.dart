@@ -101,6 +101,7 @@ class MortBackNavigation {
     if (normalized.startsWith('/teen/proof/')) return '/teen/applications';
     if (normalized.startsWith('/adult/post-job')) return '/adult/home';
     if (normalized.startsWith('/adult/inbox/')) return '/adult/inbox';
+    if (normalized.startsWith('/adult/inbox/')) return '/adult/inbox';
     if (normalized.startsWith('/adult/jobs/') && normalized.endsWith('/edit')) {
       final segments = normalized.split('/');
       if (segments.length >= 4) {
